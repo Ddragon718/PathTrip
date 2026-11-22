@@ -141,7 +141,7 @@ export function VisitorRecommendations({
           {area && (
             <View style={s.card}>
               <Text style={s.name}>인증 지역 · {area.label}</Text>
-              <Text style={s.google}>Google Maps</Text>
+              <Text style={s.note}>카카오 지역 정보</Text>
               <Text style={s.note}>
                 방문하려는 지역이 맞는지 확인해 주세요.
               </Text>
@@ -205,9 +205,9 @@ export function VisitorRecommendations({
               ) : (
                 <>
                   <Text style={s.muted}>
-                    인증을 누르면 현재 위치와 정확도를 PathTrip 서버와 Google에
-                    보내 지역을 확인합니다. 정확한 좌표는 DB에 저장하지 않으며
-                    인증은 24시간 유효합니다.
+                    인증을 누르면 현재 위치와 정확도를 PathTrip 서버에 보내고,
+                    좌표를 카카오에 전달해 지역을 확인합니다. 정확한 좌표는 DB에
+                    저장하지 않으며 인증은 24시간 유효합니다.
                   </Text>
                   <Pressable
                     accessibilityRole="checkbox"

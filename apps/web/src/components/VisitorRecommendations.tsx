@@ -136,7 +136,7 @@ export function VisitorRecommendations({
             <div className="discovery-card">
               <h3>인증 지역 · {area.label}</h3>
               <span className="google-attribution" translate="no">
-                Google Maps
+                카카오 지역 정보
               </span>
               <p>방문하려는 지역이 맞는지 확인해 주세요.</p>
             </div>
@@ -183,9 +183,9 @@ export function VisitorRecommendations({
               ) : (
                 <>
                   <p>
-                    인증을 누르면 현재 위치와 정확도를 PathTrip 서버와 Google에
-                    보내 지역을 확인합니다. 정확한 좌표는 DB에 저장하지 않으며
-                    인증은 24시간 유효합니다.
+                    인증을 누르면 현재 위치와 정확도를 PathTrip 서버에 보내고,
+                    좌표를 카카오에 전달해 지역을 확인합니다. 정확한 좌표는 DB에
+                    저장하지 않으며 인증은 24시간 유효합니다.
                   </p>
                   <label className="visitor-consent">
                     <input

@@ -1,16 +1,19 @@
 import { z } from 'zod';
-import {
-  discoveryCategorySchema,
-  googlePlaceIdSchema,
-} from '../discovery/discovery.dto.js';
+import { discoveryCategorySchema } from '../discovery/discovery.dto.js';
 import { coercedDatabaseIdSchema } from '../shared/schema.validator.js';
+
+const regionIdSchema = z
+  .string()
+  .min(1)
+  .max(256)
+  .regex(/^[A-Za-z0-9_-]+$/);
 
 export const regionQuerySchema = z
   .object({ query: z.string().trim().min(1).max(100) })
   .strict();
 export const visitSchema = z
   .object({
-    regionId: googlePlaceIdSchema,
+    regionId: regionIdSchema,
     latitude: z.number().min(-90).max(90),
     longitude: z.number().min(-180).max(180),
     accuracy: z
@@ -25,7 +28,7 @@ export const visitSchema = z
   .strict();
 export const communityQuerySchema = z
   .object({
-    regionId: googlePlaceIdSchema,
+    regionId: regionIdSchema,
     category: discoveryCategorySchema,
     page: z.coerce.number().int().min(1).max(10000).default(1),
     limit: z.coerce.number().int().min(1).max(20).default(20),
@@ -33,7 +36,7 @@ export const communityQuerySchema = z
   .strict();
 export const recommendationSchema = z
   .object({
-    regionId: googlePlaceIdSchema,
+    regionId: regionIdSchema,
     category: discoveryCategorySchema,
     placeName: z.string().trim().min(1).max(150),
     address: z.string().trim().min(1).max(300).optional(),

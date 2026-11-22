@@ -9,8 +9,6 @@ import {
   recommendationSchema,
   communityQuerySchema,
 } from '../../dist/modules/community/community.dto.js';
-import { env } from '../../dist/config/env.js';
-import { apiUsageService } from '../../dist/modules/api-usage/api-usage.service.js';
 
 const freshLocation = () => ({
   regionId: 'okinawa',
@@ -185,47 +183,4 @@ test('지역별 목록에 원래 인증 시각·삭제 권한을 표시하고 �
   assert.equal(result.items[0].canDelete, false);
   assert.equal(result.items[0].verifiedAt, new Date(1000).toISOString());
   assert.equal(result.items[0].userId, undefined);
-});
-
-test('역지오코딩은 도시·행정구역 ID만 사용하며 POI/국가를 인증 지역으로 쓰지 않는다', async (t) => {
-  t.mock.method(apiUsageService, 'reserve', async () => {});
-  const original = env.GOOGLE_GEOCODING_API_KEY;
-  t.after(() => {
-    env.GOOGLE_GEOCODING_API_KEY = original;
-  });
-  env.GOOGLE_GEOCODING_API_KEY = 'fake-key';
-  const fetch = t.mock.method(globalThis, 'fetch', async (url) => {
-    assert.equal(new URL(url).searchParams.get('latlng'), '26.33,127.8');
-    return Response.json({
-      status: 'OK',
-      results: [
-        {
-          place_id: 'okinawa',
-          formatted_address: '오키나와',
-          types: ['administrative_area_level_1', 'political'],
-        },
-        {
-          place_id: 'restaurant',
-          formatted_address: '식당',
-          types: ['restaurant'],
-        },
-        {
-          place_id: 'japan',
-          formatted_address: '일본',
-          types: ['country', 'political'],
-        },
-      ],
-    });
-  });
-  assert.deepEqual(await regionClient.reverse(26.33, 127.8), ['okinawa']);
-  fetch.mock.mockImplementation(async () =>
-    Response.json({ status: 'REQUEST_DENIED' })
-  );
-  await assert.rejects(() => regionClient.reverse(26, 127), {
-    statusCode: 502,
-  });
-  env.GOOGLE_GEOCODING_API_KEY = '';
-  await assert.rejects(() => regionClient.reverse(26, 127), {
-    statusCode: 503,
-  });
 });

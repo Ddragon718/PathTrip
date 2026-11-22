@@ -4,50 +4,59 @@ import { ERROR_CODE } from '../../constants/error-code.js';
 import { AppError } from '../../utils/AppError.js';
 import { apiUsageService } from '../api-usage/api-usage.service.js';
 
-const responseSchema = z.object({
-  status: z.string(),
-  results: z
-    .array(
-      z.object({
-        place_id: z.string().min(1),
-        formatted_address: z.string(),
-        types: z.array(z.string()),
-      })
-    )
-    .default([]),
+const administrativeArea = z.object({
+  region_1depth_name: z.string(),
+  region_2depth_name: z.string(),
+  region_3depth_name: z.string(),
 });
-const regionTypes = new Set([
-  'administrative_area_level_1',
-  'administrative_area_level_2',
-  'locality',
-  'sublocality',
-  'sublocality_level_1',
-]);
-async function geocode(query: Record<string, string>) {
-  if (!env.GOOGLE_GEOCODING_API_KEY)
+const addressResponse = z.object({
+  meta: z.object({ is_end: z.boolean() }),
+  documents: z.array(
+    z.object({
+      address_type: z.string(),
+      address: administrativeArea
+        .extend({
+          address_name: z.string(),
+          b_code: z.string(),
+        })
+        .nullable(),
+    })
+  ),
+});
+const coordinateResponse = z.object({
+  documents: z.array(
+    administrativeArea.extend({ region_type: z.string(), code: z.string() })
+  ),
+});
+
+// Province names differ between Kakao's two endpoints. Use the legal province
+// code with the exact city/district hierarchy, without conflating namesakes.
+function regionId(code: string, district: string): string {
+  const suffix = district.trim().replace(/\s+/g, ' ').normalize('NFC');
+  return `kr_${code.slice(0, 2)}${suffix ? `_${Buffer.from(suffix).toString('base64url')}` : ''}`;
+}
+
+async function kakaoRequest(
+  path: string,
+  query: Record<string, string>
+): Promise<unknown> {
+  if (!env.KAKAO_MAP_REST_API_KEY)
     throw new AppError(
       503,
       ERROR_CODE.MAP_API_ERROR,
-      '지역 인증용 Google Geocoding API 연결이 필요합니다.'
+      '방문 인증용 카카오 연결을 준비 중이에요.'
     );
-  await apiUsageService.reserve('GOOGLE_GEOCODING');
-  const params = new URLSearchParams({
-    ...query,
-    language: 'ko',
-    key: env.GOOGLE_GEOCODING_API_KEY,
-  });
+  await apiUsageService.reserve('KAKAO_LOCAL');
   try {
     const response = await fetch(
-      `https://maps.googleapis.com/maps/api/geocode/json?${params}`,
-      { signal: AbortSignal.timeout(7000) }
+      `https://dapi.kakao.com/v2/local/${path}?${new URLSearchParams(query)}`,
+      {
+        headers: { Authorization: `KakaoAK ${env.KAKAO_MAP_REST_API_KEY}` },
+        signal: AbortSignal.timeout(7000),
+      }
     );
     if (!response.ok) throw new Error('Provider failed');
-    const data = responseSchema.parse(await response.json());
-    if (data.status !== 'OK' && data.status !== 'ZERO_RESULTS')
-      throw new Error('Provider failed');
-    return data.results.filter((item) =>
-      item.types.some((type) => regionTypes.has(type))
-    );
+    return await response.json();
   } catch {
     throw new AppError(
       502,
@@ -58,20 +67,71 @@ async function geocode(query: Record<string, string>) {
 }
 
 export const regionClient = {
-  async resolve(query: string) {
-    const results = await geocode({ address: query });
-    const item = results[0];
-    if (!item)
+  async resolve(query: string): Promise<{ id: string; label: string }> {
+    const parsed = addressResponse.safeParse(
+      await kakaoRequest('search/address.json', { query, size: '30' })
+    );
+    if (!parsed.success)
+      throw new AppError(
+        502,
+        ERROR_CODE.MAP_API_ERROR,
+        '지역 응답을 확인하지 못했어요.'
+      );
+    const regions = new Map<string, { id: string; label: string }>();
+    for (const item of parsed.data.documents) {
+      const area = item.address;
+      // Never silently turn a street address or attraction into a larger area.
+      // The domestic launch certifies provinces and cities/counties/districts.
+      if (
+        item.address_type !== 'REGION' ||
+        !area?.region_1depth_name ||
+        area.region_3depth_name ||
+        !/^\d{10}$/.test(area.b_code)
+      )
+        continue;
+      const id = regionId(area.b_code, area.region_2depth_name);
+      regions.set(id, { id, label: area.address_name });
+    }
+    const result = [...regions.values()][0];
+    if (!parsed.data.meta.is_end || regions.size !== 1 || !result)
       throw new AppError(
         404,
         ERROR_CODE.REGION_NOT_FOUND,
-        '인증 가능한 도시·지역을 찾지 못했어요. 여행 지역을 더 구체적으로 입력해 주세요.'
+        '국내 시·도 또는 시·군·구를 구체적으로 입력해 주세요. 예: 제주, 경북 경주시, 서울 종로구'
       );
-    return { id: item.place_id, label: item.formatted_address };
+    return result;
   },
-  async reverse(latitude: number, longitude: number) {
-    return (await geocode({ latlng: `${latitude},${longitude}` })).map(
-      (item) => item.place_id
+  async reverse(latitude: number, longitude: number): Promise<string[]> {
+    const parsed = coordinateResponse.safeParse(
+      await kakaoRequest('geo/coord2regioncode.json', {
+        x: String(longitude),
+        y: String(latitude),
+        input_coord: 'WGS84',
+        output_coord: 'WGS84',
+      })
     );
+    if (!parsed.success)
+      throw new AppError(
+        502,
+        ERROR_CODE.MAP_API_ERROR,
+        '현재 위치의 지역을 확인하지 못했어요.'
+      );
+    const ids = new Set<string>();
+    for (const area of parsed.data.documents) {
+      if (
+        area.region_type !== 'B' ||
+        !area.region_1depth_name ||
+        !/^\d{10}$/.test(area.code)
+      )
+        continue;
+      ids.add(regionId(area.code, ''));
+      const districts = area.region_2depth_name
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+      for (let index = 1; index <= districts.length; index++)
+        ids.add(regionId(area.code, districts.slice(0, index).join(' ')));
+    }
+    return [...ids];
   },
 };

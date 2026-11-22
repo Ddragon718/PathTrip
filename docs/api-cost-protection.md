@@ -10,8 +10,8 @@
 | --- | ---: | ---: | --- |
 | Google 장소 검색(리뷰 포함 추천 + 기존 기본 검색 합산) | 20 | 600 | America/Los_Angeles |
 | Google 저장 장소 상세 조회 | 80 | 2,400 | America/Los_Angeles |
-| Google 지역 검색 + 위치 역지오코딩 합산 | 80 | 2,400 | America/Los_Angeles |
-| 카카오 Local 검색 + 주소 변환 합산 | 200 | 6,000 | Asia/Seoul |
+| Google Geocoding (국내 서비스에서는 미사용) | 80 | 2,400 | America/Los_Angeles |
+| 카카오 장소 검색 + 인증 지역 검색/좌표 변환 합산 | 200 | 6,000 | Asia/Seoul |
 
 한도는 사용자별이 아닌 같은 DB를 쓰는 앱 전체의 보수적인 개발 한도다. 가격표의 무료 제공량과 동일한 값이 아니다. Google 무료 사용량은 미국 태평양 시각의 월초에 갱신되며 결제 계정에 연결된 다른 프로젝트 사용량도 고려해야 한다. [공식 종량제 설명](https://developers.google.com/maps/billing-and-pricing/pay-as-you-go)
 
