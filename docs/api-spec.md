@@ -1296,7 +1296,7 @@ GET /api/v1/places/:placeId/inquiries
 
 `GET /api/v1/discovery` — Bearer 인증 필수, 분당 30회 IP 제한.
 
-Query: `region`(1–100자, 필수), `category`(TOURIST_SPOT/RESTAURANT/CAFE/PHOTO_SPOT/HOTEL/ETC, 기본 TOURIST_SPOT), `provider`(GOOGLE/KAKAO, 기본 GOOGLE), `sort`(REVIEWS/RATING/RELEVANCE, 기본 REVIEWS), `q`(선택, 최대 100자).
+Query: `region`(1–100자, 필수), `category`(TOURIST_SPOT/RESTAURANT/CAFE/PHOTO_SPOT/HOTEL/ETC, 기본 TOURIST_SPOT), `provider`(GOOGLE/KAKAO, 기본 KAKAO), `sort`(REVIEWS/RATING/RELEVANCE, 기본 REVIEWS), `q`(선택, 최대 100자).
 
 성공: `{ success: true, data: { items: [{ id, name, address, latitude, longitude, category, source, rating, reviewCount, sourceUrl, attributions, googlePlaceId? }], sort, note } }`. 평점·리뷰 수가 없으면 `null`. 카카오는 항상 RELEVANCE. 오류: INVALID_INPUT(400), UNAUTHORIZED(401), MAP_API_ERROR(502 외부 오류/503 키 미설정), 429 요청 제한.
 

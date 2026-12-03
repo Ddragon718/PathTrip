@@ -4,12 +4,12 @@
 
 ## 데이터 흐름과 인증 기준
 
-1. 여행 지역 문자열을 서버가 Google Geocoding으로 도시/행정구역 place ID로 해석한다. API 키는 서버의 `GOOGLE_GEOCODING_API_KEY`이며 클라이언트에 노출하지 않는다.
-2. 사용자가 인증 버튼을 누르고 위치 권한을 허용하면 클라이언트가 위치·정확도·측정 시각을 API에 전송한다. API는 Google 역지오코딩으로 위치가 속한 행정구역 ID들을 조회한다. 선택한 지역 ID와 정확히 일치해야 한다. 단순 사각 경계나 클라이언트의 인증 여부는 믿지 않는다.
+1. 여행 지역 문자열을 서버가 카카오 Local 주소 검색으로 국내 시·도 또는 시·군·구로 해석한다. 서버 전용 `KAKAO_MAP_REST_API_KEY`를 사용한다. 도로명·상세 주소·동·읍·면 또는 동명이어서 지역이 확정되지 않는 검색어는 거부하고 구체적인 지역명을 안내한다.
+2. 사용자가 인증 버튼을 누르고 위치 권한을 허용하면 클라이언트가 위치·정확도·측정 시각을 API에 전송한다. API는 카카오 좌표→행정구역 조회의 법정동 코드와 시·군·구 계층으로 지역 ID들을 생성한다. 선택한 지역 ID와 정확히 일치해야 한다. 단순 사각 경계나 클라이언트의 인증 여부는 믿지 않는다.
 3. 정확도 100m 이내, 측정 후 2분 이내(미래 시각 허용 15초)를 요구한다. 인증 유효기간은 서버 시각으로 24시간이다. 등록 시마다 DB 인증과 계정 활성 상태를 확인한다.
-4. 정확한 위도·경도·정확도는 DB에 저장하지 않는다. 인증 테이블에는 사용자 ID·지역 place ID·인증/만료 시각만 저장한다. 글에는 직접 작성한 내용과 작성에 사용한 인증 시각을 저장한다.
+4. 정확한 위도·경도·정확도는 DB에 저장하지 않는다. 인증 테이블에는 사용자 ID·지역 ID·인증/만료 시각만 저장한다. 글에는 직접 작성한 내용과 작성에 사용한 인증 시각을 저장한다.
 
-Google 응답의 지역 이름은 표시 시에만 사용하며 영구 저장하지 않는다. 지역 조회와 인증을 위해 Google Geocoding API 사용 설정과 결제·서버 키 제한이 필요하다. 위치는 인증 요청 시 PathTrip 서버와 Google에 전달된다는 사실을 버튼 앞에 안내한다. 인증 만료 후에도 기존 글은 작성 당시 인증 배지로 유지한다.
+지역 이름은 표시 시에만 사용하며 영구 저장하지 않는다. 지역 조회와 인증은 장소 검색과 같은 `KAKAO_LOCAL` 호출 한도를 공유하고 Google로 대체하지 않는다. 위치는 인증 요청 시 PathTrip 서버와 카카오에 전달된다는 사실을 버튼 앞에 안내한다. 인증 만료 후에도 기존 글은 작성 당시 인증 배지로 유지한다.
 
 ## 권한 및 운영 범위
 
@@ -19,7 +19,9 @@ API는 Bearer 인증 필수. 목록은 지역·분류별 페이지당 최대 20�
 
 `RegionClient`는 외부 통신과 DTO 검증, `CommunityService`는 인증·권한·만료 정책, `CommunityRepository`는 DB 접근을 담당한다. 좌표를 저장하는 컬럼은 없다. `npm run prisma:deploy`로 마이그레이션을 적용하고 API를 재시작한다. `tests/unit/community.test.mjs`에서 지역 불일치·만료·미래 위치·탈퇴 계정·관리자 권한·좌표 미저장을 검증한다.
 
-공식 참조: [Google reverse geocoding](https://developers.google.com/maps/documentation/geocoding/requests-reverse-geocoding), [Geocoding 정책](https://developers.google.com/maps/documentation/geocoding/policies).
+`tests/unit/kakao-region.test.mjs`에서 지역 해석·동명 지역 구분·상위 지역 매칭·잘못된 응답을 추가로 검증한다.
+
+공식 참조: [Kakao Local 주소 검색·좌표 지역 변환](https://developers.kakao.com/docs/ko/local/dev-guide).
 
 ## 웹·앱 화면
 

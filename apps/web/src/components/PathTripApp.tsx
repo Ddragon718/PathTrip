@@ -4,11 +4,7 @@ import { PlaceExplorer } from './PlaceExplorer';
 import {
   ApiError,
   createPathTripClient,
-  resolveMapProvider,
-  mapProviderLabel,
   type CreateTripInput,
-  type DestinationType,
-  type MapPreference,
   type MapProvider,
   type CreatePlaceInput,
   type OptimizationType,
@@ -948,8 +944,6 @@ function CreateTripModal({
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [busy, setBusy] = useState(false);
-  const [destinationType, setDestinationType] =
-    useState<DestinationType>('DOMESTIC');
   const [dateError, setDateError] = useState<string | null>(null);
   return (
     <div
@@ -1008,8 +1002,8 @@ function CreateTripModal({
               region,
               startDate: submittedStart,
               endDate: submittedEnd,
-              destinationType,
-              mapPreference: 'AUTO',
+              destinationType: 'DOMESTIC',
+              mapPreference: 'KAKAO',
             });
             setBusy(false);
           }}
@@ -1024,19 +1018,9 @@ function CreateTripModal({
               required
             />
           </Field>
-          <Field label="여행 구분">
-            <select
-              value={destinationType}
-              onChange={(event) =>
-                setDestinationType(event.target.value as DestinationType)
-              }
-            >
-              <option value="DOMESTIC">국내 여행 · 카카오맵 기본</option>
-              <option value="INTERNATIONAL">
-                해외 여행 · Google Maps 기본
-              </option>
-            </select>
-          </Field>
+          <p className="discovery-note">
+            국내 여행 · 카카오맵으로 함께 떠나요.
+          </p>
           <Field label="여행 지역">
             <input
               value={region}
@@ -1103,23 +1087,29 @@ function TripWorkspace({
   const [optimization, setOptimization] = useState<OptimizationType>('TIME');
   const [isBusy, setIsBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [savingMap, setSavingMap] = useState(false);
-  const provider = resolveMapProvider(trip);
-  const changeMap = async (
-    input: Pick<CreateTripInput, 'destinationType' | 'mapPreference'>
-  ) => {
-    setSavingMap(true);
-    try {
-      const updated = isDemo
-        ? { ...trip, ...input }
-        : await api.updateTrip(trip.id, input);
-      onTripChanged({ ...trip, ...updated });
-    } catch (error) {
-      setNotice(errorMessage(error));
-    } finally {
-      setSavingMap(false);
-    }
-  };
+  const provider: MapProvider = 'KAKAO';
+  if (trip.destinationType === 'INTERNATIONAL')
+    return (
+      <main className="app-background">
+        <AppHeader user={user} isDemo={isDemo} onLogout={onLogout} />
+        <section className="workspace page-shell">
+          <button className="back-link" onClick={onBack}>
+            <BackIcon /> 모든 여행
+          </button>
+          <h1>{trip.title}</h1>
+          <p>
+            현재는 국내 여행을 먼저 운영하고 있어요. 해외 여행의 저장된 장소는
+            보관되며, 검색과 지도는 준비 중입니다.
+          </p>
+          {trip.places.map((place) => (
+            <article className="discovery-card" key={place.id}>
+              <h3>{place.name}</h3>
+              <p>{place.address}</p>
+            </article>
+          ))}
+        </section>
+      </main>
+    );
 
   const recommend = async () => {
     setIsBusy(true);
@@ -1195,46 +1185,7 @@ function TripWorkspace({
           </button>
         </div>
         <div className="map-preferences">
-          <Field label="여행 구분">
-            <select
-              aria-label="여행 구분"
-              value={trip.destinationType ?? 'DOMESTIC'}
-              disabled={savingMap}
-              onChange={(event) =>
-                void changeMap({
-                  destinationType: event.target.value as DestinationType,
-                })
-              }
-            >
-              <option value="DOMESTIC">국내 여행</option>
-              <option value="INTERNATIONAL">해외 여행</option>
-            </select>
-          </Field>
-          <Field label="사용할 지도">
-            <select
-              aria-label="사용할 지도"
-              value={trip.mapPreference ?? 'AUTO'}
-              disabled={savingMap}
-              onChange={(event) =>
-                void changeMap({
-                  mapPreference: event.target.value as MapPreference,
-                })
-              }
-            >
-              <option value="AUTO">자동 선택</option>
-              <option value="KAKAO">카카오맵</option>
-              <option value="GOOGLE">Google Maps</option>
-            </select>
-          </Field>
-          <p role="status">
-            {savingMap
-              ? '선택을 저장하는 중…'
-              : `${mapProviderLabel[provider]} 지도와 장소 검색을 사용합니다.`}
-            {trip.destinationType === 'INTERNATIONAL' &&
-              provider === 'KAKAO' && (
-                <small>해외 지도·장소 검색은 Google Maps를 권장해요.</small>
-              )}
-          </p>
+          <p>국내 여행 · 카카오맵에서 장소를 찾고 여행에 담아보세요.</p>
         </div>
         <div className="workspace-tabs">
           <button
@@ -1534,7 +1485,7 @@ function RouteView({
     <div className="route-layout">
       <section className="route-map">
         <TravelMap
-          provider={resolveMapProvider(trip)}
+          provider="KAKAO"
           destination={trip.destinationType ?? 'DOMESTIC'}
           connect
           points={recommendation.recommendedPlaces.flatMap((item) => {

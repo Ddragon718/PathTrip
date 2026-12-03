@@ -1,11 +1,9 @@
 import {
   ApiError,
   createPathTripClient,
-  resolveMapProvider,
   mapProviderLabel,
   type CreateTripInput,
   type DestinationType,
-  type MapPreference,
   type MapProvider,
   type CreatePlaceInput,
   type OptimizationType,
@@ -789,8 +787,28 @@ function TripScreen({
   const [transport, setTransport] = useState<TransportType>('CAR');
   const [optimization, setOptimization] = useState<OptimizationType>('TIME');
   const [busy, setBusy] = useState(false);
-  const [showMaps, setShowMaps] = useState(false);
-  const provider = resolveMapProvider(trip);
+  const provider: MapProvider = 'KAKAO';
+  if (trip.destinationType === 'INTERNATIONAL')
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: palette.cream }}>
+        <ScrollView contentContainerStyle={styles.tripContent}>
+          <Pressable accessibilityRole="button" onPress={onBack}>
+            <Text style={styles.mapSettingsText}>‹ 모든 여행</Text>
+          </Pressable>
+          <Text style={styles.tripListTitle}>{trip.title}</Text>
+          <Text style={styles.mapHelpText}>
+            현재는 국내 여행을 먼저 운영하고 있어요. 해외 여행의 저장된 장소는
+            보관되며, 검색과 지도는 준비 중입니다.
+          </Text>
+          {trip.places.map((place) => (
+            <View key={place.id}>
+              <Text style={styles.tripListTitle}>{place.name}</Text>
+              <Text style={styles.mapHelpText}>{place.address}</Text>
+            </View>
+          ))}
+        </ScrollView>
+      </SafeAreaView>
+    );
 
   const recommendationLabel =
     optimizations.find((item) => item.value === optimization)?.label ?? '추천';
@@ -876,21 +894,10 @@ function TripScreen({
           <Ionicons name="add" size={24} color={palette.forest} />
         </Pressable>
       </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="사용할 지도 선택"
-        style={styles.mapSettingsButton}
-        onPress={() => setShowMaps(true)}
-      >
+      <View style={styles.mapSettingsButton}>
         <Ionicons name="map-outline" size={17} color={palette.forest} />
-        <Text style={styles.mapSettingsText}>
-          {mapProviderLabel[provider]} ·{' '}
-          {(trip.mapPreference ?? 'AUTO') === 'AUTO'
-            ? '자동 선택'
-            : '직접 선택'}
-        </Text>
-        <Ionicons name="chevron-down" size={15} color={palette.muted} />
-      </Pressable>
+        <Text style={styles.mapSettingsText}>카카오맵 · 국내 여행</Text>
+      </View>
       <View style={styles.tabs}>
         <Pressable
           style={[styles.tab, tab === 'places' && styles.tabActive]}
@@ -1054,19 +1061,6 @@ function TripScreen({
           } finally {
             setBusy(false);
           }
-        }}
-      />
-      <MapSettings
-        visible={showMaps}
-        trip={trip}
-        onClose={() => setShowMaps(false)}
-        onSave={async (input) => {
-          const updated = isDemo
-            ? { ...trip, ...input }
-            : await api.updateTrip(trip.id, input);
-          onChange({ ...trip, ...updated });
-          successTap();
-          setShowMaps(false);
         }}
       />
     </SafeAreaView>
@@ -1262,8 +1256,6 @@ function CreateTripModal({
   const [region, setRegion] = useState('');
   const [startDate, setStartDate] = useState(initialStart);
   const [endDate, setEndDate] = useState(initialEnd);
-  const [destinationType, setDestinationType] =
-    useState<DestinationType>('DOMESTIC');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -1276,7 +1268,6 @@ function CreateTripModal({
     setRegion('');
     setStartDate(nextStart);
     setEndDate(nextEnd);
-    setDestinationType('DOMESTIC');
     setBusy(false);
   }, [visible]);
 
@@ -1285,21 +1276,8 @@ function CreateTripModal({
       visible={visible}
       onClose={onClose}
       title="어디로 떠나나요?"
-      subtitle="여행 지역에 맞는 지도를 기본으로 준비해 드려요."
+      subtitle="국내 여행을 카카오맵으로 준비해 드려요."
     >
-      <Text style={styles.inputLabel}>여행 구분</Text>
-      <View style={styles.chipRow}>
-        <ChoiceChip
-          label="국내 · 카카오맵"
-          active={destinationType === 'DOMESTIC'}
-          onPress={() => setDestinationType('DOMESTIC')}
-        />
-        <ChoiceChip
-          label="해외 · Google Maps"
-          active={destinationType === 'INTERNATIONAL'}
-          onPress={() => setDestinationType('INTERNATIONAL')}
-        />
-      </View>
       <Input
         label="여행 이름"
         value={title}
@@ -1339,8 +1317,8 @@ function CreateTripModal({
             region: region.trim(),
             startDate: toDateInput(startDate),
             endDate: toDateInput(endDate),
-            destinationType,
-            mapPreference: 'AUTO',
+            destinationType: 'DOMESTIC',
+            mapPreference: 'KAKAO',
           });
           setBusy(false);
         }}
@@ -1423,114 +1401,6 @@ function AddPlaceModal({
           onSubmit={onSubmit}
         />
       )}
-    </Sheet>
-  );
-}
-
-function MapSettings({
-  visible,
-  trip,
-  onClose,
-  onSave,
-}: {
-  visible: boolean;
-  trip: Trip;
-  onClose: () => void;
-  onSave: (input: {
-    destinationType: DestinationType;
-    mapPreference: MapPreference;
-  }) => Promise<void>;
-}) {
-  const [destinationType, setDestinationType] = useState<DestinationType>(
-    trip.destinationType ?? 'DOMESTIC'
-  );
-  const [mapPreference, setMapPreference] = useState<MapPreference>(
-    trip.mapPreference ?? 'AUTO'
-  );
-  const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    if (visible) {
-      setDestinationType(trip.destinationType ?? 'DOMESTIC');
-      setMapPreference(trip.mapPreference ?? 'AUTO');
-    }
-  }, [visible, trip.destinationType, trip.mapPreference]);
-  const selected = resolveMapProvider({ destinationType, mapPreference });
-  return (
-    <Sheet
-      visible={visible}
-      onClose={() => {
-        if (!busy) onClose();
-      }}
-      title="나에게 맞는 지도"
-      subtitle="선택한 지도는 이 여행에 저장되고 장소 검색에도 적용돼요."
-    >
-      <Text style={styles.inputLabel}>여행 구분</Text>
-      <View style={styles.chipRow}>
-        <ChoiceChip
-          label="국내 여행"
-          active={destinationType === 'DOMESTIC'}
-          onPress={() => setDestinationType('DOMESTIC')}
-        />
-        <ChoiceChip
-          label="해외 여행"
-          active={destinationType === 'INTERNATIONAL'}
-          onPress={() => setDestinationType('INTERNATIONAL')}
-        />
-      </View>
-      {(['AUTO', 'KAKAO', 'GOOGLE'] as const).map((value) => (
-        <Pressable
-          key={value}
-          accessibilityRole="radio"
-          accessibilityState={{ checked: mapPreference === value }}
-          onPress={() => {
-            lightTap();
-            setMapPreference(value);
-          }}
-          style={[
-            styles.mapOption,
-            mapPreference === value && styles.mapOptionActive,
-          ]}
-        >
-          <View style={styles.flex}>
-            <Text style={styles.mapOptionTitle}>
-              {value === 'AUTO' ? '자동 선택' : mapProviderLabel[value]}
-            </Text>
-            <Text style={styles.mapHelpText}>
-              {value === 'AUTO'
-                ? '국내는 카카오맵 · 해외는 Google Maps'
-                : value === 'KAKAO'
-                  ? '국내 여행 장소를 카카오에서 검색해요'
-                  : '세계 여행 장소를 Google에서 검색해요'}
-            </Text>
-          </View>
-          <Ionicons
-            name={
-              mapPreference === value ? 'radio-button-on' : 'radio-button-off'
-            }
-            size={22}
-            color={palette.forest}
-          />
-        </Pressable>
-      ))}
-      <Text style={styles.mapHelpText}>
-        {destinationType === 'INTERNATIONAL' && selected === 'KAKAO'
-          ? '카카오맵의 해외 지역 지원은 제한적이에요. 해외 여행에는 Google Maps를 권장해요.'
-          : `${mapProviderLabel[selected]}이 적용됩니다.`}
-      </Text>
-      <PrimaryButton
-        disabled={busy}
-        label={busy ? '저장 중…' : '이 지도 사용하기'}
-        onPress={async () => {
-          setBusy(true);
-          try {
-            await onSave({ destinationType, mapPreference });
-          } catch (error) {
-            Alert.alert('지도 설정을 저장하지 못했어요', apiErrorText(error));
-          } finally {
-            setBusy(false);
-          }
-        }}
-      />
     </Sheet>
   );
 }

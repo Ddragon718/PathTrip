@@ -12,7 +12,7 @@ export const discoveryQuerySchema = z
   .object({
     region: z.string().trim().min(1).max(100),
     category: discoveryCategorySchema.default('TOURIST_SPOT'),
-    provider: z.enum(['GOOGLE', 'KAKAO']).default('GOOGLE'),
+    provider: z.enum(['GOOGLE', 'KAKAO']).default('KAKAO'),
     sort: z.enum(['REVIEWS', 'RATING', 'RELEVANCE']).default('REVIEWS'),
     q: z.string().trim().max(100).default(''),
   })

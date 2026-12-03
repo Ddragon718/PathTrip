@@ -27,7 +27,20 @@ const candidate = (id, count, rating) => ({
   rating,
   attributions: [],
 });
-const query = discoveryQuerySchema.parse({ region: '오키나와' });
+const query = discoveryQuerySchema.parse({
+  region: '오키나와',
+  provider: 'GOOGLE',
+});
+
+test('제공자를 생략한 추천은 국내 카카오로 조회한다', async (t) => {
+  const kakao = t.mock.method(discoveryClient, 'kakao', async () => []);
+  const google = t.mock.method(discoveryClient, 'google', async () => {
+    throw new Error('Google must not run');
+  });
+  await discoveryService.list(discoveryQuerySchema.parse({ region: '제주' }));
+  assert.deepEqual(kakao.mock.calls[0].arguments, ['제주', 'TOURIST_SPOT', '']);
+  assert.equal(google.mock.callCount(), 0);
+});
 
 test('검색어 없이 지역·분류로 추천하고 후보 안에서 리뷰 수/평점순을 정렬한다', async (t) => {
   const call = t.mock.method(discoveryClient, 'google', async () => [

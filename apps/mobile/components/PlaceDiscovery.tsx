@@ -186,7 +186,9 @@ export function PlaceDiscovery({
           <Text style={s.stats}>
             {place.source === 'DEMO'
               ? '미리보기 샘플'
-              : `★ ${place.rating ?? '평점 정보 없음'}  ·  ${place.reviewCount === null ? '리뷰 수 미제공' : `리뷰 ${place.reviewCount.toLocaleString()}개`}`}
+              : place.source === 'KAKAO'
+                ? '카카오 장소 정보 · 상세 페이지에서 리뷰를 확인해 보세요'
+                : `★ ${place.rating ?? '평점 정보 없음'}  ·  ${place.reviewCount === null ? '리뷰 수 미제공' : `리뷰 ${place.reviewCount.toLocaleString()}개`}`}
           </Text>
           {place.source === 'GOOGLE' && (
             <Text style={s.google}>Google Maps</Text>
