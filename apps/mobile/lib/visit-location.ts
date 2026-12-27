@@ -26,14 +26,20 @@ export async function getVisitLocation(): Promise<VisitLocation> {
     ]);
     if (position.mocked)
       throw new Error('모의 위치로는 방문 인증할 수 없습니다.');
-    if (position.coords.accuracy === null || position.coords.accuracy > 100)
+    const { accuracy } = position.coords;
+    if (
+      accuracy === null ||
+      !Number.isFinite(accuracy) ||
+      accuracy < 0 ||
+      accuracy > 100
+    )
       throw new Error(
         '정확도 100m 이내의 위치가 필요해요. 정확한 위치를 허용하고 다시 시도해 주세요.'
       );
     return {
       latitude: position.coords.latitude,
       longitude: position.coords.longitude,
-      accuracy: position.coords.accuracy,
+      accuracy,
       capturedAt: new Date(position.timestamp).toISOString(),
     };
   } finally {
