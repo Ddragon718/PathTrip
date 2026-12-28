@@ -1,0 +1,215 @@
+import {
+  avatarText,
+  choices,
+  historyTabs,
+  historyText,
+  iconLabel,
+  useMyPage,
+  type MyPageProps,
+} from '../../../shared/useMyPage';
+import { passwordHint } from '../../../shared/useAuthForm';
+import { BackIcon, LogOutIcon } from './Icons';
+
+export function MyPage(props: MyPageProps) {
+  const { user, isDemo } = props;
+  const m = useMyPage(props);
+  const editing = m.panel === 'profile';
+  return (
+    <main className="app-background">
+      <div className="page-shell account-page">
+        <button className="back-link" onClick={props.onBack} disabled={m.busy}>
+          <BackIcon /> 돌아가기
+        </button>
+        <h1>마이페이지</h1>
+        <div className="account-grid">
+          <section className="account-card">
+            <div className="profile-id">
+              <b>
+                {avatarText(
+                  editing ? m.nickname : user.nickname,
+                  editing ? m.avatar : user.avatar
+                )}
+              </b>
+              <div>
+                <h2>{user.nickname}</h2>
+                <p>{isDemo ? '미리보기' : user.email}</p>
+              </div>
+            </div>
+            {isDemo ? (
+              <p>
+                로그인하면 프로필과 비밀번호를 바꾸고 활동 기록을 볼 수 있어요.
+              </p>
+            ) : m.panel ? (
+              <form
+                className="form-stack"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void m.save();
+                }}
+              >
+                {editing ? (
+                  <>
+                    <fieldset className="avatar-select">
+                      <legend>프로필 아이콘</legend>
+                      {choices.map((key) => (
+                        <button
+                          key={key ?? 'default'}
+                          type="button"
+                          aria-label={key ? iconLabel[key] : '이름 첫 글자'}
+                          aria-pressed={m.avatar === key}
+                          onClick={() => m.setAvatar(key)}
+                        >
+                          {avatarText(m.nickname, key)}
+                        </button>
+                      ))}
+                    </fieldset>
+                    <label className="field">
+                      <span>닉네임</span>
+                      <input
+                        required
+                        minLength={2}
+                        maxLength={30}
+                        value={m.nickname}
+                        onChange={(e) => m.setNickname(e.target.value)}
+                      />
+                    </label>
+                  </>
+                ) : (
+                  <>
+                    <label className="field">
+                      <span>현재 비밀번호</span>
+                      <input
+                        type="password"
+                        autoComplete="current-password"
+                        value={m.current}
+                        onChange={(e) => m.setCurrent(e.target.value)}
+                        required
+                      />
+                    </label>
+                    <label className="field">
+                      <span>새 비밀번호</span>
+                      <input
+                        type="password"
+                        autoComplete="new-password"
+                        value={m.password}
+                        onChange={(e) => m.setPassword(e.target.value)}
+                        required
+                      />
+                      <small>{passwordHint}</small>
+                    </label>
+                    <label className="field">
+                      <span>새 비밀번호 확인</span>
+                      <input
+                        type="password"
+                        autoComplete="new-password"
+                        value={m.confirm}
+                        onChange={(e) => m.setConfirm(e.target.value)}
+                        required
+                      />
+                    </label>
+                    <p>변경하면 모든 기기에서 다시 로그인해야 해요.</p>
+                  </>
+                )}
+                {m.error && (
+                  <div className="form-error" role="alert">
+                    {m.error}
+                  </div>
+                )}
+                <div className="account-actions">
+                  <button
+                    disabled={m.busy}
+                    type="button"
+                    onClick={() => m.edit(null)}
+                  >
+                    취소
+                  </button>
+                  <button disabled={m.busy} className="confirm">
+                    {m.busy
+                      ? '저장 중…'
+                      : editing
+                        ? '프로필 저장'
+                        : '비밀번호 변경'}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="account-actions">
+                <button onClick={() => m.edit('profile')}>프로필 수정</button>
+                <button onClick={() => m.edit('security')}>
+                  비밀번호 변경
+                </button>
+              </div>
+            )}
+            {m.feedback && (
+              <div role="status" className="account-notice">
+                {m.feedback}
+              </div>
+            )}
+            <button
+              className="back-link"
+              disabled={m.busy}
+              onClick={props.onLogout}
+            >
+              <LogOutIcon />
+              {isDemo ? '미리보기 종료' : '로그아웃'}
+            </button>
+          </section>
+          {!isDemo && (
+            <section className="account-card">
+              <h2>활동 기록</h2>
+              <div className="segmented-control">
+                {(['travel', 'account'] as const).map((key) => (
+                  <button
+                    key={key}
+                    onClick={() => m.select(key)}
+                    className={key === m.kind ? 'active' : ''}
+                    aria-pressed={key === m.kind}
+                  >
+                    {historyTabs[key]}
+                  </button>
+                ))}
+              </div>
+              {m.kind === 'account' && (
+                <p>기록 기능을 시작한 이후의 로그인과 변경 내역이에요.</p>
+              )}
+              {m.rows.map((item) => {
+                const r = historyText(item);
+                return (
+                  <div key={r.key} className="history-row">
+                    <div>
+                      {m.kind === 'travel' && (
+                        <p>
+                          {r.label}
+                          {r.trip ? ' · ' + r.trip : ''}
+                        </p>
+                      )}
+                      <strong>{r.title}</strong>
+                    </div>
+                    <time dateTime={item.createdAt}>{r.date}</time>
+                  </div>
+                );
+              })}
+              {m.loading ? (
+                <p role="status">기록을 불러오고 있어요…</p>
+              ) : m.historyError ? (
+                <div role="alert" className="form-error">
+                  {m.historyError}
+                </div>
+              ) : !m.rows.length ? (
+                <p>아직 기록이 없어요.</p>
+              ) : null}
+              {!m.loading && (m.historyError || m.more) && (
+                <button
+                  className="back-link"
+                  onClick={m.historyError ? m.retry : m.next}
+                >
+                  {m.historyError ? '다시 시도' : '이전 기록 더 보기'}
+                </button>
+              )}
+            </section>
+          )}
+        </div>
+      </div>
+    </main>
+  );
+}

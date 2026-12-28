@@ -1,0 +1,405 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { AppPressable as Pressable } from './AppPressable';
+import {
+  avatarText,
+  choices,
+  historyTabs,
+  historyText,
+  iconLabel,
+  useMyPage,
+  type MyPageProps,
+} from '../../shared/useMyPage';
+import { passwordHint } from '../../shared/useAuthForm';
+
+export function TravelBack({
+  onPress,
+  disabled = false,
+}: {
+  onPress: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityLabel="내 여행으로 돌아가기"
+      accessibilityRole="button"
+      onPress={onPress}
+      disabled={disabled}
+      style={s.back}
+    >
+      <Ionicons name="chevron-back" size={23} color="#173E35" />
+      <Text style={s.buttonText}>내 여행</Text>
+    </Pressable>
+  );
+}
+
+export function MyPage(props: MyPageProps) {
+  const m = useMyPage(props);
+  const { user, isDemo } = props;
+  const profile = m.panel === 'profile';
+  const passwordFields = [
+    ['현재 비밀번호', m.current, m.setCurrent],
+    ['새 비밀번호', m.password, m.setPassword],
+    ['새 비밀번호 확인', m.confirm, m.setConfirm],
+  ] as const;
+  return (
+    <SafeAreaView style={s.screen}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <View style={s.bar}>
+          <TravelBack onPress={props.onBack} disabled={m.busy} />
+          <Text accessibilityRole="header" style={s.title}>
+            마이페이지
+          </Text>
+        </View>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={s.scroll}
+        >
+          <View style={s.card}>
+            <View style={s.identity}>
+              <Text style={s.avatar}>
+                {avatarText(
+                  profile ? m.nickname : user.nickname,
+                  profile ? m.avatar : user.avatar
+                )}
+              </Text>
+              <View style={{ flex: 1, gap: 4 }}>
+                <Text style={s.title}>{user.nickname}</Text>
+                <Text style={s.hint}>{isDemo ? '미리보기' : user.email}</Text>
+              </View>
+            </View>
+            {isDemo ? (
+              <Text style={s.body}>
+                로그인하면 프로필과 비밀번호를 바꾸고 내 활동 기록을 볼 수
+                있어요.
+              </Text>
+            ) : !m.panel ? (
+              <View style={s.row}>
+                <Pressable
+                  style={s.button}
+                  accessibilityRole="button"
+                  onPress={() => m.edit('profile')}
+                >
+                  <Text style={s.buttonText}>프로필 수정</Text>
+                </Pressable>
+                <Pressable
+                  style={s.button}
+                  accessibilityRole="button"
+                  onPress={() => m.edit('security')}
+                >
+                  <Text style={s.buttonText}>비밀번호 변경</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <>
+                {profile ? (
+                  <>
+                    <Text style={s.buttonText}>프로필 아이콘</Text>
+                    <View style={s.choices}>
+                      {choices.map((key) => (
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={
+                            key ? iconLabel[key] : '이름 첫 글자'
+                          }
+                          accessibilityState={{ selected: key === m.avatar }}
+                          key={key ?? 'default'}
+                          hitSlop={0}
+                          style={[s.choice, key === m.avatar && s.selected]}
+                          onPress={() => m.setAvatar(key)}
+                        >
+                          <Text style={s.symbol}>
+                            {avatarText(m.nickname, key)}
+                          </Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                    <Text style={s.buttonText}>닉네임</Text>
+                    <TextInput
+                      accessibilityLabel="닉네임"
+                      style={s.field}
+                      maxLength={30}
+                      value={m.nickname}
+                      onChangeText={m.setNickname}
+                      placeholder="2~30자 입력"
+                    />
+                  </>
+                ) : (
+                  <>
+                    <Text style={s.hint}>
+                      {passwordHint}
+                      {'\n'}변경하면 모든 기기에서 다시 로그인해야 해요.
+                    </Text>
+                    {passwordFields.map(([label, value, set], i) => (
+                      <View key={label} style={{ gap: 7 }}>
+                        <Text style={s.buttonText}>{label}</Text>
+                        <TextInput
+                          accessibilityLabel={label}
+                          style={s.field}
+                          value={value}
+                          onChangeText={set}
+                          secureTextEntry
+                          textContentType={i === 0 ? 'password' : 'newPassword'}
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                        />
+                      </View>
+                    ))}
+                  </>
+                )}
+                {m.error ? (
+                  <Text accessibilityRole="alert" style={s.error}>
+                    {m.error}
+                  </Text>
+                ) : null}
+                <View style={s.row}>
+                  <Pressable
+                    disabled={m.busy}
+                    style={s.button}
+                    onPress={() => m.edit(null)}
+                    accessibilityRole="button"
+                  >
+                    <Text style={s.buttonText}>취소</Text>
+                  </Pressable>
+                  <Pressable
+                    disabled={m.busy}
+                    style={[s.button, s.save]}
+                    onPress={m.save}
+                    accessibilityRole="button"
+                  >
+                    <Text style={[s.buttonText, { color: 'white' }]}>
+                      {m.busy
+                        ? '저장 중…'
+                        : profile
+                          ? '프로필 저장'
+                          : '비밀번호 변경'}
+                    </Text>
+                  </Pressable>
+                </View>
+              </>
+            )}
+            {m.feedback ? (
+              <Text accessibilityRole="alert" style={s.body}>
+                {m.feedback}
+              </Text>
+            ) : null}
+          </View>
+          {!isDemo && (
+            <>
+              <Text style={s.title} accessibilityRole="header">
+                활동 기록
+              </Text>
+              <View style={s.tabs}>
+                {(['travel', 'account'] as const).map((key) => (
+                  <Pressable
+                    key={key}
+                    hitSlop={0}
+                    style={[s.button, key === m.kind && s.active]}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: key === m.kind }}
+                    onPress={() => m.select(key)}
+                  >
+                    <Text style={s.buttonText}>{historyTabs[key]}</Text>
+                  </Pressable>
+                ))}
+              </View>
+              {m.kind === 'account' && (
+                <Text style={s.hint}>
+                  기록 기능을 시작한 이후의 로그인과 변경 내역이에요.
+                </Text>
+              )}
+              <View style={s.card}>
+                {m.rows.map((item) => {
+                  const row = historyText(item);
+                  return (
+                    <View key={row.key} style={s.event}>
+                      <View style={s.eventIcon}>
+                        <Ionicons
+                          name={
+                            item.action === 'PLACE'
+                              ? 'location-outline'
+                              : item.action === 'ROUTE'
+                                ? 'map-outline'
+                                : item.action === 'TRIP'
+                                  ? 'bag-outline'
+                                  : item.action === 'LOGIN'
+                                    ? 'log-in-outline'
+                                    : item.action === 'PROFILE_UPDATED'
+                                      ? 'person-outline'
+                                      : 'lock-closed-outline'
+                          }
+                          color="#28584C"
+                          size={19}
+                        />
+                      </View>
+                      <View style={{ flex: 1, gap: 4 }}>
+                        {m.kind === 'travel' && (
+                          <Text style={s.hint}>
+                            {row.label}
+                            {row.trip ? ' · ' + row.trip : ''}
+                          </Text>
+                        )}
+                        <Text style={s.eventName}>{row.title}</Text>
+                        <Text style={s.hint}>{row.date}</Text>
+                      </View>
+                    </View>
+                  );
+                })}
+                {m.loading ? (
+                  <Text style={s.hint}>기록을 불러오고 있어요…</Text>
+                ) : m.historyError ? (
+                  <Text style={s.error}>{m.historyError}</Text>
+                ) : !m.rows.length ? (
+                  <Text style={s.hint}>아직 기록이 없어요.</Text>
+                ) : null}
+                {!m.loading && (m.more || m.historyError) ? (
+                  <Pressable
+                    style={s.more}
+                    accessibilityRole="button"
+                    onPress={m.historyError ? m.retry : m.next}
+                  >
+                    <Text style={s.buttonText}>
+                      {m.historyError ? '다시 시도' : '이전 기록 더 보기'}
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            </>
+          )}
+          <Pressable
+            accessibilityRole="button"
+            style={s.more}
+            disabled={m.busy}
+            onPress={props.onLogout}
+          >
+            <Text style={s.buttonText}>
+              {isDemo ? '로그인으로 이동' : '로그아웃'}
+            </Text>
+          </Pressable>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const s = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: '#F5F1E8' },
+  bar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+  },
+  back: {
+    flexDirection: 'row',
+    alignSelf: 'flex-start',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    minHeight: 48,
+    paddingLeft: 10,
+    paddingRight: 17,
+    borderRadius: 25,
+    backgroundColor: '#FFFDF9',
+    borderColor: '#D3DAD0',
+    borderWidth: 1,
+  },
+  scroll: { paddingHorizontal: 18, paddingTop: 5, paddingBottom: 32, gap: 16 },
+  card: { backgroundColor: '#FFFDF9', borderRadius: 22, padding: 18, gap: 14 },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  avatar: {
+    fontSize: 28,
+    fontWeight: '800',
+    color: '#FFFDF9',
+    backgroundColor: '#173E35',
+    width: 62,
+    lineHeight: 62,
+    textAlign: 'center',
+    borderRadius: 31,
+    overflow: 'hidden',
+  },
+  title: { color: '#17302A', fontWeight: '800', fontSize: 20 },
+  body: { color: '#28584C', fontSize: 15, lineHeight: 22 },
+  hint: { color: '#52665C', fontSize: 13, lineHeight: 19 },
+  row: { flexDirection: 'row', gap: 10 },
+  button: {
+    flex: 1,
+    backgroundColor: '#E9EFE5',
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 48,
+    paddingHorizontal: 5,
+  },
+  buttonText: {
+    fontSize: 15,
+    color: '#173E35',
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  choices: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+  choice: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: 48,
+    height: 48,
+    backgroundColor: '#F5F1E8',
+    borderRadius: 24,
+  },
+  selected: {
+    backgroundColor: '#D7EA8A',
+    borderWidth: 2,
+    borderColor: '#173E35',
+  },
+  symbol: { fontSize: 23, color: '#173E35' },
+  field: {
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#D3DAD0',
+    backgroundColor: 'white',
+    color: '#17302A',
+    fontSize: 16,
+    paddingHorizontal: 13,
+    minHeight: 48,
+  },
+  error: { fontSize: 14, lineHeight: 20, color: '#A43B27' },
+  save: { backgroundColor: '#173E35', flex: 1.6 },
+  tabs: {
+    backgroundColor: '#E9EFE5',
+    padding: 4,
+    borderRadius: 18,
+    flexDirection: 'row',
+  },
+  active: { backgroundColor: '#fff' },
+  event: {
+    flexDirection: 'row',
+    gap: 12,
+    alignItems: 'center',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#D3DAD0',
+    paddingBottom: 13,
+  },
+  eventIcon: {
+    width: 38,
+    height: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 19,
+    backgroundColor: '#E9EFE5',
+  },
+  eventName: { fontSize: 16, color: '#17302A', fontWeight: '700' },
+  more: { minHeight: 48, justifyContent: 'center', alignItems: 'center' },
+});

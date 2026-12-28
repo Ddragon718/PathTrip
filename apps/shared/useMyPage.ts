@@ -1,0 +1,189 @@
+import { useEffect, useState } from 'react';
+import {
+  ApiError,
+  type Avatar,
+  type HistoryItem,
+  type HistoryKind,
+  type User,
+  type createPathTripClient,
+} from '@pathtrip/api-client';
+
+export const icons: Record<Avatar, string> = {
+  plane: '✈️',
+  camera: '📷',
+  island: '🏝️',
+  mountain: '⛰️',
+  compass: '🧭',
+  tent: '⛺',
+};
+export const choices = [null, ...(Object.keys(icons) as Avatar[])];
+export const iconLabel = {
+  plane: '비행기',
+  camera: '카메라',
+  island: '섬',
+  mountain: '산',
+  compass: '나침반',
+  tent: '텐트',
+};
+export const avatarText = (name: string, key?: Avatar | null) =>
+  key ? icons[key] : (Array.from(name.trim())[0] ?? '여');
+const labels = {
+  TRIP: '여행 생성',
+  PLACE: '장소 저장',
+  ROUTE: '동선 저장',
+  LOGIN: '로그인',
+  PROFILE_UPDATED: '프로필 변경',
+  PASSWORD_CHANGED: '비밀번호 변경',
+  PASSWORD_RESET: '비밀번호 재설정',
+};
+export const historyTabs = { travel: '여행·장소', account: '계정 활동' };
+export const historyText = (row: HistoryItem) => ({
+  key: row.action + '-' + row.id,
+  label: labels[row.action],
+  title: 'title' in row ? row.title : labels[row.action],
+  trip: 'tripTitle' in row && row.action !== 'TRIP' ? row.tripTitle : '',
+  date: new Date(row.createdAt).toLocaleString('ko-KR', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }),
+});
+
+export interface MyPageProps {
+  user: User;
+  api: ReturnType<typeof createPathTripClient>;
+  isDemo: boolean;
+  onBack: () => void;
+  onUpdate: (profile: User) => void;
+  onLogout: () => void;
+  onPasswordChanged: () => void;
+}
+
+const message = (err: unknown) =>
+  err instanceof ApiError ? err.message : '연결을 확인하고 다시 시도해 주세요.';
+
+export function useMyPage({
+  user,
+  api,
+  isDemo,
+  onUpdate,
+  onPasswordChanged,
+}: MyPageProps) {
+  const [panel, setPanel] = useState<'profile' | 'security' | null>(null);
+  const [nickname, setNickname] = useState(user.nickname);
+  const [avatar, setAvatar] = useState<Avatar | null>(user.avatar ?? null);
+  const [current, setCurrent] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState('');
+  const [error, setError] = useState('');
+  const [kind, setKind] = useState<HistoryKind>('travel');
+  const [page, setPage] = useState(1);
+  const [reload, setReload] = useState(0);
+  const [rows, setRows] = useState<HistoryItem[]>([]);
+  const [more, setMore] = useState(false);
+  const [loading, setLoading] = useState(!isDemo);
+  const [historyError, setHistoryError] = useState('');
+  useEffect(() => {
+    if (isDemo) return;
+    let ignore = false;
+    setLoading(true);
+    setHistoryError('');
+    api
+      .history(kind, page)
+      .then((result) => {
+        if (ignore) return;
+        setRows((previous) => {
+          if (page === 1) return result.items;
+          const keys = new Set(previous.map((r) => r.action + '-' + r.id));
+          return [
+            ...previous,
+            ...result.items.filter((r) => !keys.has(r.action + '-' + r.id)),
+          ];
+        });
+        setMore(result.hasMore);
+      })
+      .catch((err) => {
+        if (!ignore) setHistoryError(message(err));
+      })
+      .finally(() => {
+        if (!ignore) setLoading(false);
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [api, isDemo, kind, page, reload]);
+  function select(tab: HistoryKind) {
+    setKind(tab);
+    setRows([]);
+    setPage(1);
+    setMore(false);
+    setLoading(true);
+    setReload((v) => v + 1);
+  }
+  function edit(next: typeof panel) {
+    setPanel(next);
+    setError('');
+    setFeedback('');
+    setNickname(user.nickname);
+    setAvatar(user.avatar ?? null);
+    setCurrent('');
+    setPassword('');
+    setConfirm('');
+  }
+  async function save() {
+    if (!panel || busy || isDemo) return;
+    setError('');
+    setBusy(true);
+    try {
+      if (panel === 'profile') {
+        const result = await api.updateProfile({ nickname, avatar });
+        onUpdate(result);
+        edit(null);
+        setFeedback('프로필을 저장했어요.');
+        if (kind === 'account') select('account');
+      } else {
+        if (!current || !password || !confirm)
+          return setError('비밀번호를 모두 입력해 주세요.');
+        if (password !== confirm)
+          return setError('새 비밀번호가 일치하지 않아요.');
+        await api.changePassword({ currentPassword: current, password });
+        edit(null);
+        onPasswordChanged();
+      }
+    } catch (err) {
+      setError(message(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return {
+    panel,
+    edit,
+    save,
+    nickname,
+    setNickname,
+    avatar,
+    setAvatar,
+    current,
+    setCurrent,
+    password,
+    setPassword,
+    confirm,
+    setConfirm,
+    busy,
+    error,
+    feedback,
+    kind,
+    select,
+    rows,
+    loading,
+    more,
+    historyError,
+    retry: () => setReload((v) => v + 1),
+    next: () => setPage((v) => v + 1),
+  };
+}

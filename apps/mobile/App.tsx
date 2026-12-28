@@ -15,6 +15,8 @@ import {
   type TripDetail,
   type User,
 } from '@pathtrip/api-client';
+import { MyPage } from './components/MyPage';
+import { avatarText } from '../shared/useMyPage';
 import { useAuthForm, passwordHint } from '../shared/useAuthForm';
 import DateTimePicker from './components/AppDatePicker';
 import { PlaceExplorer } from './components/PlaceExplorer';
@@ -212,7 +214,7 @@ const successTap = () => {
   ).catch(() => {});
 };
 
-type Screen = 'auth' | 'home' | 'trip';
+type Screen = 'auth' | 'home' | 'trip' | 'profile';
 
 function AppContent({ preview = false }: { preview?: boolean }) {
   const [screen, setScreen] = useState<Screen>(preview ? 'home' : 'auth');
@@ -316,6 +318,25 @@ function AppContent({ preview = false }: { preview?: boolean }) {
     );
   }
 
+  if (screen === 'profile' && user)
+    return (
+      <MyPage
+        user={user}
+        api={api}
+        isDemo={isDemo}
+        onBack={() => setScreen('home')}
+        onUpdate={setUser}
+        onLogout={logout}
+        onPasswordChanged={() => {
+          void logout();
+          Alert.alert(
+            '비밀번호를 변경했어요',
+            '새 비밀번호로 다시 로그인해 주세요.'
+          );
+        }}
+      />
+    );
+
   if (screen === 'trip' && selectedTrip) {
     return (
       <TripScreen
@@ -343,7 +364,10 @@ function AppContent({ preview = false }: { preview?: boolean }) {
       message={message}
       onDismissMessage={() => setMessage(null)}
       onOpenTrip={openTrip}
-      onLogout={logout}
+      onProfile={() => {
+        lightTap();
+        setScreen('profile');
+      }}
       onCreate={async (input) => {
         setLoading(true);
         try {
@@ -653,7 +677,7 @@ function HomeScreen({
   message,
   onDismissMessage,
   onOpenTrip,
-  onLogout,
+  onProfile,
   onCreate,
 }: {
   user: User | null;
@@ -663,14 +687,14 @@ function HomeScreen({
   message: string | null;
   onDismissMessage: () => void;
   onOpenTrip: (trip: Trip) => void;
-  onLogout: () => void;
+  onProfile: () => void;
   onCreate: (input: CreateTripInput) => Promise<boolean>;
 }) {
   const [showCreate, setShowCreate] = useState(false);
   return (
     <SafeAreaView style={styles.screen}>
       <StatusBar barStyle="dark-content" />
-      <Header user={user} isDemo={isDemo} onLogout={onLogout} />
+      <Header user={user} isDemo={isDemo} onProfile={onProfile} />
       <ScrollView
         contentContainerStyle={styles.homeContent}
         showsVerticalScrollIndicator={false}
@@ -736,11 +760,11 @@ function HomeScreen({
 function Header({
   user,
   isDemo,
-  onLogout,
+  onProfile,
 }: {
   user: User | null;
   isDemo: boolean;
-  onLogout: () => void;
+  onProfile: () => void;
 }) {
   return (
     <View style={styles.header}>
@@ -750,19 +774,23 @@ function Header({
         {!isDemo && user?.role === 'ADMIN' && (
           <Text style={styles.previewBadge}>관리자</Text>
         )}
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>
-            {user?.nickname.slice(0, 1) ?? '여'}
-          </Text>
-        </View>
         <Pressable
-          onPress={onLogout}
-          style={styles.smallButton}
-          hitSlop={10}
+          onPress={onProfile}
+          style={styles.profileLink}
           accessibilityRole="button"
-          accessibilityLabel="로그아웃"
+          accessibilityLabel="마이페이지"
         >
-          <Text style={styles.logoutText}>나가기</Text>
+          <View style={styles.avatar}>
+            <Text style={[styles.avatarText, user?.avatar && { fontSize: 19 }]}>
+              {avatarText(user?.nickname ?? '여행자', user?.avatar)}
+            </Text>
+          </View>
+          <Text style={styles.profileText}>마이페이지</Text>
+          <Ionicons
+            name="chevron-forward"
+            size={14}
+            color={palette.forestSoft}
+          />
         </Pressable>
       </View>
     </View>
@@ -1952,7 +1980,14 @@ const styles = StyleSheet.create({
     backgroundColor: palette.forest,
   },
   avatarText: { color: palette.white, fontSize: 11, fontWeight: '800' },
-  logoutText: { color: palette.muted, fontSize: 10, fontWeight: '700' },
+  profileLink: {
+    minHeight: 46,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 4,
+  },
+  profileText: { color: palette.forest, fontWeight: '700', fontSize: 13 },
   homeContent: { paddingHorizontal: 20, paddingTop: 34 },
   kicker: {
     color: palette.orange,
