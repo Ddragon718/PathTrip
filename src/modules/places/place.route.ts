@@ -5,6 +5,7 @@ import { asyncHandler } from '../../utils/asyncHandler.js';
 import { placeController } from './place.controller.js';
 import {
   createPlaceSchema,
+  batchPlaceSchema,
   placeIdParamsSchema,
   tripIdParamsSchema,
   updatePlaceSchema,
@@ -19,6 +20,12 @@ tripPlaceRouter.post(
   validate(tripIdParamsSchema, 'params'),
   validate(createPlaceSchema),
   asyncHandler(placeController.create)
+);
+tripPlaceRouter.post(
+  '/batch',
+  validate(tripIdParamsSchema, 'params'),
+  validate(batchPlaceSchema),
+  asyncHandler(placeController.createBatch)
 );
 tripPlaceRouter.get(
   '/',

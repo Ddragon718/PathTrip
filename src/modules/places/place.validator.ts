@@ -33,6 +33,15 @@ export const createPlaceSchema = z
   })
   .strict();
 
+// This endpoint is for the domestic picker only. Do not accept Google content.
+export const batchPlaceSchema = z.strictObject({
+  places: z
+    .array(createPlaceSchema.omit({ googlePlaceId: true }))
+    .min(1)
+    .max(500),
+});
+export type BatchPlaceInput = z.infer<typeof batchPlaceSchema>;
+
 export const updatePlaceSchema = z
   .object({
     name: z.string().trim().min(1).max(150).optional(),

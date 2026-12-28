@@ -4,7 +4,11 @@ import { tripRepository } from '../trips/trip.repository.js';
 import { tripService } from '../trips/trip.service.js';
 import { AppError } from '../../utils/AppError.js';
 import { placeRepository, type PlaceWriteData } from './place.repository.js';
-import type { CreatePlaceInput, UpdatePlaceInput } from './place.validator.js';
+import type {
+  BatchPlaceInput,
+  CreatePlaceInput,
+  UpdatePlaceInput,
+} from './place.validator.js';
 import { resolvePlaceData } from './place-data.js';
 import { discoveryClient } from '../discovery/discovery.client.js';
 
@@ -46,6 +50,29 @@ export const placeService = {
       stayTimeMinutes: input.stayTimeMinutes,
     });
     return { placeId: place.id };
+  },
+
+  async createBatch(userId: number, tripId: number, input: BatchPlaceInput) {
+    const trip = tripService.assertOwner(
+      await tripRepository.findById(tripId),
+      userId
+    );
+    if (trip.destinationType !== 'DOMESTIC') {
+      throw new AppError(
+        400,
+        ERROR_CODE.INVALID_INPUT,
+        '현재는 국내 여행에만 장소를 담을 수 있어요.'
+      );
+    }
+    const { places, addedCount } = await placeRepository.addDomesticPlaces(
+      userId,
+      tripId,
+      input.places
+    );
+    return {
+      addedCount,
+      places: await Promise.all(places.map((place) => serializePlace(place))),
+    };
   },
 
   async list(userId: number, tripId: number) {

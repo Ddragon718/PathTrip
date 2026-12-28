@@ -431,6 +431,14 @@ export const createPathTripClient = ({
         method: 'POST',
         body: JSON.stringify(input),
       }),
+    addPlaces: (tripId: number, places: CreatePlaceInput[]) =>
+      request<{ addedCount: number; places: Place[] }>(
+        `/api/v1/trips/${tripId}/places/batch`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ places }),
+        }
+      ),
     deletePlace: (placeId: number) =>
       request<void>(`/api/v1/places/${placeId}`, { method: 'DELETE' }),
     searchPlaces: (query: string, provider: MapProvider = 'KAKAO') =>

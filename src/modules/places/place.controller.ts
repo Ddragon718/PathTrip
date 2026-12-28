@@ -22,6 +22,15 @@ export const placeController = {
     return sendSuccess(response, result, 201);
   },
 
+  async createBatch(request: Request, response: Response) {
+    const result = await placeService.createBatch(
+      userIdFrom(request),
+      Number(request.params.tripId),
+      request.body
+    );
+    return sendSuccess(response, result, 201);
+  },
+
   async list(request: Request, response: Response) {
     const places = await placeService.list(
       userIdFrom(request),
