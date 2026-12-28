@@ -15,6 +15,8 @@ import {
   type TripDetail,
   type User,
 } from '@pathtrip/api-client';
+import { SwipeScreen } from './components/SwipeScreen';
+import { SwipeBack } from './components/SwipeBack';
 import { MyPage, TravelBack } from './components/MyPage';
 import { archiveTitle, archiveDescription } from '../shared/travelArchive';
 import { avatarText } from '../shared/useMyPage';
@@ -320,8 +322,8 @@ function AppContent({ preview = false }: { preview?: boolean }) {
     );
   }
 
-  if (screen === 'profile' && user)
-    return (
+  const detail =
+    screen === 'profile' && user ? (
       <MyPage
         user={user}
         api={api}
@@ -337,10 +339,7 @@ function AppContent({ preview = false }: { preview?: boolean }) {
           );
         }}
       />
-    );
-
-  if (screen === 'trip' && selectedTrip) {
-    return (
+    ) : screen === 'trip' && selectedTrip ? (
       <TripScreen
         trip={selectedTrip}
         isDemo={isDemo}
@@ -354,10 +353,9 @@ function AppContent({ preview = false }: { preview?: boolean }) {
           );
         }}
       />
-    );
-  }
+    ) : null;
 
-  return (
+  const home = (
     <HomeScreen
       user={user}
       trips={trips}
@@ -389,6 +387,25 @@ function AppContent({ preview = false }: { preview?: boolean }) {
         }
       }}
     />
+  );
+
+  if (Platform.OS !== 'ios') return detail ?? home;
+  // Preserve the list's scroll position and reveal it as the detail is dragged.
+  return (
+    <View style={styles.flex}>
+      <View
+        style={styles.flex}
+        pointerEvents={detail ? 'none' : 'auto'}
+        accessibilityElementsHidden={!!detail}
+      >
+        {home}
+      </View>
+      {detail && (
+        <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
+          {detail}
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -453,7 +470,12 @@ function AuthScreen({
     notice,
   } = form;
   return (
-    <SafeAreaView style={styles.authScreen}>
+    <SwipeScreen
+      style={styles.authScreen}
+      inline
+      enabled={!busy && mode !== 'login'}
+      onBack={() => change(mode === 'reset' ? 'password' : 'login')}
+    >
       <StatusBar barStyle="light-content" />
       <KeyboardAvoidingView
         style={styles.flex}
@@ -667,7 +689,7 @@ function AuthScreen({
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </SwipeScreen>
   );
 }
 
@@ -903,7 +925,10 @@ function TripScreen({
   const provider: MapProvider = 'KAKAO';
   if (trip.destinationType === 'INTERNATIONAL')
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: palette.cream }}>
+      <SwipeScreen
+        onBack={onBack}
+        style={{ flex: 1, backgroundColor: palette.cream }}
+      >
         <View style={styles.archiveHeader}>
           <TravelBack onPress={onBack} />
           <Text style={styles.archiveBadge}>해외 여행 · 보관함</Text>
@@ -941,7 +966,7 @@ function TripScreen({
             </View>
           ))}
         </ScrollView>
-      </SafeAreaView>
+      </SwipeScreen>
     );
 
   const recommendationLabel =
@@ -1002,12 +1027,17 @@ function TripScreen({
   };
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <SwipeScreen
+      enabled={!busy && !showPlace}
+      onBack={onBack}
+      style={styles.screen}
+    >
       <StatusBar barStyle="dark-content" />
       <View style={styles.tripHeader}>
         <Pressable
           style={styles.circleButton}
           onPress={onBack}
+          disabled={busy}
           accessibilityRole="button"
           accessibilityLabel="여행 목록으로 돌아가기"
         >
@@ -1166,6 +1196,7 @@ function TripScreen({
         </View>
       )}
       <AddPlaceModal
+        busy={busy}
         region={trip.region}
         provider={provider}
         isDemo={isDemo}
@@ -1197,7 +1228,7 @@ function TripScreen({
           }
         }}
       />
-    </SafeAreaView>
+    </SwipeScreen>
   );
 }
 
@@ -1409,6 +1440,7 @@ function CreateTripModal({
     <Sheet
       visible={visible}
       onClose={onClose}
+      busy={busy}
       title="어디로 떠나나요?"
       subtitle="국내 여행을 카카오맵으로 준비해 드려요."
     >
@@ -1501,6 +1533,7 @@ function DateField({
 }
 
 function AddPlaceModal({
+  busy,
   provider,
   region,
   visible,
@@ -1508,6 +1541,7 @@ function AddPlaceModal({
   onClose,
   onSubmit,
 }: {
+  busy: boolean;
   provider: MapProvider;
   region: string;
   visible: boolean;
@@ -1519,6 +1553,7 @@ function AddPlaceModal({
     <Sheet
       visible={visible}
       onClose={onClose}
+      busy={busy}
       title="어디에 가고 싶나요?"
       subtitle={
         isDemo
@@ -1540,12 +1575,14 @@ function AddPlaceModal({
 }
 
 function Sheet({
+  busy,
   visible,
   onClose,
   title,
   subtitle,
   children,
 }: {
+  busy: boolean;
   visible: boolean;
   onClose: () => void;
   title: string;
@@ -1557,43 +1594,49 @@ function Sheet({
       visible={visible}
       transparent
       animationType="slide"
-      onRequestClose={onClose}
+      onRequestClose={() => {
+        if (!busy) onClose();
+      }}
     >
-      <KeyboardAvoidingView
-        style={styles.modalOverlay}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <Pressable
-          style={styles.modalDismissArea}
-          hitSlop={0}
-          accessible={false}
-          onPress={onClose}
-        />
-        <SafeAreaView style={styles.sheet} edges={['bottom']}>
-          <View style={styles.sheetHandle} />
-          <View style={styles.sheetHeader}>
-            <View style={styles.flex}>
-              <Text style={styles.sheetTitle}>{title}</Text>
-              <Text style={styles.sheetSubtitle}>{subtitle}</Text>
+      <SwipeBack inline enabled={visible && !busy} onBack={onClose}>
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <Pressable
+            disabled={busy}
+            style={styles.modalDismissArea}
+            hitSlop={0}
+            accessible={false}
+            onPress={onClose}
+          />
+          <SafeAreaView style={styles.sheet} edges={['bottom']}>
+            <View style={styles.sheetHandle} />
+            <View style={styles.sheetHeader}>
+              <View style={styles.flex}>
+                <Text style={styles.sheetTitle}>{title}</Text>
+                <Text style={styles.sheetSubtitle}>{subtitle}</Text>
+              </View>
+              <Pressable
+                disabled={busy}
+                style={styles.sheetClose}
+                onPress={onClose}
+                accessibilityRole="button"
+                accessibilityLabel="닫기"
+              >
+                <Ionicons name="close" size={20} color={palette.muted} />
+              </Pressable>
             </View>
-            <Pressable
-              style={styles.sheetClose}
-              onPress={onClose}
-              accessibilityRole="button"
-              accessibilityLabel="닫기"
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={styles.sheetContent}
             >
-              <Ionicons name="close" size={20} color={palette.muted} />
-            </Pressable>
-          </View>
-          <ScrollView
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={styles.sheetContent}
-          >
-            {children}
-          </ScrollView>
-        </SafeAreaView>
-      </KeyboardAvoidingView>
+              {children}
+            </ScrollView>
+          </SafeAreaView>
+        </KeyboardAvoidingView>
+      </SwipeBack>
     </Modal>
   );
 }

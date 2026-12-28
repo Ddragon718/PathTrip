@@ -9,7 +9,6 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppPressable as Pressable } from './AppPressable';
 import {
   avatarText,
@@ -22,6 +21,7 @@ import {
   useMyPage,
   type MyPageProps,
 } from '../../shared/useMyPage';
+import { SwipeScreen } from './SwipeScreen';
 import { Alert } from '../lib/dialogs';
 import { chooseProfilePhoto } from '../lib/profile-photo';
 import { passwordHint } from '../../shared/useAuthForm';
@@ -57,7 +57,16 @@ export function MyPage(props: MyPageProps) {
     ['새 비밀번호 확인', m.confirm, m.setConfirm],
   ] as const;
   return (
-    <SafeAreaView style={s.screen}>
+    <SwipeScreen
+      style={s.screen}
+      enabled={!m.busy}
+      inline={!!m.panel || m.trash}
+      onBack={() => {
+        if (m.panel) m.edit(null);
+        else if (m.trash) m.toggleTrash();
+        else props.onBack();
+      }}
+    >
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -407,7 +416,7 @@ export function MyPage(props: MyPageProps) {
           </Pressable>
         </ScrollView>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </SwipeScreen>
   );
 }
 
