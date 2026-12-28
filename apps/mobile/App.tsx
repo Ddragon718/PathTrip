@@ -14,6 +14,16 @@ import {
   type TripDetail,
   type User,
 } from '@pathtrip/api-client';
+import {
+  attributionUrl,
+  distance,
+  duration,
+  gapNote,
+  routeNote,
+  routePaths,
+  routePayload,
+  visitTime,
+} from '../shared/routeDisplay';
 import { SwipeScreen } from './components/SwipeScreen';
 import { SwipeBack } from './components/SwipeBack';
 import { MyPage, TravelBack } from './components/MyPage';
@@ -41,6 +51,7 @@ import {
   ActivityIndicator,
   Image,
   KeyboardAvoidingView,
+  Linking,
   Modal,
   Platform,
   ScrollView,
@@ -1018,9 +1029,7 @@ function TripScreen({
       await api.saveRoute(trip.id, {
         name: `${trip.title} 추천 동선`,
         optimizationType: optimization,
-        totalDistanceMeters: recommendation.totalDistanceMeters,
-        totalMoveTimeMinutes: recommendation.totalMoveTimeMinutes,
-        places: recommendation.recommendedPlaces,
+        ...routePayload(recommendation),
       });
       successTap();
       Alert.alert('저장했어요', '추천 동선을 여행에 저장했습니다.');
@@ -1155,7 +1164,12 @@ function TripScreen({
                   key={item.value}
                   label={item.label}
                   active={transport === item.value}
-                  onPress={() => setTransport(item.value)}
+                  onPress={() => {
+                    if (!busy && item.value !== transport) {
+                      setTransport(item.value);
+                      setRecommendation(null);
+                    }
+                  }}
                 />
               ))}
             </View>
@@ -1170,7 +1184,12 @@ function TripScreen({
                   key={item.value}
                   label={item.label}
                   active={optimization === item.value}
-                  onPress={() => setOptimization(item.value)}
+                  onPress={() => {
+                    if (!busy && item.value !== optimization) {
+                      setOptimization(item.value);
+                      setRecommendation(null);
+                    }
+                  }}
                 />
               ))}
             </ScrollView>
@@ -1184,6 +1203,7 @@ function TripScreen({
         </ScrollView>
       ) : (
         <RouteResult
+          isDemo={isDemo}
           provider={provider}
           destination={trip.destinationType ?? 'DOMESTIC'}
           places={trip.places}
@@ -1275,6 +1295,7 @@ function PlaceCard({
 }
 
 function RouteResult({
+  isDemo,
   provider,
   destination,
   places,
@@ -1289,12 +1310,14 @@ function RouteResult({
   destination: DestinationType;
   places: Place[];
   recommendation: RouteRecommendation | null;
+  isDemo: boolean;
   recommendationLabel: string;
   canRecommend: boolean;
   busy: boolean;
   onRecommend: () => void;
   onSave: () => void;
 }) {
+  const [openLeg, setOpenLeg] = useState<number | null>(null);
   const routeCoordinates = useMemo(() => {
     if (!recommendation) return [];
     return recommendation.recommendedPlaces.flatMap((recommendedPlace) => {
@@ -1326,23 +1349,34 @@ function RouteResult({
         provider={provider}
         destination={destination}
         points={routeCoordinates}
-        connect
+        paths={routePaths(recommendation)}
       />
+      {recommendation.legs && (
+        <Text
+          accessibilityRole="link"
+          style={styles.sourceLink}
+          onPress={() => void Linking.openURL(attributionUrl)}
+        >
+          © OpenStreetMap 기여자
+        </Text>
+      )}
       <Text style={styles.mapHelpText}>
-        선은 방문 순서이며, 거리·시간은 직선거리 기반 추정치예요.
+        {routeNote(recommendation, isDemo)}
       </Text>
       <Text style={styles.kicker}>✦ {recommendationLabel} 추천</Text>
       <Text style={styles.routeTitle}>오늘의 동선</Text>
       <View style={styles.metrics}>
         <View style={styles.metric}>
           <Text style={styles.metricValue}>
-            {(recommendation.totalDistanceMeters / 1000).toFixed(1)} km
+            {distance(recommendation.totalDistanceMeters)}
           </Text>
           <Text style={styles.metricLabel}>총 이동 거리</Text>
         </View>
         <View style={styles.metric}>
           <Text style={styles.metricValue}>
-            {recommendation.totalMoveTimeMinutes}분
+            {recommendation.totalMoveTimeSeconds == null
+              ? recommendation.totalMoveTimeMinutes + '분'
+              : duration(recommendation.totalMoveTimeSeconds)}
           </Text>
           <Text style={styles.metricLabel}>예상 이동</Text>
         </View>
@@ -1360,16 +1394,48 @@ function RouteResult({
             </View>
             <View style={styles.timelineCopy}>
               <Text style={styles.timelineTime}>
-                {new Intl.DateTimeFormat('ko-KR', {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                  timeZone: 'Asia/Seoul',
-                }).format(new Date(place.estimatedArrivalTime))}
-                {index > 0
-                  ? ` · ${place.moveTimeFromPreviousMinutes}분 이동`
-                  : ''}
+                {visitTime(recommendation, place)}
               </Text>
               <Text style={styles.timelineName}>{place.name}</Text>
+              {recommendation.legs?.[index] && (
+                <View style={styles.turnDetails}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: openLeg === index }}
+                    style={styles.turnToggle}
+                    onPress={() => setOpenLeg(openLeg === index ? null : index)}
+                  >
+                    <Ionicons
+                      name="trail-sign-outline"
+                      size={17}
+                      color={palette.forest}
+                    />
+                    <Text style={styles.turnLabel}>다음 장소까지 길 보기</Text>
+                    <Ionicons
+                      name={openLeg === index ? 'chevron-up' : 'chevron-down'}
+                      size={16}
+                      color={palette.forest}
+                    />
+                  </Pressable>
+                  {!!gapNote(recommendation.legs[index]) && (
+                    <Text style={styles.timelineTime}>
+                      {gapNote(recommendation.legs[index])} · 예상 이동에서 제외
+                    </Text>
+                  )}
+                  {openLeg === index &&
+                    recommendation.legs[index].steps.map((step, i) => (
+                      <View style={styles.stepRow} key={i}>
+                        <Text style={styles.stepText}>{step.text}</Text>
+                        {step.sign !== 4 && (
+                          <Text style={styles.timelineTime}>
+                            {distance(step.distanceMeters)} ·{' '}
+                            {duration(step.durationSeconds)}
+                          </Text>
+                        )}
+                      </View>
+                    ))}
+                </View>
+              )}
             </View>
           </View>
         ))}
@@ -2513,7 +2579,7 @@ const styles = StyleSheet.create({
     backgroundColor: palette.paper,
   },
   metricValue: { color: palette.ink, fontSize: 18, fontWeight: '800' },
-  metricLabel: { color: palette.muted, fontSize: 9, marginTop: 4 },
+  metricLabel: { color: palette.muted, fontSize: 12, marginTop: 4 },
   timeline: { paddingVertical: 4, marginBottom: 20 },
   timelineRow: { minHeight: 69, flexDirection: 'row' },
   timelineRail: { width: 36, alignItems: 'center' },
@@ -2535,7 +2601,40 @@ const styles = StyleSheet.create({
     borderColor: '#ACB5B0',
   },
   timelineCopy: { flex: 1, paddingLeft: 8, paddingTop: 1 },
-  timelineTime: { color: palette.muted, fontSize: 9 },
+  timelineTime: {
+    color: '#4C665F',
+    fontSize: 13,
+    lineHeight: 19,
+    fontVariant: ['tabular-nums'],
+  },
+  sourceLink: {
+    color: palette.forest,
+    fontSize: 12,
+    alignSelf: 'flex-end',
+    textDecorationLine: 'underline',
+    paddingVertical: 8,
+  },
+  turnDetails: { marginBottom: 18 },
+  turnLabel: { color: palette.forest, fontSize: 14, fontWeight: '700' },
+  turnToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 44,
+  },
+  stepText: {
+    fontSize: 15,
+    lineHeight: 21,
+    color: palette.ink,
+    fontWeight: '600',
+  },
+  stepRow: {
+    backgroundColor: palette.paper,
+    padding: 12,
+    borderRadius: 12,
+    marginTop: 5,
+    gap: 4,
+  },
   timelineName: {
     color: palette.ink,
     fontSize: 15,

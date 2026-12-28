@@ -4,7 +4,40 @@
   const status = document.getElementById('status');
   let map;
   let overlays = [];
-  let payload = { points: [], connect: false };
+  let payload = { points: [], paths: [] };
+  let tracker;
+  function track(position) {
+    if (!map || config.provider !== 'KAKAO') return;
+    if (!position) {
+      tracker?.setMap(null);
+      tracker = undefined;
+      return;
+    }
+    const sdk = window.kakao.maps;
+    const center = new sdk.LatLng(position.latitude, position.longitude);
+    if (!tracker) {
+      const content = document.createElement('div');
+      content.className = 'gps';
+      content.title = '내 위치';
+      tracker = new sdk.CustomOverlay({
+        map,
+        content,
+        position: center,
+        zIndex: 20,
+      });
+      map.setLevel(3);
+    } else tracker.setPosition(center);
+    map.setCenter(center);
+  }
+  function validLocation(point) {
+    return (
+      point &&
+      Number.isFinite(point.latitude) &&
+      Math.abs(point.latitude) <= 90 &&
+      Number.isFinite(point.longitude) &&
+      Math.abs(point.longitude) <= 180
+    );
+  }
   let googleMarker;
   const notify = (type) => {
     const message = { type };
@@ -49,18 +82,22 @@
           new sdk.CustomOverlay({ map, position, content, yAnchor: 1 })
         );
       });
-      if (payload.connect && path.length > 1)
+      for (const line of payload.paths) {
+        const shape = line.map(([lng, lat]) => new sdk.LatLng(lat, lng));
+        shape.forEach((p) => bounds.extend(p));
         overlays.push(
           new sdk.Polyline({
             map,
-            path,
-            strokeWeight: 4,
-            strokeColor: '#ED734B',
-            strokeOpacity: 0.9,
-            strokeStyle: 'dash',
+            path: shape,
+            strokeWeight: 5,
+            strokeColor: '#E35529',
+            strokeOpacity: 0.92,
+            strokeStyle: 'solid',
           })
         );
-      if (path.length === 1) {
+      }
+      if (tracker) return;
+      if (path.length === 1 && !payload.paths.length) {
         map.setCenter(path[0]);
         map.setLevel(4);
       } else map.setBounds(bounds, 45, 35, 45, 35);
@@ -85,16 +122,20 @@
           })
         );
       });
-      if (payload.connect && path.length > 1)
+      for (const line of payload.paths) {
+        const shape = line.map(([lng, lat]) => ({ lat, lng }));
+        shape.forEach((p) => bounds.extend(p));
         overlays.push(
           new sdk.Polyline({
             map,
-            path,
-            strokeColor: '#ED734B',
-            strokeWeight: 4,
+            path: shape,
+            strokeColor: '#E35529',
+            strokeOpacity: 0.95,
+            strokeWeight: 5,
           })
         );
-      if (path.length === 1) {
+      }
+      if (path.length === 1 && !payload.paths.length) {
         map.setCenter(path[0]);
         map.setZoom(13);
       } else map.fitBounds(bounds, 45);
@@ -115,6 +156,11 @@
     } catch {
       return;
     }
+    if (data?.type === 'PATHTRIP_MAP_POSITION') {
+      if (data.position === null || validLocation(data.position))
+        track(data.position);
+      return;
+    }
     if (
       data?.type !== 'PATHTRIP_MAP_DATA' ||
       !Array.isArray(data.points) ||
@@ -123,17 +169,28 @@
       return;
     if (
       !data.points.every(
-        (point) =>
-          point &&
-          typeof point.name === 'string' &&
-          Number.isFinite(point.latitude) &&
-          Math.abs(point.latitude) <= 90 &&
-          Number.isFinite(point.longitude) &&
-          Math.abs(point.longitude) <= 180
+        (point) => validLocation(point) && typeof point.name === 'string'
       )
     )
       return;
-    payload = { points: data.points, connect: data.connect === true };
+    const paths = data.paths ?? [];
+    if (
+      !Array.isArray(paths) ||
+      paths.length > 500 ||
+      !paths.every(
+        (line) =>
+          Array.isArray(line) &&
+          line.length >= 2 &&
+          line.every(
+            (p) =>
+              Array.isArray(p) &&
+              p.length === 2 &&
+              validLocation({ longitude: p[0], latitude: p[1] })
+          )
+      )
+    )
+      return;
+    payload = { points: data.points, paths };
     try {
       render();
     } catch {

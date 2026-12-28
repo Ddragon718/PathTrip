@@ -13,6 +13,8 @@ import {
   mapProviderLabel,
   type DestinationType,
   type MapProvider,
+  type GeoPoint,
+  type RoutePoint,
 } from '@pathtrip/api-client';
 
 type Point = {
@@ -28,18 +30,34 @@ const webBase =
 function NativeMap({
   google = false,
   points,
-  connect,
+  paths,
+  position,
   destination,
 }: {
   google?: boolean;
   points: Point[];
-  connect: boolean;
+  paths: RoutePoint[][];
+  position?: GeoPoint | undefined;
   destination: DestinationType;
 }) {
   const ref = useRef<MapView>(null);
+  const lines = useMemo(
+    () =>
+      paths.map((path) =>
+        path.map(([longitude, latitude]) => ({ longitude, latitude }))
+      ),
+    [paths]
+  );
   const fit = () => {
-    if (points.length > 1)
-      ref.current?.fitToCoordinates(points, {
+    if (position) {
+      ref.current?.animateToRegion(
+        { ...position, latitudeDelta: 0.005, longitudeDelta: 0.005 },
+        200
+      );
+      return;
+    }
+    if (points.length > 1 || lines.length)
+      ref.current?.fitToCoordinates([...points, ...lines.flat()], {
         edgePadding: { top: 45, right: 35, bottom: 45, left: 35 },
         animated: false,
       });
@@ -49,7 +67,7 @@ function NativeMap({
         200
       );
   };
-  useEffect(fit, [points]);
+  useEffect(fit, [points, lines, position]);
   return (
     <MapView
       ref={ref}
@@ -87,8 +105,16 @@ function NativeMap({
           </View>
         </Marker>
       ))}
-      {connect && points.length > 1 && (
-        <Polyline coordinates={points} strokeWidth={4} strokeColor="#ED734B" />
+      {lines.map((coordinates, i) => (
+        <Polyline
+          key={i}
+          coordinates={coordinates}
+          strokeWidth={5}
+          strokeColor="#E35529"
+        />
+      ))}
+      {position && (
+        <Marker coordinate={position} title="내 위치" pinColor="#1974E5" />
       )}
     </MapView>
   );
@@ -98,12 +124,14 @@ export function TravelMap({
   provider,
   destination,
   points,
-  connect = false,
+  paths = [],
+  position,
 }: {
   provider: MapProvider;
   destination: DestinationType;
   points: Point[];
-  connect?: boolean;
+  paths?: RoutePoint[][] | undefined;
+  position?: GeoPoint | undefined;
 }) {
   const web = useRef<WebView>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
@@ -120,12 +148,19 @@ export function TravelMap({
   const payload = JSON.stringify({
     type: 'PATHTRIP_MAP_DATA',
     points: visiblePoints,
-    connect: connect && visiblePoints.length === points.length,
+    paths: visiblePoints.length === points.length ? paths : [],
   });
   const send = () => web.current?.postMessage(payload);
+  const gps = JSON.stringify({
+    type: 'PATHTRIP_MAP_POSITION',
+    position: position ?? null,
+  });
   useEffect(() => {
     send();
   }, [payload]);
+  useEffect(() => {
+    if (state === 'ready') web.current?.postMessage(gps);
+  }, [gps, payload, state]);
   useEffect(() => {
     setState('loading');
   }, [provider, destination]);
@@ -161,7 +196,8 @@ export function TravelMap({
           google
           key={destination}
           points={visiblePoints}
-          connect={connect && visiblePoints.length === points.length}
+          paths={visiblePoints.length === points.length ? paths : []}
+          position={position}
           destination={destination}
         />
       ) : provider === 'GOOGLE' ? (
@@ -175,7 +211,8 @@ export function TravelMap({
           <>
             <NativeMap
               points={visiblePoints}
-              connect={connect && visiblePoints.length === points.length}
+              paths={visiblePoints.length === points.length ? paths : []}
+              position={position}
               destination={destination}
             />
             <View style={styles.fallback}>

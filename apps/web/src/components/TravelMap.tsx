@@ -5,6 +5,8 @@ import {
   mapProviderLabel,
   type DestinationType,
   type MapProvider,
+  type GeoPoint,
+  type RoutePoint,
 } from '@pathtrip/api-client';
 
 export type MapPoint = {
@@ -19,14 +21,26 @@ export function TravelMap({
   provider,
   destination,
   points,
-  connect = false,
+  paths = [],
+  position,
 }: {
   provider: MapProvider;
   destination: DestinationType;
   points: MapPoint[];
-  connect?: boolean;
+  paths?: RoutePoint[][] | undefined;
+  position?: GeoPoint | undefined;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
+  const lastPosition = useRef<GeoPoint | undefined>(position);
+  const sendPosition = () =>
+    frame.current?.contentWindow?.postMessage(
+      { type: 'PATHTRIP_MAP_POSITION', position: lastPosition.current ?? null },
+      window.location.origin
+    );
+  useEffect(() => {
+    lastPosition.current = position;
+    sendPosition();
+  }, [position]);
   const payload = JSON.stringify({
     type: 'PATHTRIP_MAP_DATA',
     points: points.filter(
@@ -34,20 +48,21 @@ export function TravelMap({
         !point.locationUnavailable &&
         (provider === 'GOOGLE' || !point.googlePlaceId)
     ),
-    connect:
-      connect &&
-      points.every(
-        (point) =>
-          !point.locationUnavailable &&
-          (provider === 'GOOGLE' || !point.googlePlaceId)
-      ),
+    paths: points.every(
+      (p) =>
+        !p.locationUnavailable && (provider === 'GOOGLE' || !p.googlePlaceId)
+    )
+      ? paths
+      : [],
   });
   useEffect(() => {
-    const send = () =>
+    const send = () => {
       frame.current?.contentWindow?.postMessage(
         JSON.parse(payload),
         window.location.origin
       );
+      sendPosition();
+    };
     const receive = (event: MessageEvent) => {
       if (
         event.source === frame.current?.contentWindow &&

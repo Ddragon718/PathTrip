@@ -1926,14 +1926,39 @@ svg {
   flex-direction: column;
 }
 .route-metrics b {
-  font-family: 'DM Serif Display', serif;
-  font-size: 1.35rem;
-  font-weight: 400;
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+  word-break: keep-all;
 }
 .route-metrics small {
   color: var(--muted);
-  font-size: 0.58rem;
+  font-size: 0.78rem;
   margin-top: 4px;
+}
+.map-estimate-note a {
+  display: inline-block;
+  text-decoration: underline;
+  color: var(--forest);
+}
+.timeline-item details {
+  font-size: 0.9rem;
+  padding-bottom: 14px;
+  color: var(--forest);
+}
+.timeline-item summary {
+  cursor: pointer;
+  padding: 12px 0;
+  font-weight: 700;
+}
+.timeline-item ol {
+  padding-left: 1.35rem;
+}
+.timeline-item li {
+  margin-bottom: 12px;
+  line-height: 1.45;
+}
+.timeline-item li small {
+  display: block;
 }
 .timeline {
   margin-bottom: 28px;
@@ -1972,8 +1997,10 @@ svg {
   flex-direction: column;
 }
 .timeline-item small {
-  color: var(--muted);
-  font-size: 0.58rem;
+  color: #4c665f;
+  font-size: 0.81rem;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
 }
 .timeline-item b {
   font-family: 'DM Serif Display', serif;

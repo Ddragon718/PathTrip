@@ -1,4 +1,14 @@
 'use client';
+import {
+  attributionUrl,
+  distance,
+  duration,
+  gapNote,
+  routeNote,
+  routePaths,
+  routePayload,
+  visitTime,
+} from '../../../shared/routeDisplay';
 import { useAuthForm, passwordHint } from '../../../shared/useAuthForm';
 import {
   archiveTitle,
@@ -1274,9 +1284,7 @@ function TripWorkspace({
       await api.saveRoute(trip.id, {
         name: `${trip.title} 추천 동선`,
         optimizationType: optimization,
-        totalDistanceMeters: recommendation.totalDistanceMeters,
-        totalMoveTimeMinutes: recommendation.totalMoveTimeMinutes,
-        places: recommendation.recommendedPlaces,
+        ...routePayload(recommendation),
       });
       setNotice('추천 동선을 여행에 저장했습니다.');
     } catch (error) {
@@ -1403,9 +1411,11 @@ function TripWorkspace({
               <Field label="이동 수단">
                 <select
                   value={transport}
-                  onChange={(event) =>
-                    setTransport(event.target.value as TransportType)
-                  }
+                  disabled={isBusy}
+                  onChange={(event) => {
+                    setTransport(event.target.value as TransportType);
+                    setRecommendation(null);
+                  }}
                 >
                   {Object.entries(transportLabel).map(([value, label]) => (
                     <option value={value} key={value}>
@@ -1417,9 +1427,11 @@ function TripWorkspace({
               <Field label="여행 스타일">
                 <select
                   value={optimization}
-                  onChange={(event) =>
-                    setOptimization(event.target.value as OptimizationType)
-                  }
+                  disabled={isBusy}
+                  onChange={(event) => {
+                    setOptimization(event.target.value as OptimizationType);
+                    setRecommendation(null);
+                  }}
                 >
                   {Object.entries(optimizationLabel).map(([value, label]) => (
                     <option value={value} key={value}>
@@ -1439,6 +1451,7 @@ function TripWorkspace({
           </div>
         ) : (
           <RouteView
+            isDemo={isDemo}
             trip={trip}
             recommendation={recommendation}
             optimization={optimization}
@@ -1660,6 +1673,7 @@ function AddPlaceModal({
 }
 
 function RouteView({
+  isDemo,
   trip,
   recommendation,
   optimization,
@@ -1670,6 +1684,7 @@ function RouteView({
   trip: TripDetail;
   recommendation: RouteRecommendation | null;
   optimization: OptimizationType;
+  isDemo: boolean;
   isBusy: boolean;
   onRecommend: () => void;
   onSave: () => void;
@@ -1697,7 +1712,7 @@ function RouteView({
         <TravelMap
           provider="KAKAO"
           destination={trip.destinationType ?? 'DOMESTIC'}
-          connect
+          paths={routePaths(recommendation)}
           points={recommendation.recommendedPlaces.flatMap((item) => {
             const place = trip.places.find(
               (place) => place.id === item.placeId
@@ -1712,15 +1727,24 @@ function RouteView({
         </span>
         <h2>오늘의 동선</h2>
         <p className="map-estimate-note">
-          선은 방문 순서이며, 거리·시간은 직선거리 기반 추정치예요.
+          {routeNote(recommendation, isDemo)}{' '}
+          {recommendation.legs && (
+            <a href={attributionUrl} target="_blank" rel="noreferrer">
+              © OpenStreetMap 기여자
+            </a>
+          )}
         </p>
         <div className="route-metrics">
           <span>
-            <b>{(recommendation.totalDistanceMeters / 1000).toFixed(1)} km</b>
+            <b>{distance(recommendation.totalDistanceMeters)}</b>
             <small>총 이동 거리</small>
           </span>
           <span>
-            <b>{recommendation.totalMoveTimeMinutes}분</b>
+            <b>
+              {recommendation.totalMoveTimeSeconds == null
+                ? recommendation.totalMoveTimeMinutes + '분'
+                : duration(recommendation.totalMoveTimeSeconds)}
+            </b>
             <small>예상 이동</small>
           </span>
         </div>
@@ -1729,15 +1753,34 @@ function RouteView({
             <div className="timeline-item" key={item.placeId}>
               <span className="timeline-dot">{item.visitOrder}</span>
               <div>
-                <small>
-                  {new Intl.DateTimeFormat('ko-KR', {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                    timeZone: 'Asia/Seoul',
-                  }).format(new Date(item.estimatedArrivalTime))}
-                  {index > 0 && ` · ${item.moveTimeFromPreviousMinutes}분 이동`}
-                </small>
+                <small>{visitTime(recommendation, item)}</small>
                 <b>{item.name}</b>
+                {recommendation.legs?.[index] && (
+                  <>
+                    {!!gapNote(recommendation.legs[index]) && (
+                      <small>
+                        {gapNote(recommendation.legs[index])} · 예상 이동에서
+                        제외
+                      </small>
+                    )}
+                    <details>
+                      <summary>다음 장소까지 길 보기</summary>
+                      <ol>
+                        {recommendation.legs[index].steps.map((step, i) => (
+                          <li key={i}>
+                            {step.text}
+                            {step.sign !== 4 && (
+                              <small>
+                                {distance(step.distanceMeters)} ·{' '}
+                                {duration(step.durationSeconds)}
+                              </small>
+                            )}
+                          </li>
+                        ))}
+                      </ol>
+                    </details>
+                  </>
+                )}
               </div>
             </div>
           ))}

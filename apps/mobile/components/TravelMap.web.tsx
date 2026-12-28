@@ -4,17 +4,20 @@ import {
   mapProviderLabel,
   type DestinationType,
   type MapProvider,
+  type GeoPoint,
+  type RoutePoint,
 } from '@pathtrip/api-client';
 
 export function TravelMap({
   provider,
   points,
-  connect = false,
+  paths,
 }: {
   provider: MapProvider;
   destination: DestinationType;
   points: { name: string; latitude: number; longitude: number }[];
-  connect?: boolean;
+  paths?: RoutePoint[][] | undefined;
+  position?: GeoPoint | undefined;
 }) {
   return (
     <View
@@ -31,7 +34,7 @@ export function TravelMap({
       </Text>
       <View style={styles.badge}>
         <Text style={styles.badgeText}>
-          {connect ? '추천 방문 순서' : '담은 장소'} · {points.length}곳
+          {paths?.length ? '추천 방문 순서' : '담은 장소'} · {points.length}곳
         </Text>
       </View>
     </View>

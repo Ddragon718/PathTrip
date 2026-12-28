@@ -57,6 +57,9 @@ function harness(
       Object.assign(this, options);
       overlays.push(this);
     }
+    setPosition(position) {
+      this.position = position;
+    }
     setMap(map) {
       this.map = map;
     }
@@ -152,7 +155,20 @@ function harness(
       listeners.message({
         source: parent,
         origin: window.location.origin,
-        data: { type: 'PATHTRIP_MAP_DATA', points, connect: true },
+        data: {
+          type: 'PATHTRIP_MAP_DATA',
+          points,
+          paths:
+            points.length > 1
+              ? [
+                  [
+                    [126, 37],
+                    [126.1, 37.1],
+                    [126.2, 37.2],
+                  ],
+                ]
+              : [],
+        },
         ...extra,
       }),
   };
@@ -188,6 +204,35 @@ const points = [
   { name: 'Tokyo Station', latitude: 35.6812, longitude: 139.7671 },
 ];
 
+test('방문점만으로 선을 만들지 않으며 내 위치 변화는 기존 지도와 경로를 유지한다', async () => {
+  const map = harness('KAKAO');
+  await map.ready();
+  map.receive(points, {
+    data: { type: 'PATHTRIP_MAP_DATA', points, connect: true },
+  });
+  assert.equal(map.overlays.length, 2);
+  map.receive(points, {
+    data: {
+      type: 'PATHTRIP_MAP_DATA',
+      points,
+      paths: [
+        [
+          [126, 37],
+          [126, 99],
+        ],
+      ],
+    },
+  });
+  assert.equal(map.overlays.length, 2);
+  for (const position of points)
+    map.receive([], { data: { type: 'PATHTRIP_MAP_POSITION', position } });
+  assert.equal(map.overlays.length, 3);
+  assert.equal(map.overlays[2].content.className, 'gps');
+  assert.equal(map.overlays[2].position, map.maps[0].center);
+  map.receive([], { data: { type: 'PATHTRIP_MAP_POSITION', position: null } });
+  assert.equal(map.overlays[2].map, null);
+});
+
 for (const provider of ['KAKAO', 'GOOGLE']) {
   test(`${provider}: 비용 보호 중에는 키가 있어도 SDK 스크립트와 지도를 생성하지 않는다`, () => {
     const map = harness(provider, 'fake-test-key', '비용 보호 중');
@@ -213,7 +258,8 @@ for (const provider of ['KAKAO', 'GOOGLE']) {
     assert.equal(map.status.hidden, true);
     assert.equal(map.messages.at(-1).type, 'PATHTRIP_MAP_READY');
     assert.equal(map.overlays.length, 3);
-    assert.equal(map.maps[0].bounds.points.length, 2);
+    assert.equal(map.maps[0].bounds.points.length, 5);
+    assert.equal(map.overlays[2].path.length, 3);
     assert.equal(map.overlays[0].content.textContent, '1');
     assert.equal(map.overlays[0].content.innerHTML, undefined);
     map.receive([points[0]], { origin: 'https://untrusted.test' });

@@ -71,7 +71,14 @@ test('iPhone 카카오 SDK 오류 시 저장한 좌표를 기본 지도에 표�
       provider: 'KAKAO',
       destination: 'DOMESTIC',
       points,
-      connect: true,
+      paths: [
+        [
+          [126, 37],
+          [126.003, 37.002],
+          [126, 37.01],
+        ],
+      ],
+      position: { latitude: 37, longitude: 126 },
     });
     return view.props.children[1];
   }
@@ -85,7 +92,12 @@ test('iPhone 카카오 SDK 오류 시 저장한 좌표를 기본 지도에 표�
   assert.equal(map.type, 'Map');
   assert.equal(map.props.provider, undefined);
   assert.equal(map.props.children[0].length, 7);
-  assert.equal(map.props.children[1].props.coordinates.length, 7);
+  assert.equal(map.props.children[1][0].props.coordinates.length, 3);
+  assert.equal(
+    map.props.children[1][0].props.coordinates[1].longitude,
+    126.003
+  );
+  assert.equal(map.props.children[2].props.title, '내 위치');
   bar.props.children[1].props.onPress();
   const next = render();
   assert.equal(next.type, 'WebView');
