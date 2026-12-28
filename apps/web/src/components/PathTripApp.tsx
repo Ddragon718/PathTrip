@@ -1,4 +1,5 @@
 'use client';
+import { useAuthForm, passwordHint } from '../../../shared/useAuthForm';
 import { PlaceExplorer } from './PlaceExplorer';
 
 import {
@@ -567,28 +568,21 @@ function AuthScreen({
   onBack: () => void;
   onAuthenticated: (user: User, token: string) => void;
 }) {
-  const [mode, setMode] = useState<'login' | 'signup'>('login');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [nickname, setNickname] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    setIsSubmitting(true);
-    setError(null);
-    try {
-      if (mode === 'signup') await api.signup({ email, password, nickname });
-      const result = await api.login({ email, password });
-      onAuthenticated(result.user, result.accessToken);
-    } catch (caught) {
-      setError(errorMessage(caught));
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
+  const form = useAuthForm(api, onAuthenticated);
+  const {
+    mode,
+    change,
+    submit,
+    busy,
+    nickname,
+    setNickname,
+    email,
+    setEmail,
+    password,
+    setPassword,
+    error,
+    notice,
+  } = form;
   return (
     <main className="auth-layout">
       <section className="auth-story">
@@ -625,40 +619,47 @@ function AuthScreen({
       <section className="auth-panel">
         <div className="auth-form-wrap">
           <span className="auth-kicker">
-            {mode === 'login' ? '다시 만나 반가워요' : '여행을 시작해 볼까요?'}
+            {form.account
+              ? mode === 'login'
+                ? '다시 만나 반가워요'
+                : '여행을 시작해 볼까요?'
+              : '내 계정'}
           </span>
-          <h2>{mode === 'login' ? '로그인' : '회원가입'}</h2>
-          <p>
-            {mode === 'login'
-              ? '저장해 둔 여행으로 돌아가세요.'
-              : '하나의 계정으로 웹과 iPhone에서 함께 사용하세요.'}
-          </p>
-          <div className="segmented-control">
-            <button
-              className={mode === 'login' ? 'active' : ''}
-              onClick={() => {
-                setMode('login');
-                setError(null);
-              }}
-            >
-              로그인
-            </button>
-            <button
-              className={mode === 'signup' ? 'active' : ''}
-              onClick={() => {
-                setMode('signup');
-                setError(null);
-              }}
-            >
-              회원가입
-            </button>
-          </div>
-          <form onSubmit={submit} className="form-stack">
-            {mode === 'signup' && (
+          <h2>{form.title}</h2>
+          <p>{form.help}</p>
+          {form.account ? (
+            <div className="segmented-control">
+              {(['login', 'signup'] as const).map((key) => (
+                <button
+                  key={key}
+                  className={mode === key ? 'active' : ''}
+                  aria-pressed={mode === key}
+                  disabled={busy}
+                  onClick={() => change(key)}
+                >
+                  {key === 'login' ? '로그인' : '회원가입'}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="auth-links">
+              <button disabled={busy} onClick={() => change('login')}>
+                <BackIcon /> 로그인으로
+              </button>
+            </div>
+          )}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void submit();
+            }}
+            className="form-stack"
+          >
+            {(mode === 'signup' || mode === 'id') && (
               <Field label="닉네임">
                 <input
                   value={nickname}
-                  onChange={(event) => setNickname(event.target.value)}
+                  onChange={(e) => setNickname(e.target.value)}
                   minLength={2}
                   maxLength={30}
                   placeholder="여행에서 불릴 이름"
@@ -666,32 +667,78 @@ function AuthScreen({
                 />
               </Field>
             )}
-            <Field label="이메일">
-              <input
-                type="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                placeholder="you@example.com"
-                autoComplete="email"
-                required
-              />
-            </Field>
-            <Field label="비밀번호">
-              <input
-                type="password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                minLength={mode === 'signup' ? 8 : 1}
-                maxLength={72}
-                placeholder={
-                  mode === 'signup' ? '8자 이상 입력' : '비밀번호 입력'
-                }
-                autoComplete={
-                  mode === 'login' ? 'current-password' : 'new-password'
-                }
-                required
-              />
-            </Field>
+            {mode === 'id' ? (
+              <Field label="이메일 앞부분 (선택)">
+                <input
+                  value={form.prefix}
+                  onChange={(e) => form.setPrefix(e.target.value)}
+                  placeholder="기억나는 앞 글자"
+                  maxLength={64}
+                />
+              </Field>
+            ) : (
+              <Field label="이메일">
+                <input
+                  type="email"
+                  autoComplete="username"
+                  value={email}
+                  readOnly={mode === 'reset'}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  required
+                />
+              </Field>
+            )}
+            {notice && (
+              <div role="status" className="account-notice">
+                {notice}
+              </div>
+            )}
+            {mode === 'reset' && (
+              <Field label="인증번호">
+                <input
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  value={form.code}
+                  onChange={(e) => form.setCode(e.target.value)}
+                  maxLength={8}
+                  pattern="[0-9]{8}"
+                  placeholder="메일로 받은 8자리"
+                  required
+                />
+              </Field>
+            )}
+            {(form.account || mode === 'reset') && (
+              <Field label={mode === 'reset' ? '새 비밀번호' : '비밀번호'}>
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete={
+                    mode === 'login' ? 'current-password' : 'new-password'
+                  }
+                  placeholder={
+                    mode === 'login'
+                      ? '비밀번호 입력'
+                      : '특수문자를 포함한 8자 이상'
+                  }
+                  required
+                />
+                {mode !== 'login' && <small>{passwordHint}</small>}
+              </Field>
+            )}
+            {mode === 'reset' && (
+              <Field label="새 비밀번호 확인">
+                <input
+                  type="password"
+                  value={form.confirm}
+                  onChange={(e) => form.setConfirm(e.target.value)}
+                  placeholder="한 번 더 입력해 주세요"
+                  autoComplete="new-password"
+                  required
+                />
+              </Field>
+            )}
             {error && (
               <div className="form-error" role="alert">
                 {error}
@@ -699,19 +746,27 @@ function AuthScreen({
             )}
             <button
               className="button button-primary button-full"
-              disabled={isSubmitting}
+              disabled={busy}
             >
-              {isSubmitting
-                ? '연결 중…'
-                : mode === 'login'
-                  ? '로그인하기'
-                  : '가입하고 시작하기'}{' '}
-              <ArrowIcon />
+              {form.label} <ArrowIcon />
             </button>
           </form>
-          <p className="auth-help">
-            API 서버: <code>{API_BASE_URL}</code>
-          </p>
+          {form.account ? (
+            <div className="auth-links">
+              <button disabled={busy} onClick={() => change('id')}>
+                아이디 찾기
+              </button>
+              <button disabled={busy} onClick={() => change('password')}>
+                비밀번호 찾기
+              </button>
+            </div>
+          ) : mode === 'reset' ? (
+            <div className="auth-links">
+              <button disabled={busy} onClick={() => change('password')}>
+                이메일 수정 · 1분 후 재요청
+              </button>
+            </div>
+          ) : null}
         </div>
       </section>
     </main>

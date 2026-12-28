@@ -15,6 +15,7 @@ import {
   type TripDetail,
   type User,
 } from '@pathtrip/api-client';
+import { useAuthForm, passwordHint } from '../shared/useAuthForm';
 import DateTimePicker from './components/AppDatePicker';
 import { PlaceExplorer } from './components/PlaceExplorer';
 import { AppPressable as Pressable } from './components/AppPressable';
@@ -410,31 +411,21 @@ function AuthScreen({
   onAuthenticated: (user: User, token: string) => void | Promise<void>;
   onDemo: () => void;
 }) {
-  const [mode, setMode] = useState<'login' | 'signup'>('login');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [nickname, setNickname] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const submit = async () => {
-    if (!email || !password || (mode === 'signup' && !nickname)) {
-      setError('필수 항목을 모두 입력해 주세요.');
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      if (mode === 'signup') await api.signup({ email, password, nickname });
-      const result = await api.login({ email, password });
-      await onAuthenticated(result.user, result.accessToken);
-    } catch (caught) {
-      setError(apiErrorText(caught));
-    } finally {
-      setBusy(false);
-    }
-  };
-
+  const form = useAuthForm(api, onAuthenticated);
+  const {
+    mode,
+    change,
+    submit,
+    busy,
+    nickname,
+    setNickname,
+    email,
+    setEmail,
+    password,
+    setPassword,
+    error,
+    notice,
+  } = form;
   return (
     <SafeAreaView style={styles.authScreen}>
       <StatusBar barStyle="light-content" />
@@ -446,121 +437,207 @@ function AuthScreen({
           contentContainerStyle={styles.authScroll}
           keyboardShouldPersistTaps="handled"
         >
-          <View style={styles.authHero}>
-            <Brand light />
-            <View style={styles.authSun} />
-            <View style={styles.authPath}>
-              <View style={styles.authPathDot} />
-              <View style={[styles.authPathDot, styles.authPathDotTwo]} />
-              <View style={[styles.authPathDot, styles.authPathDotThree]} />
+          {form.account && (
+            <View style={styles.authHero}>
+              <Brand light />
+              <View style={styles.authSun} />
+              <View style={styles.authPath}>
+                <View style={styles.authPathDot} />
+                <View style={[styles.authPathDot, styles.authPathDotTwo]} />
+                <View style={[styles.authPathDot, styles.authPathDotThree]} />
+              </View>
+              <View style={styles.authHeadlineWrap}>
+                <Text style={styles.kickerLight}>PLAN LESS · TRAVEL MORE</Text>
+                <Text style={styles.authHeadline}>
+                  헤매지 말고,{`\n`}여행하세요.
+                </Text>
+                <Text style={styles.authSubtitle}>
+                  가고 싶은 곳을 담으면 가장 자연스러운 하루를 만들어 드려요.
+                </Text>
+              </View>
             </View>
-            <View style={styles.authHeadlineWrap}>
-              <Text style={styles.kickerLight}>PLAN LESS · TRAVEL MORE</Text>
-              <Text style={styles.authHeadline}>
-                헤매지 말고,{`\n`}여행하세요.
-              </Text>
-              <Text style={styles.authSubtitle}>
-                가고 싶은 곳을 담으면 가장 자연스러운 하루를 만들어 드려요.
-              </Text>
-            </View>
-          </View>
+          )}
 
           <View style={styles.authFormCard}>
-            <View style={styles.segmented}>
-              <Pressable
-                style={[
-                  styles.segment,
-                  mode === 'login' && styles.segmentActive,
-                ]}
-                onPress={() => {
-                  setMode('login');
-                  setError(null);
-                }}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: mode === 'login' }}
-              >
-                <Text
-                  style={[
-                    styles.segmentText,
-                    mode === 'login' && styles.segmentTextActive,
-                  ]}
+            {form.account ? (
+              <View style={styles.segmented}>
+                {(['login', 'signup'] as const).map((key) => (
+                  <Pressable
+                    key={key}
+                    disabled={busy}
+                    hitSlop={0}
+                    style={[
+                      styles.segment,
+                      mode === key && styles.segmentActive,
+                    ]}
+                    onPress={() => change(key)}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: mode === key }}
+                  >
+                    <Text
+                      style={[
+                        styles.segmentText,
+                        mode === key && styles.segmentTextActive,
+                      ]}
+                    >
+                      {key === 'login' ? '로그인' : '회원가입'}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            ) : (
+              <>
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={busy}
+                  onPress={() => change('login')}
+                  style={styles.authBack}
                 >
-                  로그인
+                  <Ionicons
+                    name="chevron-back"
+                    color={palette.forest}
+                    size={20}
+                  />
+                  <Text style={styles.authLinkText}>로그인으로</Text>
+                </Pressable>
+                <Text accessibilityRole="header" style={styles.recoveryTitle}>
+                  {form.title}
                 </Text>
-              </Pressable>
-              <Pressable
-                style={[
-                  styles.segment,
-                  mode === 'signup' && styles.segmentActive,
-                ]}
-                onPress={() => {
-                  setMode('signup');
-                  setError(null);
-                }}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: mode === 'signup' }}
-              >
-                <Text
-                  style={[
-                    styles.segmentText,
-                    mode === 'signup' && styles.segmentTextActive,
-                  ]}
-                >
-                  회원가입
-                </Text>
-              </Pressable>
-            </View>
-            {mode === 'signup' && (
+                <Text style={styles.accountHint}>{form.help}</Text>
+              </>
+            )}
+            {(mode === 'signup' || mode === 'id') && (
               <Input
                 label="닉네임"
                 value={nickname}
                 onChangeText={setNickname}
                 placeholder="여행에서 불릴 이름"
+                maxLength={30}
               />
             )}
-            <Input
-              label="이메일"
-              value={email}
-              onChangeText={setEmail}
-              placeholder="you@example.com"
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              textContentType="username"
-            />
-            <Input
-              label="비밀번호"
-              value={password}
-              onChangeText={setPassword}
-              placeholder={
-                mode === 'signup' ? '8자 이상 입력' : '비밀번호 입력'
-              }
-              secureTextEntry
-              textContentType={mode === 'signup' ? 'newPassword' : 'password'}
-              returnKeyType="go"
-              onSubmitEditing={() => {
-                if (!busy) void submit();
-              }}
-            />
-            {error && <Text style={styles.errorText}>{error}</Text>}
+            {mode === 'id' ? (
+              <Input
+                label="이메일 앞부분 (선택)"
+                placeholder="기억나는 앞 글자"
+                value={form.prefix}
+                onChangeText={form.setPrefix}
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+            ) : (
+              <Input
+                label="이메일"
+                value={email}
+                onChangeText={setEmail}
+                editable={mode !== 'reset'}
+                placeholder="you@example.com"
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                textContentType="username"
+              />
+            )}
+            {notice ? (
+              <Text accessibilityRole="alert" style={styles.accountNotice}>
+                {notice}
+              </Text>
+            ) : null}
+            {mode === 'reset' && (
+              <Input
+                label="인증번호"
+                value={form.code}
+                onChangeText={form.setCode}
+                placeholder="메일로 받은 8자리"
+                textContentType="oneTimeCode"
+                keyboardType="number-pad"
+                maxLength={8}
+              />
+            )}
+            {(form.account || mode === 'reset') && (
+              <Input
+                label={mode === 'reset' ? '새 비밀번호' : '비밀번호'}
+                value={password}
+                onChangeText={setPassword}
+                placeholder={
+                  mode === 'login'
+                    ? '비밀번호 입력'
+                    : '특수문자를 포함한 8자 이상'
+                }
+                secureTextEntry
+                textContentType={mode === 'login' ? 'password' : 'newPassword'}
+                returnKeyType={mode === 'reset' ? 'next' : 'go'}
+                onSubmitEditing={() => {
+                  if (mode !== 'reset') void submit();
+                }}
+              />
+            )}
+            {(mode === 'signup' || mode === 'reset') && (
+              <Text style={styles.accountHint}>{passwordHint}</Text>
+            )}
+            {mode === 'reset' && (
+              <Input
+                label="새 비밀번호 확인"
+                value={form.confirm}
+                onChangeText={form.setConfirm}
+                secureTextEntry
+                textContentType="newPassword"
+                placeholder="한 번 더 입력해 주세요"
+                returnKeyType="go"
+                onSubmitEditing={() => void submit()}
+              />
+            )}
+            {error ? (
+              <Text accessibilityRole="alert" style={styles.errorText}>
+                {error}
+              </Text>
+            ) : null}
             <PrimaryButton
-              label={
-                busy
-                  ? '연결 중…'
-                  : mode === 'login'
-                    ? '로그인하기'
-                    : '가입하고 시작하기'
-              }
+              label={form.label}
               onPress={submit}
               disabled={busy}
             />
-            <Pressable
-              onPress={onDemo}
-              style={styles.demoLink}
-              accessibilityRole="button"
-            >
-              <Text style={styles.demoLinkText}>먼저 미리 둘러보기 →</Text>
-            </Pressable>
+            {form.account ? (
+              <View style={styles.authLinks}>
+                <Pressable
+                  style={styles.authLink}
+                  disabled={busy}
+                  accessibilityRole="button"
+                  onPress={() => change('id')}
+                >
+                  <Text style={styles.authLinkText}>아이디 찾기</Text>
+                </Pressable>
+                <View style={styles.authSeparator} />
+                <Pressable
+                  style={styles.authLink}
+                  disabled={busy}
+                  accessibilityRole="button"
+                  onPress={() => change('password')}
+                >
+                  <Text style={styles.authLinkText}>비밀번호 찾기</Text>
+                </Pressable>
+              </View>
+            ) : mode === 'reset' ? (
+              <Pressable
+                style={styles.authLink}
+                disabled={busy}
+                accessibilityRole="button"
+                onPress={() => change('password')}
+              >
+                <Text style={styles.authLinkText}>
+                  이메일 수정 · 1분 후 재요청
+                </Text>
+              </Pressable>
+            ) : null}
+            {form.account && (
+              <Pressable
+                onPress={onDemo}
+                disabled={busy}
+                style={styles.demoLink}
+                accessibilityRole="button"
+              >
+                <Text style={styles.demoLinkText}>먼저 미리 둘러보기 →</Text>
+              </Pressable>
+            )}
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -1472,7 +1549,8 @@ function Input(
     <View style={styles.inputGroup}>
       <Text style={styles.inputLabel}>{label}</Text>
       <TextInput
-        placeholderTextColor="#9CA6A0"
+        accessibilityLabel={label}
+        placeholderTextColor="#818E86"
         style={[styles.input, style]}
         {...inputProps}
       />
@@ -1728,6 +1806,48 @@ const styles = StyleSheet.create({
     width: 270,
     marginTop: 12,
   },
+  recoveryTitle: {
+    fontSize: 26,
+    fontWeight: '800',
+    color: palette.ink,
+    marginVertical: 16,
+  },
+  accountNotice: {
+    backgroundColor: '#E6F0E9',
+    color: palette.forest,
+    fontSize: 14,
+    lineHeight: 21,
+    padding: 14,
+    borderRadius: 12,
+    marginBottom: 16,
+  },
+  accountHint: {
+    color: palette.forestSoft,
+    fontSize: 13,
+    lineHeight: 20,
+    marginBottom: 16,
+  },
+  authBack: {
+    minHeight: 48,
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  authLinks: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 12,
+  },
+  authLink: {
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 17,
+  },
+  authLinkText: { color: palette.forest, fontSize: 14, fontWeight: '700' },
+  authSeparator: { height: 13, width: 1, backgroundColor: palette.line },
   authFormCard: {
     paddingHorizontal: 24,
     paddingTop: 24,
