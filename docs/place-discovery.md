@@ -10,6 +10,16 @@
 
 새 Google 추천에서 담은 장소는 면제 대상인 place ID와 앱 자체 분류·우선순위·체류 시간만 저장한다. 공급자의 이름·주소·좌표는 조회 시 다시 가져오며 API 응답은 `private, no-store`이다. 조회 실패한 좌표는 지도에서 제외하고 동선 계산은 오류로 중단한다. Google 출처 장소는 Google 지도에서만 표시하며 목록에는 Google Maps와 제3자 출처를 표시한다. 기존 출처가 없는 장소 기록은 이 마이그레이션으로 식별하거나 변환하지 않는다.
 
-검증: `npm test`, `npm run build:clients`. 관련 테스트는 `tests/unit/discovery.test.mjs`. 로컬·배포 DB에 `npm run prisma:deploy` 후 API를 재시작한다. 지도 API 키가 없는 환경에서는 응답 계약·정렬·저장·오류 처리를 모의 응답으로 검증하고 실제 공급자 응답 검증은 별도로 수행한다.
+## 여러 장소 선택과 최종 확인
+
+1. 국내 여행에서 **장소 추가**를 열고 각 카드의 **+ 담기**를 누른다. 창은 열린 채로 유지된다. 분류나 검색어를 바꿔도 담은 장소가 남는다. **담았어요**를 다시 누르면 선택이 취소되고, 이미 여행에 있는 장소는 **이미 저장됨**으로 표시된다.
+2. 아래 **담은 장소 N곳 확인**에서 이번에 추가할 장소를 순서대로 확인한다. 이름·주소·분류·예상 체류 시간을 보여준다. 총 체류 시간에는 이동 시간이 포함되지 않는다. 빼기 버튼으로 개별 장소를 지우거나 **더 담기**로 탐색을 계속할 수 있다.
+3. **N곳 여행에 추가**를 누를 때만 `POST /api/v1/trips/:tripId/places/batch`로 한 번에 저장한다. 서버가 돌려준 전체 장소로 목록과 지도 표시를 갱신하고 기존 동선 추천은 초기화한다. 저장 중에는 중복 승인과 창 닫기를 막고 실패하면 목록을 유지한다.
+
+확인 화면에서 뒤로 가면 선택 화면으로 돌아간다. 선택한 장소가 있는 상태에서 창을 닫으면 목록을 비울지 묻는다. 승인 전 선택은 창 안에서만 유지된다. 미리보기에서 승인한 결과는 앱을 다시 실행하거나 웹을 새로고침하면 사라진다.
+
+## 검증
+
+`npm test`, `npm run build:clients`로 추천과 선택·취소·승인·재시도 동작을 확인한다. 로컬 개발 DB에 `npm run prisma:deploy` 후 API를 재시작한다. `node --test tests/integration/place-batch.test.mjs`로 소유권과 동시 저장, 잘못된 요청의 전체 거부를 확인한다. 지도 API 키가 없는 환경에서는 응답 계약·정렬·저장·오류 처리를 모의 응답으로 검증하고 실제 공급자 응답 검증은 별도로 수행한다.
 
 공식 문서: [Google Text Search](https://developers.google.com/maps/documentation/places/web-service/text-search), [Google Places 정책](https://developers.google.com/maps/documentation/places/web-service/policies), [Kakao Local](https://developers.kakao.com/docs/ko/local/dev-guide).

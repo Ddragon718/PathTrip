@@ -9,9 +9,7 @@ import {
 } from 'react-native';
 import {
   discoveryCategories,
-  discoveryPlaceInput,
   previewDiscovery,
-  type CreatePlaceInput,
   type DiscoveryInput,
   type DiscoveryResult,
   type MapProvider,
@@ -21,12 +19,14 @@ import {
 import { AppPressable as Pressable } from './AppPressable';
 import { discoveryStyles as s } from './discovery-styles';
 
+import type { PlacePicker } from '../../shared/usePlaceBasket';
+
 type Props = {
   region: string;
   provider: MapProvider;
   isDemo: boolean;
   api: PathTripClient;
-  onSubmit: (input: CreatePlaceInput) => Promise<void>;
+  picker: PlacePicker;
   initialSearch?: { name: string; category: PlaceCategory } | null;
 };
 const message = (error: unknown) =>
@@ -37,7 +37,7 @@ export function PlaceDiscovery({
   provider,
   isDemo,
   api,
-  onSubmit,
+  picker,
   initialSearch,
 }: Props) {
   const [category, setCategory] = useState<PlaceCategory>(
@@ -51,7 +51,6 @@ export function PlaceDiscovery({
   const [data, setData] = useState<DiscoveryResult | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [saving, setSaving] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
     setBusy(true);
@@ -172,69 +171,84 @@ export function PlaceDiscovery({
           </Text>
         </View>
       )}
-      {data?.items.map((place, index) => (
-        <View key={place.id} style={s.card}>
-          <View style={s.row}>
-            <View style={s.number}>
-              <Text style={s.chipText}>{index + 1}</Text>
+      {data?.items.map((place, index) => {
+        const state = picker.status(place);
+        const label =
+          state === 'saved'
+            ? '이미 저장됨'
+            : state === 'selected'
+              ? '✓ 담았어요'
+              : '+ 담기';
+        const action =
+          state === 'selected'
+            ? '담기 취소'
+            : state === 'saved'
+              ? '이미 저장됨'
+              : '담기';
+        return (
+          <View key={place.id} style={s.card}>
+            <View style={s.row}>
+              <View style={s.number}>
+                <Text style={s.chipText}>{index + 1}</Text>
+              </View>
+              <View style={s.copy}>
+                <Text style={s.name}>{place.name}</Text>
+                <Text style={s.muted}>{place.address}</Text>
+              </View>
             </View>
-            <View style={s.copy}>
-              <Text style={s.name}>{place.name}</Text>
-              <Text style={s.muted}>{place.address}</Text>
-            </View>
-          </View>
-          <Text style={s.stats}>
-            {place.source === 'DEMO'
-              ? '미리보기 샘플'
-              : place.source === 'KAKAO'
-                ? '카카오 장소 정보 · 상세 페이지에서 리뷰를 확인해 보세요'
-                : `★ ${place.rating ?? '평점 정보 없음'}  ·  ${place.reviewCount === null ? '리뷰 수 미제공' : `리뷰 ${place.reviewCount.toLocaleString()}개`}`}
-          </Text>
-          {place.source === 'GOOGLE' && (
-            <Text style={s.google}>Google Maps</Text>
-          )}
-          {place.attributions.map((attribution, n) => (
-            <Text key={n} style={s.note}>
-              {attribution.provider}
+            <Text style={s.stats}>
+              {place.source === 'DEMO'
+                ? '미리보기 샘플'
+                : place.source === 'KAKAO'
+                  ? '카카오 장소 정보 · 상세 페이지에서 리뷰를 확인해 보세요'
+                  : `★ ${place.rating ?? '평점 정보 없음'}  ·  ${place.reviewCount === null ? '리뷰 수 미제공' : `리뷰 ${place.reviewCount.toLocaleString()}개`}`}
             </Text>
-          ))}
-          <View style={s.row}>
-            {place.sourceUrl && (
-              <Pressable
-                accessibilityRole="link"
-                style={s.link}
-                onPress={() => {
-                  void Linking.openURL(place.sourceUrl!).catch(() =>
-                    setError('장소 링크를 열지 못했어요.')
-                  );
-                }}
-              >
-                <Text style={s.muted}>상세·리뷰 보기 ↗</Text>
-              </Pressable>
+            {place.source === 'GOOGLE' && (
+              <Text style={s.google}>Google Maps</Text>
             )}
-            <Pressable
-              style={[s.button, s.add]}
-              accessibilityRole="button"
-              accessibilityLabel={`${place.name} 여행에 담기`}
-              disabled={saving !== null}
-              onPress={async () => {
-                setSaving(place.id);
-                try {
-                  await onSubmit(discoveryPlaceInput(place));
-                } catch (caught) {
-                  setError(message(caught));
-                } finally {
-                  setSaving(null);
-                }
-              }}
-            >
-              <Text style={s.white}>
-                {saving === place.id ? '담는 중…' : '+ 여행에 담기'}
+            {place.attributions.map((attribution, n) => (
+              <Text key={n} style={s.note}>
+                {attribution.provider}
               </Text>
-            </Pressable>
+            ))}
+            <View style={s.row}>
+              {place.sourceUrl && (
+                <Pressable
+                  accessibilityRole="link"
+                  style={s.link}
+                  onPress={() => {
+                    void Linking.openURL(place.sourceUrl!).catch(() =>
+                      setError('장소 링크를 열지 못했어요.')
+                    );
+                  }}
+                >
+                  <Text style={s.muted}>상세·리뷰 보기 ↗</Text>
+                </Pressable>
+              )}
+              <Pressable
+                style={[
+                  s.button,
+                  s.add,
+                  state === 'selected' && s.active,
+                  state === 'saved' && { backgroundColor: '#E9EFE5' },
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel={place.name + ' ' + action}
+                accessibilityState={{
+                  selected: state === 'selected',
+                  disabled: state === 'saved',
+                }}
+                disabled={state === 'saved'}
+                onPress={() => picker.toggle(place)}
+              >
+                <Text style={state === 'available' ? s.white : s.chipText}>
+                  {label}
+                </Text>
+              </Pressable>
+            </View>
           </View>
-        </View>
-      ))}
+        );
+      })}
     </View>
   );
 }

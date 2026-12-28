@@ -3,9 +3,7 @@
 import { useEffect, useState } from 'react';
 import {
   discoveryCategories,
-  discoveryPlaceInput,
   previewDiscovery,
-  type CreatePlaceInput,
   type DiscoveryInput,
   type DiscoveryResult,
   type MapProvider,
@@ -13,12 +11,14 @@ import {
   type PlaceCategory,
 } from '@pathtrip/api-client';
 
+import type { PlacePicker } from '../../../shared/usePlaceBasket';
+
 type Props = {
   region: string;
   provider: MapProvider;
   isDemo: boolean;
   api: PathTripClient;
-  onSubmit: (input: CreatePlaceInput) => Promise<void>;
+  picker: PlacePicker;
   initialSearch?: { name: string; category: PlaceCategory } | null;
 };
 const message = (error: unknown) =>
@@ -29,7 +29,7 @@ export function PlaceDiscovery({
   provider,
   isDemo,
   api,
-  onSubmit,
+  picker,
   initialSearch,
 }: Props) {
   const [category, setCategory] = useState<PlaceCategory>(
@@ -43,7 +43,6 @@ export function PlaceDiscovery({
   const [data, setData] = useState<DiscoveryResult | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [saving, setSaving] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
     setBusy(true);
@@ -145,58 +144,66 @@ export function PlaceDiscovery({
         </div>
       )}
       <div className="discovery-list">
-        {data?.items.map((place, index) => (
-          <article key={place.id} className="discovery-card">
-            <div className="discovery-card-heading">
-              <span className="discovery-number">{index + 1}</span>
-              <div>
-                <h3>{place.name}</h3>
-                <p>{place.address}</p>
+        {data?.items.map((place, index) => {
+          const state = picker.status(place);
+          const label =
+            state === 'saved'
+              ? '이미 저장됨'
+              : state === 'selected'
+                ? '✓ 담았어요'
+                : '+ 담기';
+          const action =
+            state === 'selected'
+              ? '담기 취소'
+              : state === 'saved'
+                ? '이미 저장됨'
+                : '담기';
+          return (
+            <article key={place.id} className="discovery-card">
+              <div className="discovery-card-heading">
+                <span className="discovery-number">{index + 1}</span>
+                <div>
+                  <h3>{place.name}</h3>
+                  <p>{place.address}</p>
+                </div>
               </div>
-            </div>
-            <div className="discovery-stats">
-              {place.source === 'DEMO'
-                ? '미리보기 샘플'
-                : place.source === 'KAKAO'
-                  ? '카카오 장소 정보 · 상세 페이지에서 리뷰를 확인해 보세요'
-                  : `★ ${place.rating ?? '평점 정보 없음'} · ${place.reviewCount === null ? '리뷰 수 미제공' : `리뷰 ${place.reviewCount.toLocaleString()}개`}`}
-            </div>
-            {place.source === 'GOOGLE' && (
-              <span className="google-attribution" translate="no">
-                Google Maps
-              </span>
-            )}
-            {place.attributions.map((attribution, n) => (
-              <span className="discovery-note" key={n}>
-                {attribution.provider}
-              </span>
-            ))}
-            <div className="discovery-actions">
-              {place.sourceUrl && (
-                <a href={place.sourceUrl} target="_blank" rel="noreferrer">
-                  상세·리뷰 보기 ↗
-                </a>
+              <div className="discovery-stats">
+                {place.source === 'DEMO'
+                  ? '미리보기 샘플'
+                  : place.source === 'KAKAO'
+                    ? '카카오 장소 정보 · 상세 페이지에서 리뷰를 확인해 보세요'
+                    : `★ ${place.rating ?? '평점 정보 없음'} · ${place.reviewCount === null ? '리뷰 수 미제공' : `리뷰 ${place.reviewCount.toLocaleString()}개`}`}
+              </div>
+              {place.source === 'GOOGLE' && (
+                <span className="google-attribution" translate="no">
+                  Google Maps
+                </span>
               )}
-              <button
-                className="button button-primary"
-                disabled={saving !== null}
-                aria-label={`${place.name} 여행에 담기`}
-                onClick={async () => {
-                  setSaving(place.id);
-                  try {
-                    await onSubmit(discoveryPlaceInput(place));
-                  } catch (caught) {
-                    setError(message(caught));
-                  } finally {
-                    setSaving(null);
-                  }
-                }}
-              >
-                {saving === place.id ? '담는 중…' : '+ 여행에 담기'}
-              </button>
-            </div>
-          </article>
-        ))}
+              {place.attributions.map((attribution, n) => (
+                <span className="discovery-note" key={n}>
+                  {attribution.provider}
+                </span>
+              ))}
+              <div className="discovery-actions">
+                {place.sourceUrl && (
+                  <a href={place.sourceUrl} target="_blank" rel="noreferrer">
+                    상세·리뷰 보기 ↗
+                  </a>
+                )}
+                <button
+                  className="button button-primary"
+                  type="button"
+                  aria-pressed={state === 'selected'}
+                  disabled={state === 'saved'}
+                  aria-label={place.name + ' ' + action}
+                  onClick={() => picker.toggle(place)}
+                >
+                  {label}
+                </button>
+              </div>
+            </article>
+          );
+        })}
       </div>
     </div>
   );

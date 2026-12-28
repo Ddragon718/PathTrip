@@ -5,7 +5,6 @@ import {
   type CreateTripInput,
   type DestinationType,
   type MapProvider,
-  type CreatePlaceInput,
   type OptimizationType,
   type Place,
   type PlaceCategory,
@@ -22,6 +21,8 @@ import { archiveTitle, archiveDescription } from '../shared/travelArchive';
 import { avatarText } from '../shared/useMyPage';
 import { useAuthForm, passwordHint } from '../shared/useAuthForm';
 import DateTimePicker from './components/AppDatePicker';
+import { usePlaceBasket } from '../shared/usePlaceBasket';
+import { PlaceReceipt, PlaceBasketBar } from './components/PlaceBasket';
 import { PlaceExplorer } from './components/PlaceExplorer';
 import { AppPressable as Pressable } from './components/AppPressable';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -275,7 +276,11 @@ function AppContent({ preview = false }: { preview?: boolean }) {
     setLoading(true);
     try {
       const detail: TripDetail = isDemo
-        ? { ...trip, places: trip.id === 1 ? demoPlaces : [] }
+        ? {
+            ...trip,
+            places:
+              (trip as TripDetail).places ?? (trip.id === 1 ? demoPlaces : []),
+          }
         : await api.getTrip(trip.id);
       setSelectedTrip(detail);
       setScreen('trip');
@@ -1195,39 +1200,20 @@ function TripScreen({
           <ActivityIndicator color={palette.orange} />
         </View>
       )}
-      <AddPlaceModal
-        busy={busy}
-        region={trip.region}
-        provider={provider}
-        isDemo={isDemo}
-        visible={showPlace}
-        onClose={() => setShowPlace(false)}
-        onSubmit={async (input) => {
-          setBusy(true);
-          try {
-            if (isDemo) {
-              const place: Place = {
-                ...input,
-                id: Date.now(),
-                address: input.address ?? null,
-                priority: input.priority ?? 'MEDIUM',
-                stayTimeMinutes: input.stayTimeMinutes ?? 60,
-              };
-              onChange({ ...trip, places: [...trip.places, place] });
-            } else {
-              await api.createPlace(trip.id, input);
-              onChange(await api.getTrip(trip.id));
-            }
+      {showPlace && (
+        <AddPlaceModal
+          trip={trip}
+          provider={provider}
+          isDemo={isDemo}
+          onClose={() => setShowPlace(false)}
+          onSaved={(next) => {
+            onChange(next);
             successTap();
             setRecommendation(null);
             setShowPlace(false);
-          } catch (error) {
-            Alert.alert('장소를 담지 못했어요', apiErrorText(error));
-          } finally {
-            setBusy(false);
-          }
-        }}
-      />
+          }}
+        />
+      )}
     </SwipeScreen>
   );
 }
@@ -1533,48 +1519,58 @@ function DateField({
 }
 
 function AddPlaceModal({
-  busy,
+  trip,
   provider,
-  region,
-  visible,
   isDemo,
   onClose,
-  onSubmit,
+  onSaved,
 }: {
-  busy: boolean;
+  trip: TripDetail;
   provider: MapProvider;
-  region: string;
-  visible: boolean;
   isDemo: boolean;
   onClose: () => void;
-  onSubmit: (input: CreatePlaceInput) => Promise<void>;
+  onSaved: (trip: TripDetail) => void;
 }) {
+  const basket = usePlaceBasket(trip, api, isDemo, onSaved);
+  function close() {
+    if (basket.saving) return;
+    if (basket.review) return basket.browse();
+    if (!basket.size) return onClose();
+    Alert.alert('담은 장소를 비울까요?', basket.discardMessage, [
+      { text: '계속 담기', style: 'cancel' },
+      { text: '비우고 닫기', style: 'destructive', onPress: onClose },
+    ]);
+  }
   return (
     <Sheet
-      visible={visible}
-      onClose={onClose}
-      busy={busy}
-      title="어디에 가고 싶나요?"
+      visible
+      onClose={close}
+      busy={basket.saving}
+      title={basket.review ? '담은 장소 확인' : '어디에 가고 싶나요?'}
       subtitle={
-        isDemo
-          ? `${region} · 미리보기 샘플`
-          : `${region} · ${mapProviderLabel[provider]}`
+        basket.review
+          ? trip.title
+          : trip.region +
+            ' · ' +
+            (isDemo ? '미리보기 샘플' : mapProviderLabel[provider])
       }
+      receipt={basket.review ? <PlaceReceipt basket={basket} /> : null}
+      footer={<PlaceBasketBar basket={basket} />}
     >
-      {visible && (
-        <PlaceExplorer
-          region={region}
-          provider={provider}
-          isDemo={isDemo}
-          api={api}
-          onSubmit={onSubmit}
-        />
-      )}
+      <PlaceExplorer
+        region={trip.region}
+        provider={provider}
+        isDemo={isDemo}
+        api={api}
+        picker={basket.picker}
+      />
     </Sheet>
   );
 }
 
 function Sheet({
+  receipt,
+  footer,
   busy,
   visible,
   onClose,
@@ -1587,6 +1583,8 @@ function Sheet({
   onClose: () => void;
   title: string;
   subtitle: string;
+  receipt?: ReactNode;
+  footer?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -1622,18 +1620,32 @@ function Sheet({
                 style={styles.sheetClose}
                 onPress={onClose}
                 accessibilityRole="button"
-                accessibilityLabel="닫기"
+                accessibilityLabel={receipt ? '장소 선택으로 돌아가기' : '닫기'}
               >
-                <Ionicons name="close" size={20} color={palette.muted} />
+                <Ionicons
+                  name={receipt ? 'chevron-back' : 'close'}
+                  size={20}
+                  color={palette.muted}
+                />
               </Pressable>
             </View>
             <ScrollView
+              style={receipt ? { display: 'none' } : undefined}
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={styles.sheetContent}
             >
               {children}
             </ScrollView>
+            {receipt && (
+              <ScrollView
+                keyboardShouldPersistTaps="handled"
+                contentContainerStyle={styles.sheetContent}
+              >
+                {receipt}
+              </ScrollView>
+            )}
+            {footer}
           </SafeAreaView>
         </KeyboardAvoidingView>
       </SwipeBack>
@@ -2566,8 +2578,8 @@ const styles = StyleSheet.create({
     letterSpacing: -0.8,
   },
   sheetSubtitle: {
-    color: palette.muted,
-    fontSize: 10,
+    color: palette.forestSoft,
+    fontSize: 13,
     lineHeight: 16,
     marginTop: 6,
   },

@@ -6,6 +6,7 @@ import {
 } from '../../../shared/travelArchive';
 import { MyPage } from './MyPage';
 import { avatarText } from '../../../shared/useMyPage';
+import { usePlaceBasket, visitMinutes } from '../../../shared/usePlaceBasket';
 import { PlaceExplorer } from './PlaceExplorer';
 
 import {
@@ -13,7 +14,6 @@ import {
   createPathTripClient,
   type CreateTripInput,
   type MapProvider,
-  type CreatePlaceInput,
   type OptimizationType,
   type Place,
   type PlaceCategory,
@@ -29,6 +29,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -239,7 +240,11 @@ export function PathTripApp() {
     setNotice(null);
     try {
       const detail = isDemo
-        ? { ...trip, places: trip.id === 1 ? demoPlaces : [] }
+        ? {
+            ...trip,
+            places:
+              (trip as TripDetail).places ?? (trip.id === 1 ? demoPlaces : []),
+          }
         : await api.getTrip(trip.id);
       setSelectedTrip(detail);
       setScreen('trip');
@@ -1445,34 +1450,15 @@ function TripWorkspace({
       </section>
       {showPlaceForm && (
         <AddPlaceModal
-          region={trip.region}
+          trip={trip}
           provider={provider}
           isDemo={isDemo}
           onClose={() => setShowPlaceForm(false)}
-          onSubmit={async (input) => {
-            setIsBusy(true);
+          onSaved={(next) => {
+            onTripChanged(next);
+            setRecommendation(null);
+            setShowPlaceForm(false);
             setNotice(null);
-            try {
-              if (isDemo) {
-                const place: Place = {
-                  ...input,
-                  id: Date.now(),
-                  address: input.address ?? null,
-                  priority: input.priority ?? 'MEDIUM',
-                  stayTimeMinutes: input.stayTimeMinutes ?? 60,
-                };
-                onTripChanged({ ...trip, places: [...trip.places, place] });
-              } else {
-                await api.createPlace(trip.id, input);
-                onTripChanged(await api.getTrip(trip.id));
-              }
-              setRecommendation(null);
-              setShowPlaceForm(false);
-            } catch (error) {
-              setNotice(errorMessage(error));
-            } finally {
-              setIsBusy(false);
-            }
           }}
         />
       )}
@@ -1531,49 +1517,145 @@ function PlaceRow({
 }
 
 function AddPlaceModal({
+  trip,
   provider,
-  region,
   isDemo,
   onClose,
-  onSubmit,
+  onSaved,
 }: {
+  trip: TripDetail;
   provider: MapProvider;
-  region: string;
   isDemo: boolean;
   onClose: () => void;
-  onSubmit: (input: CreatePlaceInput) => Promise<void>;
+  onSaved: (trip: TripDetail) => void;
 }) {
+  const basket = usePlaceBasket(trip, api, isDemo, onSaved);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    const modal = dialog.current!;
+    modal.showModal();
+    return () => modal.close();
+  }, []);
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+  }, [basket.review]);
+
+  function close() {
+    if (basket.saving) return;
+    if (basket.review) return basket.browse();
+    if (!basket.size || window.confirm(basket.discardMessage)) onClose();
+  }
+
   return (
-    <div
-      className="modal-backdrop"
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+    <dialog
+      ref={dialog}
+      className="modal modal-wide place-picker"
+      aria-labelledby="discovery-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        close();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) close();
       }}
     >
-      <section
-        className="modal modal-wide"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="discovery-title"
-      >
+      <header className="basket-header">
+        <div>
+          <h2 id="discovery-title" ref={heading} tabIndex={-1}>
+            {basket.review ? '담은 장소 확인' : '어디에 가고 싶나요?'}
+          </h2>
+          {basket.review && <span>{trip.title}</span>}
+        </div>
         <button
-          className="icon-button modal-close"
-          aria-label="닫기"
-          onClick={onClose}
+          className="icon-button"
+          disabled={basket.saving}
+          aria-label={basket.review ? '장소 선택으로 돌아가기' : '닫기'}
+          onClick={close}
         >
-          <CloseIcon />
+          {basket.review ? <BackIcon /> : <CloseIcon />}
         </button>
-        <h2 id="discovery-title">어디에 가고 싶나요?</h2>
+      </header>
+      <div className="basket-content" hidden={basket.review}>
         <PlaceExplorer
-          region={region}
+          region={trip.region}
           provider={provider}
           isDemo={isDemo}
           api={api}
-          onSubmit={onSubmit}
+          picker={basket.picker}
         />
-      </section>
-    </div>
+      </div>
+      {basket.review && (
+        <div className="basket-content">
+          <section className="place-receipt">
+            <h3>추가할 장소 {basket.size}곳</h3>
+            <p>목록을 확인하고 아래에서 여행에 추가해 주세요.</p>
+            <ol>
+              {basket.items.map((item, index) => (
+                <li key={item.id}>
+                  <span aria-hidden="true">
+                    {String(index + 1).padStart(2, '0')}
+                  </span>
+                  <div>
+                    <small>
+                      {categoryLabel[item.category]} · {visitMinutes(item)}분
+                    </small>
+                    <strong>{item.name}</strong>
+                    {item.address && <p>{item.address}</p>}
+                  </div>
+                  <button
+                    className="icon-button"
+                    aria-label={item.name + ' 목록에서 빼기'}
+                    disabled={basket.saving}
+                    onClick={() => basket.remove(item)}
+                  >
+                    <TrashIcon />
+                  </button>
+                </li>
+              ))}
+            </ol>
+            <div className="basket-total">
+              예상 체류 시간 <strong>{basket.duration}</strong>
+            </div>
+            <p>이동 시간은 포함되지 않아요.</p>
+          </section>
+        </div>
+      )}
+      <footer className="basket-footer">
+        {basket.error && <p role="alert">{basket.error}</p>}
+        {basket.review ? (
+          <>
+            <button
+              className="button button-secondary"
+              disabled={basket.saving}
+              onClick={basket.browse}
+            >
+              더 담기
+            </button>
+            <button
+              className="button button-forest"
+              disabled={basket.saving}
+              onClick={basket.approve}
+            >
+              {basket.saving ? '저장 중…' : basket.size + '곳 여행에 추가'}
+            </button>
+          </>
+        ) : (
+          <button
+            className="button button-forest"
+            disabled={!basket.size}
+            onClick={basket.reviewItems}
+          >
+            <span aria-live="polite">
+              {basket.size
+                ? '담은 장소 ' + basket.size + '곳 확인'
+                : '여러 장소를 담고 한 번에 추가하세요'}
+            </span>
+            {!!basket.size && <ArrowIcon />}
+          </button>
+        )}
+      </footer>
+    </dialog>
   );
 }
 
