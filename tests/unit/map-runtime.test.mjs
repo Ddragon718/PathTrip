@@ -9,8 +9,21 @@ const source = readFileSync(
 );
 
 // A tiny SDK/DOM harness: no external map requests, credentials or browser state.
-function harness(provider, key = 'fake-test-key', disabledMessage = '') {
-  const status = { hidden: false, textContent: '' };
+function harness(
+  provider,
+  key = 'fake-test-key',
+  disabledMessage = '',
+  native = false
+) {
+  const status = {
+    hidden: false,
+    textContent: '',
+    appendChild(button) {
+      this.button = button;
+    },
+  };
+  let retried = false;
+  const nativeMessages = [];
   const scripts = [];
   const messages = [];
   const listeners = {};
@@ -68,7 +81,15 @@ function harness(provider, key = 'fake-test-key', disabledMessage = '') {
   };
   const window = {
     parent,
-    location: { origin: 'https://pathtrip.test' },
+    ReactNativeWebView: native
+      ? { postMessage: (msg) => nativeMessages.push(JSON.parse(msg)) }
+      : undefined,
+    location: {
+      origin: 'https://pathtrip.test',
+      reload: () => {
+        retried = true;
+      },
+    },
     addEventListener: (name, handler) => {
       listeners[name] = handler;
     },
@@ -115,6 +136,8 @@ function harness(provider, key = 'fake-test-key', disabledMessage = '') {
   });
   return {
     status,
+    nativeMessages,
+    didRetry: () => retried,
     scripts,
     messages,
     overlays,
@@ -132,6 +155,18 @@ function harness(provider, key = 'fake-test-key', disabledMessage = '') {
       }),
   };
 }
+
+test('카카오 SDK 로드 실패 시 웹은 재시도하고 앱에는 지도 전환 신호를 보낸다', () => {
+  const browser = harness('KAKAO');
+  browser.scripts[0].onerror();
+  assert.equal(browser.status.button.textContent, '다시 불러오기');
+  browser.status.button.onclick();
+  assert.equal(browser.didRetry(), true);
+  const phone = harness('KAKAO', 'test', '', true);
+  phone.scripts[0].onerror();
+  assert.deepEqual(phone.nativeMessages, [{ type: 'PATHTRIP_MAP_ERROR' }]);
+  assert.equal(phone.status.button, undefined);
+});
 
 const points = [
   { name: '<script>not HTML</script>', latitude: 35.7148, longitude: 139.7967 },

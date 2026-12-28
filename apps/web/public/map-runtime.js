@@ -16,6 +16,12 @@
   ) => {
     status.textContent = message;
     status.hidden = false;
+    if (!window.ReactNativeWebView && config.key && !config.disabledMessage) {
+      const retry = document.createElement('button');
+      retry.textContent = '다시 불러오기';
+      retry.onclick = () => window.location.reload();
+      status.appendChild(retry);
+    }
     notify('PATHTRIP_MAP_ERROR');
   };
   function render() {

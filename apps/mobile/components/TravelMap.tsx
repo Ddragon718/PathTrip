@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Platform,
@@ -25,11 +25,13 @@ type Point = {
 const webBase =
   process.env.EXPO_PUBLIC_MAP_WEB_BASE_URL ?? 'http://localhost:3000';
 
-function GoogleMap({
+function NativeMap({
+  google = false,
   points,
   connect,
   destination,
 }: {
+  google?: boolean;
   points: Point[];
   connect: boolean;
   destination: DestinationType;
@@ -51,7 +53,7 @@ function GoogleMap({
   return (
     <MapView
       ref={ref}
-      provider={PROVIDER_GOOGLE}
+      {...(google ? { provider: PROVIDER_GOOGLE } : {})}
       style={styles.fill}
       onMapReady={fit}
       initialRegion={
@@ -70,7 +72,9 @@ function GoogleMap({
             }
       }
       showsUserLocation={false}
-      accessibilityLabel="Google Maps 여행 지도"
+      accessibilityLabel={
+        google ? 'Google Maps 여행 지도' : 'Apple 지도 · 카카오맵 연결 대기 중'
+      }
     >
       {points.map((point, index) => (
         <Marker
@@ -102,12 +106,16 @@ export function TravelMap({
   connect?: boolean;
 }) {
   const web = useRef<WebView>(null);
-  const [error, setError] = useState(false);
+  const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [attempt, setAttempt] = useState(0);
-  const visiblePoints = points.filter(
-    (point) =>
-      !point.locationUnavailable &&
-      (provider === 'GOOGLE' || !point.googlePlaceId)
+  const visiblePoints = useMemo(
+    () =>
+      points.filter(
+        (point) =>
+          !point.locationUnavailable &&
+          (provider === 'GOOGLE' || !point.googlePlaceId)
+      ),
+    [points, provider]
   );
   const payload = JSON.stringify({
     type: 'PATHTRIP_MAP_DATA',
@@ -119,8 +127,17 @@ export function TravelMap({
     send();
   }, [payload]);
   useEffect(() => {
-    setError(false);
+    setState('loading');
   }, [provider, destination]);
+  useEffect(() => {
+    if (provider !== 'KAKAO' || state !== 'loading') return;
+    const timeout = setTimeout(() => setState('failed'), 16000);
+    return () => clearTimeout(timeout);
+  }, [state, provider, attempt]);
+  const retry = () => {
+    setState('loading');
+    setAttempt((value) => value + 1);
+  };
   const googleConfigured =
     Platform.OS === 'ios' &&
     Boolean(process.env.EXPO_PUBLIC_GOOGLE_MAPS_IOS_API_KEY);
@@ -140,7 +157,8 @@ export function TravelMap({
         </Text>
       )}
       {provider === 'GOOGLE' && googleConfigured ? (
-        <GoogleMap
+        <NativeMap
+          google
           key={destination}
           points={visiblePoints}
           connect={connect && visiblePoints.length === points.length}
@@ -152,19 +170,29 @@ export function TravelMap({
             Google Maps 연결을 준비 중이에요. 장소 목록은 계속 이용할 수 있어요.
           </Text>
         </View>
-      ) : !origin || error ? (
-        <View style={styles.status}>
-          <Text style={styles.statusText}>카카오맵을 불러오지 못했어요.</Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              setError(false);
-              setAttempt((value) => value + 1);
-            }}
-          >
-            <Text style={styles.retry}>다시 불러오기</Text>
-          </Pressable>
-        </View>
+      ) : !origin || state === 'failed' ? (
+        Platform.OS === 'ios' ? (
+          <>
+            <NativeMap
+              points={visiblePoints}
+              connect={connect && visiblePoints.length === points.length}
+              destination={destination}
+            />
+            <View style={styles.fallback}>
+              <Text style={styles.fallbackText}>Apple 지도로 표시 중</Text>
+              <Pressable accessibilityRole="button" onPress={retry} hitSlop={0}>
+                <Text style={styles.retry}>카카오맵 재시도</Text>
+              </Pressable>
+            </View>
+          </>
+        ) : (
+          <View style={styles.status}>
+            <Text style={styles.statusText}>카카오맵을 불러오지 못했어요.</Text>
+            <Pressable accessibilityRole="button" onPress={retry}>
+              <Text style={styles.retry}>다시 불러오기</Text>
+            </Pressable>
+          </View>
+        )
       ) : (
         <WebView
           key={`${provider}-${destination}-${attempt}`}
@@ -185,14 +213,18 @@ export function TravelMap({
             </View>
           )}
           onLoadEnd={send}
-          onError={() => setError(true)}
-          onHttpError={() => setError(true)}
+          onError={() => setState('failed')}
+          onHttpError={() => setState('failed')}
+          onContentProcessDidTerminate={() => setState('failed')}
           onMessage={(event) => {
             try {
-              if (
-                JSON.parse(event.nativeEvent.data).type === 'PATHTRIP_MAP_READY'
-              )
+              const { type } = JSON.parse(event.nativeEvent.data);
+              if (type === 'PATHTRIP_MAP_READY') {
+                setState('ready');
                 send();
+              } else if (type === 'PATHTRIP_MAP_ERROR') {
+                setState('failed');
+              }
             } catch {
               /* Ignore unrelated page events. */
             }
@@ -225,6 +257,15 @@ const styles = StyleSheet.create({
     lineHeight: 21,
     textAlign: 'center',
   },
+  fallback: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#FFFDF9',
+    paddingLeft: 14,
+    flexWrap: 'wrap',
+  },
+  fallbackText: { color: '#52665C', fontSize: 13, fontWeight: '600' },
   retry: { color: '#173E35', fontWeight: '700', padding: 14 },
   pin: {
     width: 34,

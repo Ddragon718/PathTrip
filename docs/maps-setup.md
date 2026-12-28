@@ -48,7 +48,7 @@ npm run build
 
 ### 카카오
 
-JavaScript 키에 `http://localhost:3000`과 운영 웹 도메인을 등록합니다.
+JavaScript 키에 `http://localhost:3000`과 운영 웹 도메인을 등록합니다. iPhone 실기기는 `EXPO_PUBLIC_MAP_WEB_BASE_URL`의 실제 출처(프로토콜, 호스트, 포트)도 같은 키의 JavaScript SDK 도메인에 추가합니다. 경로나 API 서버 주소는 입력하지 않습니다. 카카오 SDK가 도메인 불일치로 401을 반환하면 웹에서는 다시 불러오기를, iPhone에서는 저장한 좌표를 Apple 지도에 임시 표시하고 카카오맵 재시도를 제공합니다. 장소 검색과 저장은 계속 카카오 기준입니다.
 실제 iPhone에서 Mac의 LAN 주소를 사용하면 그 주소도 등록해야 합니다.
 REST API 키를 JavaScript 키 자리에 넣지 마세요.
 콘솔에서 해당 앱의 지도 사용 설정도 확인하세요.
