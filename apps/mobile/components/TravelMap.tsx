@@ -17,6 +17,9 @@ import {
   type RoutePoint,
 } from '@pathtrip/api-client';
 
+import type { Region } from 'react-native-maps';
+
+export type MapCamera = (GeoPoint & { level: number }) | Region;
 type Point = {
   name: string;
   latitude: number;
@@ -28,12 +31,18 @@ const webBase =
   process.env.EXPO_PUBLIC_MAP_WEB_BASE_URL ?? 'http://localhost:3000';
 
 function NativeMap({
+  initialCamera,
+  onExpand,
+  onCamera,
   google = false,
   points,
   paths,
   position,
   destination,
 }: {
+  initialCamera?: MapCamera | undefined;
+  onExpand?: (() => void) | undefined;
+  onCamera?: ((camera: MapCamera) => void) | undefined;
   google?: boolean;
   points: Point[];
   paths: RoutePoint[][];
@@ -56,6 +65,10 @@ function NativeMap({
       );
       return;
     }
+    if (initialCamera && 'latitudeDelta' in initialCamera) {
+      ref.current?.animateToRegion(initialCamera, 0);
+      return;
+    }
     if (points.length > 1 || lines.length)
       ref.current?.fitToCoordinates([...points, ...lines.flat()], {
         edgePadding: { top: 45, right: 35, bottom: 45, left: 35 },
@@ -74,6 +87,8 @@ function NativeMap({
       {...(google ? { provider: PROVIDER_GOOGLE } : {})}
       style={styles.fill}
       onMapReady={fit}
+      onLongPress={() => onExpand?.()}
+      onRegionChangeComplete={(region) => onCamera?.(region)}
       initialRegion={
         destination === 'DOMESTIC'
           ? {
@@ -126,14 +141,28 @@ export function TravelMap({
   points,
   paths = [],
   position,
+  fill,
+  onCamera,
+  onExpand,
+  initialCamera,
 }: {
   provider: MapProvider;
   destination: DestinationType;
   points: Point[];
   paths?: RoutePoint[][] | undefined;
+  fill?: boolean;
+  onCamera?: (view: MapCamera) => void;
+  onExpand?: (camera?: MapCamera) => void;
+  initialCamera?: MapCamera | undefined;
   position?: GeoPoint | undefined;
 }) {
   const web = useRef<WebView>(null);
+  const camera = useRef<MapCamera | undefined>(undefined);
+  const cameraChanged = (value: MapCamera) => {
+    camera.current = value;
+    onCamera?.(value);
+  };
+  const expand = () => onExpand?.(camera.current);
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [attempt, setAttempt] = useState(0);
   const visiblePoints = useMemo(
@@ -149,10 +178,11 @@ export function TravelMap({
     () =>
       JSON.stringify({
         type: 'PATHTRIP_MAP_DATA',
+        camera: initialCamera,
         points: visiblePoints,
         paths: visiblePoints.length === points.length ? paths : [],
       }),
-    [visiblePoints, points.length, paths]
+    [visiblePoints, points.length, paths, initialCamera]
   );
   const send = () => web.current?.postMessage(payload);
   const gps = JSON.stringify({
@@ -189,7 +219,7 @@ export function TravelMap({
   }
 
   return (
-    <View style={styles.container}>
+    <View style={fill ? styles.fill : styles.container}>
       {visiblePoints.length !== points.length && (
         <Text style={styles.statusText}>
           일부 장소는 위치 확인이 필요하거나 Google Maps에서만 표시됩니다.
@@ -198,6 +228,9 @@ export function TravelMap({
       {provider === 'GOOGLE' && googleConfigured ? (
         <NativeMap
           google
+          initialCamera={initialCamera}
+          onCamera={cameraChanged}
+          onExpand={expand}
           key={destination}
           points={visiblePoints}
           paths={visiblePoints.length === points.length ? paths : []}
@@ -214,6 +247,9 @@ export function TravelMap({
         Platform.OS === 'ios' ? (
           <>
             <NativeMap
+              initialCamera={initialCamera}
+              onCamera={cameraChanged}
+              onExpand={expand}
               points={visiblePoints}
               paths={visiblePoints.length === points.length ? paths : []}
               position={position}
@@ -246,6 +282,9 @@ export function TravelMap({
             request.url.startsWith(`${origin}/`)
           }
           javaScriptEnabled
+          allowsLinkPreview={false}
+          scrollEnabled={false}
+          automaticallyAdjustContentInsets={false}
           setSupportMultipleWindows={false}
           startInLoadingState
           renderLoading={() => (
@@ -259,7 +298,21 @@ export function TravelMap({
           onContentProcessDidTerminate={() => setState('failed')}
           onMessage={(event) => {
             try {
-              const { type } = JSON.parse(event.nativeEvent.data);
+              const { type, camera: view } = JSON.parse(event.nativeEvent.data);
+              if (
+                type === 'PATHTRIP_MAP_CAMERA' ||
+                type === 'PATHTRIP_MAP_EXPAND'
+              ) {
+                if (
+                  view &&
+                  Number.isFinite(view.latitude) &&
+                  Number.isFinite(view.longitude) &&
+                  Number.isInteger(view.level)
+                )
+                  cameraChanged(view);
+                if (type === 'PATHTRIP_MAP_EXPAND') expand();
+                return;
+              }
               if (type === 'PATHTRIP_MAP_READY') {
                 setState('ready');
                 send();
@@ -272,6 +325,16 @@ export function TravelMap({
           }}
           accessibilityLabel={`${mapProviderLabel[provider]} 여행 지도`}
         />
+      )}
+      {!!onExpand && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="지도 전체 화면"
+          onPress={expand}
+          style={styles.expand}
+        >
+          <Text style={styles.expandText}>⤢ 크게 보기</Text>
+        </Pressable>
       )}
     </View>
   );
@@ -286,6 +349,23 @@ const styles = StyleSheet.create({
     marginBottom: 18,
   },
   fill: { flex: 1 },
+  expand: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: 25,
+    backgroundColor: '#FFFDF9',
+    shadowColor: '#173E35',
+    shadowOpacity: 0.2,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 4,
+  },
+  expandText: { fontSize: 14, fontWeight: '700', color: '#173E35' },
   status: {
     flex: 1,
     alignItems: 'center',

@@ -39,11 +39,70 @@
     );
   }
   let googleMarker;
-  const notify = (type) => {
-    const message = { type };
+  const notify = (type, extra) => {
+    const message = { type, ...extra };
     window.parent.postMessage(message, window.location.origin);
     window.ReactNativeWebView?.postMessage(JSON.stringify(message));
   };
+  // Listen in capture phase inside the frame. Do not claim the SDK's pan and zoom gestures.
+  let pending;
+  function cancelHold() {
+    if (pending) clearTimeout(pending.timer);
+    pending = undefined;
+  }
+  const camera = () => {
+    if (config.provider !== 'KAKAO' || !map?.getCenter) return undefined;
+    const center = map.getCenter();
+    return {
+      latitude: center.getLat(),
+      longitude: center.getLng(),
+      level: map.getLevel(),
+    };
+  };
+  document.addEventListener(
+    'pointerdown',
+    (event) => {
+      cancelHold();
+      if (!map || event.button !== 0 || !event.isPrimary) return;
+      pending = {
+        x: event.clientX,
+        y: event.clientY,
+        timer: setTimeout(() => {
+          pending = undefined;
+          notify('PATHTRIP_MAP_EXPAND', { camera: camera() });
+        }, 500),
+      };
+    },
+    true
+  );
+  document.addEventListener(
+    'pointermove',
+    (event) => {
+      if (
+        pending &&
+        Math.hypot(event.clientX - pending.x, event.clientY - pending.y) > 10
+      )
+        cancelHold();
+    },
+    true
+  );
+  for (const name of [
+    'pointerup',
+    'pointercancel',
+    'pointerleave',
+    'visibilitychange',
+  ])
+    document.addEventListener(name, cancelHold, true);
+  window.addEventListener('blur', cancelHold);
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') notify('PATHTRIP_MAP_CLOSE');
+  });
+  window.addEventListener('resize', () => {
+    if (!map || config.provider !== 'KAKAO') return;
+    const center = map.getCenter();
+    map.relayout();
+    map.setCenter(center);
+  });
   const fail = (
     message = '지도를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.'
   ) => {
@@ -97,6 +156,17 @@
         );
       }
       if (tracker) return;
+      const view = payload.camera;
+      if (
+        validLocation(view) &&
+        Number.isInteger(view.level) &&
+        view.level >= 1 &&
+        view.level <= 14
+      ) {
+        map.setLevel(view.level);
+        map.setCenter(new sdk.LatLng(view.latitude, view.longitude));
+        return;
+      }
       if (path.length === 1 && !payload.paths.length) {
         map.setCenter(path[0]);
         map.setLevel(4);
@@ -190,7 +260,7 @@
       )
     )
       return;
-    payload = { points: data.points, paths };
+    payload = { points: data.points, paths, camera: data.camera };
     try {
       render();
     } catch {
@@ -208,6 +278,10 @@
           center: new window.kakao.maps.LatLng(36.2, 127.8),
           level: 13,
         });
+        if (window.ReactNativeWebView)
+          window.kakao.maps.event?.addListener(map, 'idle', () => {
+            if (!tracker) notify('PATHTRIP_MAP_CAMERA', { camera: camera() });
+          });
       } else {
         const { AdvancedMarkerElement } =
           await window.google.maps.importLibrary('marker');

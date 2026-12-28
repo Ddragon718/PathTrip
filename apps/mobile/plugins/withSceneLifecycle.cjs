@@ -25,11 +25,30 @@ function updateAppDelegate(contents) {
       'Scene lifecycle: review the custom React Native window startup.'
     );
   }
+  if (!contents.includes('class PathTripRootController')) {
+    contents = contents.replace(
+      'class ReactNativeDelegate: ExpoReactNativeFactoryDelegate {',
+      `// Keep normal screens portrait while full-screen map modals opt in to rotation.
+private final class PathTripRootController: UIViewController {
+  override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .portrait }
+}
+
+class ReactNativeDelegate: ExpoReactNativeFactoryDelegate {
+  override func createRootViewController() -> UIViewController {
+    PathTripRootController()
+  }`
+    );
+  }
   return contents;
 }
 
 function withSceneLifecycle(config) {
   config = withInfoPlist(config, (mod) => {
+    mod.modResults.UISupportedInterfaceOrientations = [
+      'UIInterfaceOrientationPortrait',
+      'UIInterfaceOrientationLandscapeLeft',
+      'UIInterfaceOrientationLandscapeRight',
+    ];
     mod.modResults.UIApplicationSceneManifest = {
       UIApplicationSupportsMultipleScenes: false,
       UISceneConfigurations: {

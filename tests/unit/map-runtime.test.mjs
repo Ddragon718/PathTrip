@@ -28,6 +28,8 @@ function harness(
   const scripts = [];
   const messages = [];
   const listeners = {};
+  const pointer = {};
+  let hold;
   const overlays = [];
   const maps = [];
   const parent = { postMessage: (message) => messages.push(message) };
@@ -130,17 +132,26 @@ function harness(
           ? status
           : {},
     createElement: (tagName) => ({ tagName }),
-    addEventListener: () => {},
+    addEventListener: (name, listener) => {
+      pointer[name] = listener;
+    },
     head: { appendChild: (script) => scripts.push(script) },
   };
   vm.runInNewContext(source, {
     window,
     document,
-    setTimeout: () => 1,
-    clearTimeout: () => {},
+    setTimeout: (fn, time) => {
+      if (time === 500) hold = fn;
+      return fn;
+    },
+    clearTimeout: (fn) => {
+      if (hold === fn) hold = undefined;
+    },
   });
   return {
     status,
+    pointer,
+    held: () => hold?.(),
     nativeMessages,
     didRetry: () => retried,
     scripts,
@@ -173,6 +184,44 @@ function harness(
       }),
   };
 }
+
+test('지도 롱 프레스는 정지한 한 손가락만 인식하고 드래그·핀치·취소와 구분한다', async () => {
+  const m = harness('KAKAO', 'test', '', true);
+  await m.ready();
+  const start = { button: 0, isPrimary: true, clientX: 50, clientY: 100 };
+  for (const cancel of [
+    'pointerup',
+    'pointercancel',
+    'pointermove',
+    'pointerdown',
+  ]) {
+    m.pointer.pointerdown(start);
+    m.pointer[cancel]({ ...start, isPrimary: false, clientX: 75 });
+    m.held();
+  }
+  assert.equal(m.messages.length, 1);
+  m.pointer.pointerdown(start);
+  m.pointer.pointermove({ ...start, clientX: 54 });
+  m.held();
+  assert.equal(m.messages.at(-1).type, 'PATHTRIP_MAP_EXPAND');
+  assert.equal(m.nativeMessages.at(-1).type, 'PATHTRIP_MAP_EXPAND');
+  m.pointer.keydown({ key: 'Escape' });
+  assert.equal(m.messages.at(-1).type, 'PATHTRIP_MAP_CLOSE');
+});
+
+test('전체 지도는 선택한 카카오 중심과 확대 수준을 복원한다', async () => {
+  const m = harness('KAKAO');
+  await m.ready();
+  m.receive([], {
+    data: {
+      type: 'PATHTRIP_MAP_DATA',
+      points: [{ name: '인천', latitude: 37, longitude: 126 }],
+      camera: { latitude: 37.46, longitude: 126.7, level: 3 },
+    },
+  });
+  assert.equal(m.maps[0].level, 3);
+  assert.equal(m.maps[0].center.lat, 37.46);
+});
 
 test('로컬 HTTP 지도는 카카오 SDK 로드 전에 후속 리소스를 HTTPS로 요청한다', async () => {
   const map = harness('KAKAO', 'demo', '', true, 'http:');

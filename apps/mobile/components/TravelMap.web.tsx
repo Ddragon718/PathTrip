@@ -12,16 +12,21 @@ export function TravelMap({
   provider,
   points,
   paths,
+  fill,
 }: {
   provider: MapProvider;
   destination: DestinationType;
   points: { name: string; latitude: number; longitude: number }[];
   paths?: RoutePoint[][] | undefined;
   position?: GeoPoint | undefined;
+  fill?: boolean;
 }) {
   return (
     <View
-      style={styles.map}
+      style={[
+        styles.map,
+        fill && { flex: 1, height: undefined, marginBottom: 0 },
+      ]}
       accessibilityLabel={`${mapProviderLabel[provider]} 앱 미리보기`}
     >
       <View style={styles.icon}>

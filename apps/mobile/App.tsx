@@ -71,7 +71,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { TravelMap } from './components/TravelMap';
+import { ExpandableMap } from './components/ExpandableMap';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 const palette = {
@@ -1129,7 +1129,7 @@ function TripScreen({
           contentContainerStyle={styles.tripContent}
           showsVerticalScrollIndicator={false}
         >
-          <TravelMap
+          <ExpandableMap
             provider={provider}
             destination={trip.destinationType ?? 'DOMESTIC'}
             points={trip.places}
@@ -1387,7 +1387,7 @@ function RouteResult({
       contentContainerStyle={styles.routeResultContent}
       showsVerticalScrollIndicator={false}
     >
-      <TravelMap
+      <ExpandableMap
         provider={provider}
         destination={destination}
         points={routeCoordinates}

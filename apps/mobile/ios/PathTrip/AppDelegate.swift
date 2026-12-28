@@ -45,7 +45,15 @@ class AppDelegate: ExpoAppDelegate, ExpoReactNativeFactoryProvider {
   }
 }
 
+// Keep normal screens portrait while full-screen map modals opt in to rotation.
+private final class PathTripRootController: UIViewController {
+  override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .portrait }
+}
+
 class ReactNativeDelegate: ExpoReactNativeFactoryDelegate {
+  override func createRootViewController() -> UIViewController {
+    PathTripRootController()
+  }
   // Extension point for config-plugins
 
   override func sourceURL(for bridge: RCTBridge) -> URL? {

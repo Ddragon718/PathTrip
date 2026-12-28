@@ -2446,9 +2446,55 @@ svg {
   border-radius: 16px;
   margin: 16px 0;
 }
-.route-map > .travel-map {
+.places-map {
+  position: relative;
+}
+.map-surface {
   position: absolute;
   inset: 0;
+  margin: 0;
+  padding: 0;
+  background: var(--cream);
+  width: 100%;
+  height: 100%;
+  border: 0;
+  overflow: hidden;
+  max-width: none;
+  max-height: none;
+}
+.map-surface:modal {
+  position: fixed;
+  height: 100dvh;
+  width: 100vw;
+}
+body:has(.map-surface:modal) {
+  overflow: hidden;
+}
+.map-surface .travel-map {
+  min-height: 0;
+}
+.map-resize,
+.map-source {
+  position: absolute;
+  right: max(12px, env(safe-area-inset-right));
+  color: var(--forest);
+  background: #fffdf9;
+  border-radius: 25px;
+}
+.map-resize {
+  top: max(12px, env(safe-area-inset-top));
+  padding: 0 16px;
+  min-height: 44px;
+  cursor: pointer;
+  border: none;
+  font-weight: 700;
+  box-shadow: 0 2px 12px #173e352b;
+}
+.map-source {
+  bottom: max(14px, env(safe-area-inset-bottom));
+  padding: 6px 10px;
+  font-size: 0.76rem;
+  text-decoration: underline;
 }
 .place-search {
   display: flex;

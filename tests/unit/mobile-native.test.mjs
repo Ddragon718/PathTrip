@@ -21,6 +21,23 @@ test('Expo와 iOS 실기기 빌드는 같은 로컬 네트워크 권한 안내�
   assert.equal(description, infoPlist.NSLocalNetworkUsageDescription);
 });
 
+test('전체 지도와 길안내만 회전할 수 있도록 일반 화면은 세로로 유지한다', () => {
+  const native = readFileSync(
+    new URL('../../apps/mobile/ios/PathTrip/Info.plist', import.meta.url),
+    'utf8'
+  );
+  for (const side of ['Left', 'Right'])
+    assert.ok(native.includes('UIInterfaceOrientationLandscape' + side));
+  const code = updateAppDelegate(
+    'class AppDelegate: ExpoAppDelegate {}\nclass ReactNativeDelegate: ExpoReactNativeFactoryDelegate {\n}'
+  );
+  assert.match(
+    code,
+    /override var supportedInterfaceOrientations: UIInterfaceOrientationMask \{ \.portrait \}/
+  );
+  assert.equal(updateAppDelegate(code), code);
+});
+
 const legacy = `class AppDelegate: ExpoAppDelegate {
   var window: UIWindow?
   var reactNativeFactory: RCTReactNativeFactory?

@@ -88,6 +88,7 @@ export function Guidance(props: GuidanceProps) {
       </div>
       {g.current && <div className="guide-now">현재 · {g.current}</div>}
       <TravelMap
+        fill
         provider="KAKAO"
         destination="DOMESTIC"
         points={g.points}
