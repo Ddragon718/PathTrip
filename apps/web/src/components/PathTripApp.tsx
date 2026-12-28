@@ -22,6 +22,8 @@ import {
 } from '../../../shared/travelArchive';
 import { MyPage } from './MyPage';
 import { avatarText } from '../../../shared/useMyPage';
+import { OrderedPlaces } from './ordered-places';
+import { savePlaceOrder, previewOrder } from '../../../shared/placeOrder';
 import { usePlaceBasket, visitMinutes } from '../../../shared/usePlaceBasket';
 import { PlaceExplorer } from './PlaceExplorer';
 
@@ -160,22 +162,6 @@ const demoTrips: Trip[] = [
     endDate: '2026-11-09',
   },
 ];
-
-const demoRecommendation: RouteRecommendation = {
-  totalDistanceMeters: 47800,
-  totalMoveTimeMinutes: 82,
-  recommendedPlaces: demoPlaces.map((place, index) => ({
-    placeId: place.id,
-    name: place.name,
-    visitOrder: index + 1,
-    estimatedArrivalTime: new Date(
-      Date.UTC(2026, 9, 24, 0, 30 + index * 120)
-    ).toISOString(),
-    moveTimeFromPreviousMinutes: index === 0 ? 0 : ([0, 31, 8, 43][index] ?? 0),
-    distanceFromPreviousMeters:
-      index === 0 ? 0 : ([0, 18500, 2800, 26500][index] ?? 0),
-  })),
-};
 
 const categoryLabel: Record<PlaceCategory, string> = {
   RESTAURANT: '맛집',
@@ -1252,7 +1238,7 @@ function TripWorkspace({
   const [showPlaceForm, setShowPlaceForm] = useState(false);
   const [recommendation, setRecommendation] =
     useState<RouteRecommendation | null>(
-      isDemo && trip.id === 1 ? demoRecommendation : null
+      isDemo && trip.id === 1 ? previewOrder(trip.places) : null
     );
   const [transport, setTransport] = useState<TransportType>('CAR');
   const [optimization, setOptimization] = useState<OptimizationType>(
@@ -1305,7 +1291,7 @@ function TripWorkspace({
     setNotice(null);
     try {
       const result = isDemo
-        ? demoRecommendation
+        ? previewOrder(trip.places)
         : await api.recommendRoute(trip.id, {
             startTime: new Date().toISOString(),
             transportType: transport,
@@ -1333,7 +1319,8 @@ function TripWorkspace({
     setNotice(null);
     try {
       await api.saveRoute(trip.id, {
-        name: `${trip.title} 추천 동선`,
+        name:
+          trip.title + (optimization === 'MANUAL' ? ' 내 동선' : ' 추천 동선'),
         optimizationType: optimization,
         ...routePayload(recommendation),
       });
@@ -1371,6 +1358,7 @@ function TripWorkspace({
           </div>
           <button
             className="button button-secondary"
+            disabled={isBusy}
             onClick={() => setShowPlaceForm(true)}
           >
             <PlusIcon /> 장소 추가
@@ -1413,36 +1401,62 @@ function TripWorkspace({
                   <p>동선을 추천하려면 최소 두 곳이 필요해요.</p>
                   <button
                     className="button button-secondary"
+                    disabled={isBusy}
                     onClick={() => setShowPlaceForm(true)}
                   >
                     <PlusIcon /> 첫 장소 추가
                   </button>
                 </div>
               ) : (
-                trip.places.map((place, index) => (
-                  <PlaceRow
-                    key={place.id}
-                    place={place}
-                    index={index}
-                    onDelete={async () => {
-                      setIsBusy(true);
-                      try {
-                        if (!isDemo) await api.deletePlace(place.id);
-                        onTripChanged({
-                          ...trip,
-                          places: trip.places.filter(
-                            (item) => item.id !== place.id
-                          ),
-                        });
-                        setRecommendation(null);
-                      } catch (error) {
-                        setNotice(errorMessage(error));
-                      } finally {
-                        setIsBusy(false);
-                      }
-                    }}
-                  />
-                ))
+                <OrderedPlaces
+                  places={trip.places}
+                  busy={isBusy}
+                  onMove={async (from, to) => {
+                    if (isBusy) return;
+                    setIsBusy(true);
+                    setNotice(null);
+                    setRecommendation(null);
+                    try {
+                      await savePlaceOrder(
+                        api,
+                        isDemo,
+                        trip,
+                        from,
+                        to,
+                        onTripChanged
+                      );
+                      setOptimization('MANUAL');
+                    } catch (error) {
+                      setNotice(errorMessage(error));
+                    } finally {
+                      setIsBusy(false);
+                    }
+                  }}
+                  renderRow={(place, handle) => (
+                    <PlaceRow
+                      key={place.id}
+                      place={place}
+                      handle={handle}
+                      onDelete={async () => {
+                        setIsBusy(true);
+                        try {
+                          if (!isDemo) await api.deletePlace(place.id);
+                          onTripChanged({
+                            ...trip,
+                            places: trip.places.filter(
+                              (item) => item.id !== place.id
+                            ),
+                          });
+                          setRecommendation(null);
+                        } catch (error) {
+                          setNotice(errorMessage(error));
+                        } finally {
+                          setIsBusy(false);
+                        }
+                      }}
+                    />
+                  )}
+                />
               )}
             </section>
             <aside className="route-control-card">
@@ -1450,14 +1464,22 @@ function TripWorkspace({
                 <SparkIcon />
               </span>
               <h2>
-                최적의 순서를
-                <br />
-                찾아볼까요?
+                {optimization === 'MANUAL' ? (
+                  '이 순서로 이동할까요?'
+                ) : (
+                  <>
+                    최적의 순서를
+                    <br />
+                    찾아볼까요?
+                  </>
+                )}
               </h2>
               <p>
                 {trip.places.length < 2
                   ? `장소를 ${2 - trip.places.length}곳 더 추가하면 동선을 만들 수 있어요.`
-                  : `${trip.places.length}개 장소의 거리와 우선순위를 계산합니다.`}
+                  : optimization === 'MANUAL'
+                    ? '방문 순서를 유지하고 구간별 거리와 시간을 계산해요.'
+                    : `${trip.places.length}개 장소의 거리와 우선순위를 계산합니다.`}
               </p>
               <Field label="이동 수단">
                 <select
@@ -1496,7 +1518,12 @@ function TripWorkspace({
                 onClick={recommend}
                 disabled={trip.places.length < 2 || isBusy}
               >
-                {isBusy ? '계산 중…' : '동선 추천받기'} <ArrowIcon />
+                {isBusy
+                  ? '계산 중…'
+                  : optimization === 'MANUAL'
+                    ? '이 순서로 동선 보기'
+                    : '동선 추천받기'}{' '}
+                <ArrowIcon />
               </button>
             </aside>
           </div>
@@ -1532,16 +1559,16 @@ function TripWorkspace({
 
 function PlaceRow({
   place,
-  index,
+  handle,
   onDelete,
 }: {
   place: Place;
-  index: number;
+  handle: ReactNode;
   onDelete: () => void;
 }) {
   return (
     <article className="place-row">
-      <span className="place-order">{String(index + 1).padStart(2, '0')}</span>
+      {handle}
       <span className={`place-symbol category-${place.category.toLowerCase()}`}>
         <PinIcon />
       </span>
@@ -1789,7 +1816,8 @@ function RouteView({
       </section>
       <aside className="route-result">
         <span className="eyebrow">
-          <SparkIcon /> {optimizationLabel[optimization]} 추천
+          <SparkIcon /> {optimizationLabel[optimization]}
+          {optimization === 'MANUAL' ? '' : ' 추천'}
         </span>
         <h2>오늘의 동선</h2>
         <p className="map-estimate-note">

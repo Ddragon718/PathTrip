@@ -1709,14 +1709,46 @@ svg {
   border-bottom: 1px solid #eeece6;
   position: relative;
 }
-.place-row:last-child {
+.order-row {
+  position: relative;
+  background: white;
+}
+.order-row:last-child .place-row {
   border-bottom: 0;
 }
+.order-row.lifted {
+  z-index: 2;
+  border-radius: 16px;
+  box-shadow: 0 10px 32px #173e3526;
+}
+.order-hint {
+  font-size: 0.84rem;
+  color: var(--forest-2);
+}
 .place-order {
-  font-family: 'DM Serif Display', serif;
-  font-style: italic;
-  color: #9aa39e;
-  font-size: 0.9rem;
+  flex: 0 0 44px;
+  height: 56px;
+  border-radius: 12px;
+  border: 0;
+  background: #f3f5ed;
+  font-weight: 800;
+  color: var(--forest);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.place-order::after {
+  content: '';
+  display: block;
+  width: 13px;
+  height: 6px;
+  border-block: 2px solid #527366;
+  margin: 5px auto 0;
+}
+.lifted .place-order {
+  background: #d7ea8a;
+  cursor: grabbing;
 }
 .place-symbol {
   width: 43px;
@@ -2547,7 +2579,7 @@ body:has(.guidance:modal, .guide-setup:modal) {
   .place-row {
     gap: 10px;
   }
-  .place-order {
+  .order-row .place-symbol {
     display: none;
   }
   .delete-button {

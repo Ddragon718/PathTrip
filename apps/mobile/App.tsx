@@ -39,6 +39,8 @@ import {
 } from '../shared/useAppSession';
 import { useAuthForm, passwordHint } from '../shared/useAuthForm';
 import DateTimePicker from './components/AppDatePicker';
+import { PlaceScroll } from './components/place-scroll';
+import { savePlaceOrder, previewOrder } from '../shared/placeOrder';
 import { usePlaceBasket } from '../shared/usePlaceBasket';
 import { PlaceReceipt, PlaceBasketBar } from './components/PlaceBasket';
 import { PlaceExplorer } from './components/PlaceExplorer';
@@ -120,6 +122,7 @@ const transports: Array<{ value: TransportType; label: string }> = [
 ];
 
 const optimizations: Array<{ value: OptimizationType; label: string }> = [
+  { value: 'MANUAL', label: '담은 순서대로' },
   { value: 'TIME', label: '빠른 이동' },
   { value: 'DISTANCE', label: '짧은 거리' },
   { value: 'FOOD', label: '맛집 중심' },
@@ -187,21 +190,6 @@ const demoTrips: Trip[] = [
     endDate: '2026-11-09',
   },
 ];
-
-const demoRecommendation: RouteRecommendation = {
-  totalDistanceMeters: 47800,
-  totalMoveTimeMinutes: 82,
-  recommendedPlaces: demoPlaces.map((place, index) => ({
-    placeId: place.id,
-    name: place.name,
-    visitOrder: index + 1,
-    estimatedArrivalTime: new Date(
-      Date.UTC(2026, 9, 24, index * 2, 30)
-    ).toISOString(),
-    moveTimeFromPreviousMinutes: [0, 31, 8, 43][index] ?? 0,
-    distanceFromPreviousMeters: [0, 18500, 2800, 26500][index] ?? 0,
-  })),
-};
 
 const apiErrorText = (error: unknown) => {
   if (error instanceof ApiError) return error.message;
@@ -953,10 +941,12 @@ function TripScreen({
   const [showPlace, setShowPlace] = useState(false);
   const [recommendation, setRecommendation] =
     useState<RouteRecommendation | null>(
-      isDemo && trip.id === 1 ? demoRecommendation : null
+      isDemo && trip.id === 1 ? previewOrder(trip.places) : null
     );
   const [transport, setTransport] = useState<TransportType>('CAR');
-  const [optimization, setOptimization] = useState<OptimizationType>('TIME');
+  const [optimization, setOptimization] = useState<OptimizationType>(
+    trip.hasCustomOrder ? 'MANUAL' : 'TIME'
+  );
   const [busy, setBusy] = useState(false);
   const provider: MapProvider = 'KAKAO';
   if (trip.destinationType === 'INTERNATIONAL')
@@ -1019,7 +1009,7 @@ function TripScreen({
     setBusy(true);
     try {
       const result = isDemo
-        ? demoRecommendation
+        ? previewOrder(trip.places)
         : await api.recommendRoute(trip.id, {
             startTime: new Date().toISOString(),
             transportType: transport,
@@ -1047,7 +1037,8 @@ function TripScreen({
     setBusy(true);
     try {
       await api.saveRoute(trip.id, {
-        name: `${trip.title} 추천 동선`,
+        name:
+          trip.title + (optimization === 'MANUAL' ? ' 내 동선' : ' 추천 동선'),
         optimizationType: optimization,
         ...routePayload(recommendation),
       });
@@ -1086,6 +1077,7 @@ function TripScreen({
         <Pressable
           style={styles.circleButton}
           onPress={() => setShowPlace(true)}
+          disabled={busy}
           accessibilityRole="button"
           accessibilityLabel="장소 추가"
         >
@@ -1124,16 +1116,54 @@ function TripScreen({
       </View>
 
       {tab === 'places' ? (
-        <ScrollView
-          contentContainerStyle={styles.tripContent}
-          showsVerticalScrollIndicator={false}
+        <PlaceScroll
+          places={trip.places}
+          busy={busy}
+          onMove={async (from, to) => {
+            if (busy) return;
+            setBusy(true);
+            setRecommendation(null);
+            try {
+              await savePlaceOrder(api, isDemo, trip, from, to, onChange);
+              setOptimization('MANUAL');
+              successTap();
+            } catch (error) {
+              Alert.alert('순서를 저장하지 못했어요', apiErrorText(error));
+            } finally {
+              setBusy(false);
+            }
+          }}
+          header={
+            <ExpandableMap
+              provider={provider}
+              destination={trip.destinationType ?? 'DOMESTIC'}
+              points={trip.places}
+            />
+          }
+          renderRow={(place, handle) => (
+            <PlaceCard
+              key={place.id}
+              place={place}
+              handle={handle}
+              onDelete={async () => {
+                setBusy(true);
+                try {
+                  if (!isDemo) await api.deletePlace(place.id);
+                  onChange({
+                    ...trip,
+                    places: trip.places.filter((item) => item.id !== place.id),
+                  });
+                  setRecommendation(null);
+                } catch (error) {
+                  Alert.alert('삭제하지 못했어요', apiErrorText(error));
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            />
+          )}
         >
-          <ExpandableMap
-            provider={provider}
-            destination={trip.destinationType ?? 'DOMESTIC'}
-            points={trip.places}
-          />
-          {trip.places.length === 0 ? (
+          {trip.places.length === 0 && (
             <EmptyState
               icon="⌖"
               title="가고 싶은 곳을 담아보세요"
@@ -1141,41 +1171,20 @@ function TripScreen({
               action="첫 장소 추가"
               onPress={() => setShowPlace(true)}
             />
-          ) : (
-            trip.places.map((place, index) => (
-              <PlaceCard
-                key={place.id}
-                place={place}
-                index={index}
-                onDelete={async () => {
-                  setBusy(true);
-                  try {
-                    if (!isDemo) await api.deletePlace(place.id);
-                    onChange({
-                      ...trip,
-                      places: trip.places.filter(
-                        (item) => item.id !== place.id
-                      ),
-                    });
-                    setRecommendation(null);
-                  } catch (error) {
-                    Alert.alert('삭제하지 못했어요', apiErrorText(error));
-                  } finally {
-                    setBusy(false);
-                  }
-                }}
-              />
-            ))
           )}
           <View style={styles.routeBuilder}>
             <Text style={styles.routeBuilderSpark}>✦</Text>
             <Text style={styles.routeBuilderTitle}>
-              최적의 순서를 찾아볼까요?
+              {optimization === 'MANUAL'
+                ? '이 순서로 이동할까요?'
+                : '최적의 순서를 찾아볼까요?'}
             </Text>
             <Text style={styles.routeBuilderDescription}>
               {trip.places.length < 2
                 ? `장소를 ${2 - trip.places.length}곳 더 추가해 주세요.`
-                : `${trip.places.length}개 장소의 거리와 우선순위를 계산해요.`}
+                : optimization === 'MANUAL'
+                  ? '방문 순서를 유지하고 구간별 거리와 시간을 계산해요.'
+                  : `${trip.places.length}개 장소의 거리와 우선순위를 계산해요.`}
             </Text>
             <Text style={styles.inputLabel}>이동 수단</Text>
             <View style={styles.chipRow}>
@@ -1214,13 +1223,19 @@ function TripScreen({
               ))}
             </ScrollView>
             <PrimaryButton
-              label={busy ? '계산 중…' : '동선 추천받기'}
+              label={
+                busy
+                  ? '계산 중…'
+                  : optimization === 'MANUAL'
+                    ? '이 순서로 동선 보기'
+                    : '동선 추천받기'
+              }
               onPress={recommend}
               disabled={busy || trip.places.length < 2}
             />
           </View>
           <View style={styles.bottomSpace} />
-        </ScrollView>
+        </PlaceScroll>
       ) : (
         <RouteResult
           tripId={trip.id}
@@ -1261,19 +1276,17 @@ function TripScreen({
 
 function PlaceCard({
   place,
-  index,
+  handle,
   onDelete,
 }: {
   place: Place;
-  index: number;
+  handle: ReactNode;
   onDelete: () => void;
 }) {
   const category = categories.find((item) => item.value === place.category);
   return (
     <View style={styles.placeCard}>
-      <Text style={styles.placeIndex}>
-        {String(index + 1).padStart(2, '0')}
-      </Text>
+      {handle}
       <View style={styles.placeIcon}>
         <Text style={styles.placeIconText}>{category?.icon ?? '·'}</Text>
       </View>
@@ -1404,7 +1417,12 @@ function RouteResult({
         <Text style={styles.mapHelpText}>
           {routeNote(recommendation, isDemo)}
         </Text>
-        <Text style={styles.kicker}>✦ {recommendationLabel} 추천</Text>
+        <Text style={styles.kicker}>
+          ✦{' '}
+          {recommendationLabel === '담은 순서대로'
+            ? recommendationLabel
+            : recommendationLabel + ' 추천'}
+        </Text>
         <Text style={styles.routeTitle}>오늘의 동선</Text>
         <View style={styles.metrics}>
           <View style={styles.metric}>
@@ -2525,11 +2543,11 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     overflow: 'hidden',
   },
-  tripContent: { paddingHorizontal: 16, paddingTop: 17 },
   placeCard: {
     minHeight: 95,
     marginBottom: 9,
-    paddingHorizontal: 13,
+    paddingLeft: 11,
+    paddingRight: 7,
     paddingVertical: 13,
     borderRadius: 16,
     backgroundColor: palette.paper,
@@ -2537,7 +2555,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
-  placeIndex: { color: '#9AA39E', fontSize: 11, fontWeight: '700' },
   placeIcon: {
     width: 40,
     height: 40,
