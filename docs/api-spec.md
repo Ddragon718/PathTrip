@@ -1069,7 +1069,9 @@ Body
 
 ## 7.1 자동 동선 추천
 
-> MVP 추천은 저장된 좌표의 직선거리, 장소 우선순위, 선택한 테마를 사용한다. 출발 좌표를 받지 않으므로 첫 장소까지의 이동 거리와 시간은 0이다.
+국내 자동차·도보·자전거는 [도로망 기반 길찾기](road-routing.md)를 사용한다. 기존 분 단위 필드와 함께 `transportType`, `totalMoveTimeSeconds`, 장소의 `moveTimeFromPreviousSeconds`, 방문 순서대로 배열한 `legs`가 반환된다. 첫 장소까지의 이동은 합계에서 제외한다. 대중교통은 기존 참고값만 반환한다.
+
+각 구간에는 `points`(경도, 위도 쌍의 배열), `distanceMeters`, `durationSeconds`, `startGapMeters`, `endGapMeters`가 있다. `steps`의 각 항목에는 한국어 `text`, 방향 코드 `sign`, 경로 시작 인덱스 `index`, 거리 `distanceMeters`, 시간 `durationSeconds`가 있다. 마지막 방향 코드 4는 도착이다. 경로 없음은 422, 엔진 사용 불가는 503을 반환한다.
 
 ### Method
 
@@ -1149,7 +1151,13 @@ Body
 
 ---
 
+### 현재 위치에서 한 장소까지 길안내
+
+`POST /api/v1/trips/:tripId/routes/navigate`는 로그인한 여행 소유자만 호출한다. 본문에 `placeId`, `transportType`(CAR, WALK, BICYCLE), `origin`(latitude, longitude)을 담는다. 최초 안내와 재탐색에 같은 요청을 사용한다. 응답은 위의 구간 한 개이며 현재 위치를 DB에 쓰지 않는다.
+
 ## 7.2 추천 동선 저장
+
+기존 분 단위 요청을 지원한다. 도로 동선은 `transportType`, `totalMoveTimeSeconds`, 각 장소의 `moveTimeFromPreviousSeconds`를 함께 전송한다. 첫 이동은 0이고 전체 초는 구간별 초의 합이어야 한다. 좌표, 현재 위치, 안내 문구는 저장 요청에서 제외한다.
 
 ### Method
 

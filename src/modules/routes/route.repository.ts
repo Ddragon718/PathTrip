@@ -6,6 +6,7 @@ interface RoutePlaceWrite {
   visitOrder: number;
   estimatedArrivalTime?: Date;
   moveTimeFromPreviousMinutes?: number;
+  moveTimeFromPreviousSeconds?: number;
   distanceFromPreviousMeters?: number;
 }
 
@@ -16,6 +17,8 @@ export const routeRepository = {
     optimizationType: OptimizationType;
     totalDistanceMeters: number;
     totalMoveTimeMinutes: number;
+    totalMoveTimeSeconds?: number;
+    transportType?: string;
     places: RoutePlaceWrite[];
   }) {
     const routeData: Prisma.RouteCreateInput = {
@@ -24,6 +27,8 @@ export const routeRepository = {
       optimizationType: data.optimizationType,
       totalDistanceMeters: data.totalDistanceMeters,
       totalMoveTimeMinutes: data.totalMoveTimeMinutes,
+      totalMoveTimeSeconds: data.totalMoveTimeSeconds ?? null,
+      transportType: data.transportType ?? null,
       places: { create: data.places },
     };
     return prisma.route.create({ data: routeData });

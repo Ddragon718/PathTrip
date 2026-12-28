@@ -33,7 +33,7 @@ export interface RecommendedPlace {
   distanceFromPreviousMeters: number;
 }
 
-const preferenceCategory: Partial<Record<OptimizationType, string>> = {
+export const preferenceCategory: Partial<Record<OptimizationType, string>> = {
   FOOD: 'RESTAURANT',
   CAFE: 'CAFE',
   TOUR: 'TOURIST_SPOT',
@@ -41,7 +41,7 @@ const preferenceCategory: Partial<Record<OptimizationType, string>> = {
 };
 
 const priorityRank = { HIGH: 0, MEDIUM: 1, LOW: 2 } as const;
-const priorityMultiplier = { HIGH: 0.75, MEDIUM: 1, LOW: 1.25 } as const;
+export const priorityMultiplier = { HIGH: 0.75, MEDIUM: 1, LOW: 1.25 } as const;
 
 export const haversineDistanceMeters = (
   first: Pick<RoutablePlace, 'latitude' | 'longitude'>,
@@ -66,7 +66,7 @@ export const haversineDistanceMeters = (
   );
 };
 
-const initialSort = (
+export const initialSort = (
   places: RoutablePlace[],
   optimizationType: OptimizationType
 ): RoutablePlace[] => {

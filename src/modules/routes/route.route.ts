@@ -4,6 +4,7 @@ import { validate } from '../../middlewares/validate.middleware.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { routeController } from './route.controller.js';
 import {
+  navigationSchema,
   recommendRouteSchema,
   saveRouteSchema,
   tripIdParamsSchema,
@@ -12,6 +13,12 @@ import {
 export const routeRouter = Router({ mergeParams: true });
 
 routeRouter.use(requireAuth);
+routeRouter.post(
+  '/navigate',
+  validate(tripIdParamsSchema, 'params'),
+  validate(navigationSchema),
+  asyncHandler(routeController.navigate)
+);
 routeRouter.post(
   '/recommend',
   validate(tripIdParamsSchema, 'params'),

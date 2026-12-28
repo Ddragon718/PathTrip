@@ -13,6 +13,15 @@ const userIdFrom = (request: Request): number => {
 };
 
 export const routeController = {
+  async navigate(request: Request, response: Response) {
+    const result = await routeService.navigate(
+      userIdFrom(request),
+      Number(request.params.tripId),
+      request.body
+    );
+    return sendSuccess(response, result);
+  },
+
   async recommend(request: Request, response: Response) {
     const result = await routeService.recommend(
       userIdFrom(request),

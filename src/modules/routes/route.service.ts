@@ -12,28 +12,62 @@ import { tripRepository } from '../trips/trip.repository.js';
 import { tripService } from '../trips/trip.service.js';
 import { routeRepository } from './route.repository.js';
 import type { RecommendRouteInput, SaveRouteInput } from './route.validator.js';
+import { planRoadTrip } from './road.plan.js';
+import { leg, roadRequest, noPath } from './road.client.js';
+import type { NavigationInput } from './route.validator.js';
 import { resolvePlaceData } from '../places/place-data.js';
 
-const assertTripOwner = async (
-  tripId: number,
-  userId: number
-): Promise<void> => {
-  tripService.assertOwner(await tripRepository.findById(tripId), userId);
-};
+async function assertTripOwner(tripId: number, userId: number) {
+  return tripService.assertOwner(await tripRepository.findById(tripId), userId);
+}
 
 export const routeService = {
-  async recommend(userId: number, tripId: number, input: RecommendRouteInput) {
-    await assertTripOwner(tripId, userId);
-    const places = await Promise.all(
-      (await placeRepository.findManyByTrip(tripId)).map((place) =>
-        resolvePlaceData(place, true)
-      )
+  async navigate(userId: number, tripId: number, input: NavigationInput) {
+    const trip = await assertTripOwner(tripId, userId);
+    const target = await placeRepository.findById(input.placeId);
+    if (!target || target.tripId !== tripId)
+      throw new AppError(
+        404,
+        ERROR_CODE.PLACE_NOT_FOUND,
+        '여행에 포함된 장소를 선택해 주세요.'
+      );
+    if (trip.destinationType !== 'DOMESTIC' || target.googlePlaceId)
+      throw noPath();
+    const route = await leg(
+      roadRequest(input.transportType, AbortSignal.timeout(6000)),
+      input.origin,
+      target
     );
+    if (route.startGapMeters > 100)
+      throw new AppError(
+        422,
+        ERROR_CODE.ROUTE_NOT_FOUND,
+        '현재 위치 근처에 연결된 길을 찾지 못했어요. 도로 또는 보행로에 가까워지면 다시 시도해 주세요.'
+      );
+    return route;
+  },
+
+  async recommend(userId: number, tripId: number, input: RecommendRouteInput) {
+    const trip = await assertTripOwner(tripId, userId);
+    const places = await placeRepository.findManyByTrip(tripId);
+    if (
+      trip.destinationType !== 'DOMESTIC' ||
+      places.some((p) => p.googlePlaceId)
+    )
+      throw noPath();
     if (places.length < 2) {
       throw new AppError(
         400,
         ERROR_CODE.NOT_ENOUGH_PLACES,
         '동선 추천을 위해 최소 2개 이상의 장소가 필요합니다.'
+      );
+    }
+    if (input.transportType !== 'PUBLIC_TRANSIT') {
+      return planRoadTrip(
+        places,
+        new Date(input.startTime),
+        input.transportType,
+        input.optimizationType
       );
     }
     return recommendRoute(
@@ -61,13 +95,23 @@ export const routeService = {
       ...(input.name === undefined ? {} : { name: input.name }),
       optimizationType: input.optimizationType as OptimizationType,
       totalDistanceMeters: input.totalDistanceMeters,
-      totalMoveTimeMinutes: input.totalMoveTimeMinutes,
+      totalMoveTimeMinutes:
+        input.totalMoveTimeSeconds === undefined
+          ? input.totalMoveTimeMinutes
+          : Math.ceil(input.totalMoveTimeSeconds / 60),
+      ...(input.transportType ? { transportType: input.transportType } : {}),
+      ...(input.totalMoveTimeSeconds === undefined
+        ? {}
+        : { totalMoveTimeSeconds: input.totalMoveTimeSeconds }),
       places: input.places.map((place) => ({
         placeId: place.placeId,
         visitOrder: place.visitOrder,
         ...(place.estimatedArrivalTime === undefined
           ? {}
           : { estimatedArrivalTime: new Date(place.estimatedArrivalTime) }),
+        ...(place.moveTimeFromPreviousSeconds === undefined
+          ? {}
+          : { moveTimeFromPreviousSeconds: place.moveTimeFromPreviousSeconds }),
         ...(place.moveTimeFromPreviousMinutes === undefined
           ? {}
           : { moveTimeFromPreviousMinutes: place.moveTimeFromPreviousMinutes }),
@@ -89,6 +133,12 @@ export const routeService = {
         optimizationType: route.optimizationType,
         totalDistanceMeters: route.totalDistanceMeters,
         totalMoveTimeMinutes: route.totalMoveTimeMinutes,
+        ...(route.transportType
+          ? {
+              transportType: route.transportType,
+              totalMoveTimeSeconds: route.totalMoveTimeSeconds,
+            }
+          : {}),
         places: await Promise.all(
           route.places.map(async (item) => ({
             placeId: item.placeId,
@@ -97,6 +147,11 @@ export const routeService = {
             estimatedArrivalTime:
               item.estimatedArrivalTime?.toISOString() ?? null,
             moveTimeFromPreviousMinutes: item.moveTimeFromPreviousMinutes,
+            ...(item.moveTimeFromPreviousSeconds === null
+              ? {}
+              : {
+                  moveTimeFromPreviousSeconds: item.moveTimeFromPreviousSeconds,
+                }),
             distanceFromPreviousMeters: item.distanceFromPreviousMeters,
           }))
         ),

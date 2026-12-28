@@ -96,22 +96,46 @@ export interface TripDetail extends Trip {
   places: Place[];
 }
 
+export type RoadMode = Exclude<TransportType, 'PUBLIC_TRANSIT'>;
+export type GeoPoint = { latitude: number; longitude: number };
+export type RoutePoint = [longitude: number, latitude: number];
+export interface Direction {
+  text: string;
+  sign: number;
+  index: number;
+  distanceMeters: number;
+  durationSeconds: number;
+}
+export interface RoadLeg {
+  points: RoutePoint[];
+  steps: Direction[];
+  startGapMeters: number;
+  endGapMeters: number;
+  distanceMeters: number;
+  durationSeconds: number;
+}
+interface RoadTiming {
+  transportType?: RoadMode;
+  totalMoveTimeSeconds?: number;
+}
 export interface RecommendedPlace {
   placeId: number;
   name: string;
   visitOrder: number;
   estimatedArrivalTime: string;
+  moveTimeFromPreviousSeconds?: number;
   moveTimeFromPreviousMinutes: number;
   distanceFromPreviousMeters: number;
 }
 
-export interface RouteRecommendation {
+export interface RouteRecommendation extends RoadTiming {
+  legs?: RoadLeg[];
   recommendedPlaces: RecommendedPlace[];
   totalMoveTimeMinutes: number;
   totalDistanceMeters: number;
 }
 
-export interface SavedRoute {
+export interface SavedRoute extends RoadTiming {
   id: number;
   name: string | null;
   optimizationType: OptimizationType;
@@ -475,6 +499,16 @@ export const createPathTripClient = ({
       request<void>(`/api/v1/community/recommendations/${id}`, {
         method: 'DELETE',
       }),
+    navigate: (
+      tripId: number,
+      input: { placeId: number; transportType: RoadMode; origin: GeoPoint },
+      signal?: AbortSignal
+    ) =>
+      request<RoadLeg>(`/api/v1/trips/${tripId}/routes/navigate`, {
+        method: 'POST',
+        body: JSON.stringify(input),
+        ...(signal ? { signal } : {}),
+      }),
     recommendRoute: (tripId: number, input: RecommendRouteInput) =>
       request<RouteRecommendation>(`/api/v1/trips/${tripId}/routes/recommend`, {
         method: 'POST',
@@ -482,12 +516,12 @@ export const createPathTripClient = ({
       }),
     saveRoute: (
       tripId: number,
-      input: {
+      input: RoadTiming & {
         name?: string;
         optimizationType: OptimizationType;
         totalDistanceMeters: number;
         totalMoveTimeMinutes: number;
-        places: RecommendedPlace[];
+        places: Omit<RecommendedPlace, 'name'>[];
       }
     ) =>
       request<{ routeId: number }>(`/api/v1/trips/${tripId}/routes`, {

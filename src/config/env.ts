@@ -11,6 +11,7 @@ const envSchema = z.object({
     .enum(['development', 'test', 'production'])
     .default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3113),
+  ROUTING_PORT: z.coerce.number().int().min(1).max(65535).default(8989),
   HOST: z.string().min(1).default('127.0.0.1'),
   DATABASE_URL: z
     .string()

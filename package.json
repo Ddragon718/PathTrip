@@ -40,6 +40,8 @@
     "test:integration:api-usage": "npm run build && node --test tests/integration/api-usage.test.mjs",
     "maps:setup": "node scripts/map-setup.mjs --prepare",
     "maps:status": "node scripts/map-setup.mjs",
+    "routes:prepare": "node scripts/road-engine.mjs --prepare",
+    "routes:start": "node scripts/road-engine.mjs",
     "maps:iphone": "node scripts/iphone-map.mjs",
     "db:up": "docker compose up -d database",
     "db:down": "docker compose down",

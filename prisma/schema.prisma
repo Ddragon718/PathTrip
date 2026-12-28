@@ -161,6 +161,8 @@ model Route {
   name                 String?
   totalDistanceMeters  Int              @default(0) @map("total_distance_meters")
   totalMoveTimeMinutes Int              @default(0) @map("total_move_time_minutes")
+  totalMoveTimeSeconds Int?             @map("total_move_time_seconds")
+  transportType        String?          @map("transport_type")
   optimizationType     OptimizationType @default(TIME) @map("optimization_type")
   createdAt            DateTime         @default(now()) @map("created_at")
   updatedAt            DateTime         @updatedAt @map("updated_at")
@@ -180,6 +182,7 @@ model RoutePlace {
   visitOrder                  Int       @map("visit_order")
   estimatedArrivalTime        DateTime? @map("estimated_arrival_time")
   moveTimeFromPreviousMinutes Int?      @map("move_time_from_previous_minutes")
+  moveTimeFromPreviousSeconds Int?      @map("move_time_from_previous_seconds")
   distanceFromPreviousMeters  Int?      @map("distance_from_previous_meters")
   createdAt                   DateTime  @default(now()) @map("created_at")
   updatedAt                   DateTime  @updatedAt @map("updated_at")
