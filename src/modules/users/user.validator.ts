@@ -1,12 +1,22 @@
 import { z } from 'zod';
 import { loginSchema, signupSchema } from '../auth/auth.validator.js';
 
-export const profileSchema = z.strictObject({
-  nickname: signupSchema.shape.nickname,
-  avatar: z
-    .enum(['plane', 'camera', 'island', 'mountain', 'compass', 'tent'])
-    .nullable(),
-});
+export const profileSchema = z
+  .strictObject({
+    nickname: signupSchema.shape.nickname,
+    profilePhoto: z
+      .string()
+      .max(512 * 1024, '사진이 너무 커요. 다른 사진을 선택해 주세요.')
+      .nullable()
+      .optional(),
+    avatar: z
+      .enum(['plane', 'camera', 'island', 'mountain', 'compass', 'tent'])
+      .nullable(),
+  })
+  .refine((input) => input.avatar === null || input.profilePhoto == null, {
+    path: ['profilePhoto'],
+    message: '사진과 아이콘 중 하나만 선택해 주세요.',
+  });
 export const changePasswordSchema = z
   .strictObject({
     currentPassword: loginSchema.shape.password,

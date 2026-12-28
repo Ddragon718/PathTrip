@@ -27,6 +27,28 @@ const context = {
 vm.runInNewContext(outputText, context);
 const { avatarText, choices, historyText } = context.exports;
 
+test('앨범 사진은 가로와 세로 모두 중앙 정사각형을 사용한다', () => {
+  const crop = { exports: {} };
+  const script = ts.transpileModule(
+    readFileSync(
+      new URL('../../apps/shared/photoCrop.ts', import.meta.url),
+      'utf8'
+    ),
+    { compilerOptions: { module: ts.ModuleKind.CommonJS } }
+  ).outputText;
+  vm.runInNewContext(script, crop);
+  const { squareCrop } = crop.exports;
+  assert.deepEqual(
+    { ...squareCrop(400, 301) },
+    { originX: 49, originY: 0, width: 301, height: 301 }
+  );
+  assert.deepEqual(
+    { ...squareCrop(300, 500) },
+    { originX: 0, originY: 100, width: 300, height: 300 }
+  );
+  assert.throws(() => squareCrop(0, 100));
+});
+
 test('아이콘을 해제하면 닉네임의 첫 글자로 돌아간다', () => {
   assert.equal(avatarText(' 나비 ', null), '나');
   assert.equal(avatarText('🦋여행', null), '🦋');

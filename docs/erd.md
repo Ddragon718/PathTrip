@@ -99,6 +99,7 @@ User
 | resetAttempts | number | Y | N | 현재 인증번호 오류 횟수 |
 | nickname  | string      | Y        | N      | 사용자 닉네임     |
 | nickname_key | string | Y | Y | 닉네임 비교 전용 생성 열. NFKC 정규화 후 양끝 공백을 제거하고 소문자로 변환 |
+| profile_photo | text | N | N | 320×320 JPEG 데이터 URL. avatar와 동시에 저장할 수 없음 |
 | avatar | string | N | N | 선택한 여행 아이콘. 기본값은 닉네임 첫 글자 |
 | role      | UserRole    | Y        | N      | USER / ADMIN, 기본 USER |
 | createdAt | Date        | Y        | N      | 생성 시간       |

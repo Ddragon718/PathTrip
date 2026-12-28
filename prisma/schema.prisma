@@ -59,6 +59,7 @@ model User {
   nickname               String
   nicknameKey            String                  @unique @default(dbgenerated()) @map("nickname_key")
   avatar                 String?
+  profilePhoto           String?                 @map("profile_photo")
   accountEvents          AccountEvent[]
   role                   UserRole                @default(USER)
   createdAt              DateTime                @default(now()) @map("created_at")

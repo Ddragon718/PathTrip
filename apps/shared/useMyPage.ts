@@ -74,6 +74,8 @@ export function useMyPage({
   const [panel, setPanel] = useState<'profile' | 'security' | null>(null);
   const [nickname, setNickname] = useState(user.nickname);
   const [avatar, setAvatar] = useState<Avatar | null>(user.avatar ?? null);
+  const [photo, setPhoto] = useState(user.profilePhoto ?? null);
+  const [picking, setPicking] = useState(false);
   const [current, setCurrent] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -130,17 +132,47 @@ export function useMyPage({
     setFeedback('');
     setNickname(user.nickname);
     setAvatar(user.avatar ?? null);
+    setPhoto(user.profilePhoto ?? null);
     setCurrent('');
     setPassword('');
     setConfirm('');
   }
+  function chooseIcon(key: Avatar | null) {
+    setPhoto(null);
+    setAvatar(key);
+    setError('');
+  }
+  async function pickPhoto(pick: () => Promise<string | null>) {
+    if (panel !== 'profile' || busy || picking || isDemo) return;
+    setPicking(true);
+    setError('');
+    try {
+      const next = await pick();
+      if (next) {
+        setPhoto(next);
+        setAvatar(null);
+      }
+    } catch {
+      setError(
+        '사진을 불러오지 못했어요. 사진 접근 권한을 확인하거나 다른 사진을 선택해 주세요.'
+      );
+    } finally {
+      setPicking(false);
+    }
+  }
   async function save() {
-    if (!panel || busy || isDemo) return;
+    if (!panel || busy || picking || isDemo) return;
     setError('');
     setBusy(true);
     try {
       if (panel === 'profile') {
-        const result = await api.updateProfile({ nickname, avatar });
+        const result = await api.updateProfile({
+          nickname,
+          avatar,
+          ...(photo !== (user.profilePhoto ?? null)
+            ? { profilePhoto: photo }
+            : {}),
+        });
         onUpdate(result);
         edit(null);
         setFeedback('프로필을 저장했어요.');
@@ -167,14 +199,17 @@ export function useMyPage({
     nickname,
     setNickname,
     avatar,
-    setAvatar,
+    photo: panel === 'profile' ? photo : (user.profilePhoto ?? null),
+    pickPhoto,
+    picking,
+    chooseIcon,
     current,
     setCurrent,
     password,
     setPassword,
     confirm,
     setConfirm,
-    busy,
+    busy: busy || picking,
     error,
     feedback,
     kind,

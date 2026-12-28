@@ -6,6 +6,7 @@ const profileFields = {
   email: true,
   nickname: true,
   avatar: true,
+  profilePhoto: true,
   role: true,
 } as const;
 
@@ -33,12 +34,13 @@ export const userRepository = {
     });
   },
 
-  updateProfile(id: number, { nickname, avatar }: ProfileInput) {
+  updateProfile(id: number, { nickname, avatar, profilePhoto }: ProfileInput) {
     return prisma.user.update({
       where: { id, deletedAt: null },
       data: {
         nickname,
         avatar,
+        ...(profilePhoto === undefined ? {} : { profilePhoto }),
         accountEvents: { create: { action: 'PROFILE_UPDATED' } },
       },
       select: profileFields,

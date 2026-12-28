@@ -1,3 +1,4 @@
+import { preparePhoto } from './profile-photo.js';
 import { checkNicknameConflict } from '../users/nickname.js';
 import { ERROR_CODE } from '../../constants/error-code.js';
 import { AppError } from '../../utils/AppError.js';
@@ -14,10 +15,22 @@ import type {
 export const userService = {
   async updateProfile(userId: number, input: ProfileInput) {
     const current = await userService.getMe(userId);
-    if (current.nickname === input.nickname && current.avatar === input.avatar)
+    // Older clients omit the photo. Keep it when renaming, clear it when choosing an icon.
+    const photo = input.avatar ? null : input.profilePhoto;
+    const changed = photo !== undefined && photo !== current.profilePhoto;
+    if (
+      current.nickname === input.nickname &&
+      current.avatar === input.avatar &&
+      !changed
+    )
       return current;
+    const profilePhoto =
+      changed && photo !== null ? await preparePhoto(photo) : photo;
     try {
-      return await userRepository.updateProfile(userId, input);
+      return await userRepository.updateProfile(userId, {
+        ...input,
+        profilePhoto,
+      });
     } catch (error) {
       checkNicknameConflict(error);
       throw error;

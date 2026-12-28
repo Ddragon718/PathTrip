@@ -45,6 +45,7 @@ export interface User {
   email: string;
   nickname: string;
   avatar?: Avatar | null;
+  profilePhoto?: string | null;
   role?: 'USER' | 'ADMIN';
 }
 
@@ -316,6 +317,7 @@ export const createPathTripClient = ({
                 'password',
                 'currentPassword',
                 'nickname',
+                'profilePhoto',
                 'code',
               ].includes(issue?.path)
             )?.message
@@ -358,7 +360,11 @@ export const createPathTripClient = ({
         body: JSON.stringify(input),
       }),
     me: () => request<User>('/api/v1/users/me'),
-    updateProfile: (input: { nickname: string; avatar: Avatar | null }) =>
+    updateProfile: (input: {
+      nickname: string;
+      avatar: Avatar | null;
+      profilePhoto?: string | null;
+    }) =>
       request<User>('/api/v1/users/me', {
         method: 'PATCH',
         body: JSON.stringify(input),

@@ -256,6 +256,8 @@ Body
 | `PATCH /api/v1/users/me/password` | `currentPassword`와 다른 새 `password`를 검증한다. 성공 시 `changed: true`와 함께 기존 세션과 재설정 번호를 만료한다. 15분당 계정별 10회로 제한한다. |
 | `GET /api/v1/users/me/history?kind=travel&page=1` | `kind`는 travel 또는 account이며, 생성일 역순으로 최대 20건의 `items`와 `hasMore`를 반환한다. |
 
+프로필 수정 시 `profilePhoto`는 선택 사항이다. 클라이언트는 사진을 정사각형으로 줄여 JPEG 데이터 URL로 전송한다. 서버는 512 KiB 이내의 문자열과 최대 1,048,576픽셀만 허용하고 320×320 JPEG로 재인코딩한다. 사진을 보낼 때 `avatar`는 null이다. `profilePhoto: null`은 제거, 생략은 기존 사진 유지로 처리하며 아이콘을 지정하면 사진이 제거된다. 로그인과 내 프로필 조회·수정 응답에만 본인 사진이 포함된다.
+
 가입 및 프로필 수정 시 닉네임이 중복되면 `409 NICKNAME_ALREADY_EXISTS`를 반환한다. 앞뒤 공백, 영문 대소문자와 전각·반각 등 NFKC 호환 표기는 같은 닉네임으로 본다. 아이디 찾기도 동일한 기준을 사용한다.
 
 기록에는 `id`, `action`, `createdAt`이 있다. 여행 기록(TRIP, PLACE, ROUTE)은 `title`, `tripId`, `tripTitle`을 포함한다. 계정 기록(LOGIN, PROFILE_UPDATED, PASSWORD_CHANGED, PASSWORD_RESET)은 비밀번호, IP, 토큰, 과거 프로필 값을 담지 않는다.

@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
+  Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -19,6 +20,7 @@ import {
   useMyPage,
   type MyPageProps,
 } from '../../shared/useMyPage';
+import { chooseProfilePhoto } from '../lib/profile-photo';
 import { passwordHint } from '../../shared/useAuthForm';
 
 export function TravelBack({
@@ -69,12 +71,20 @@ export function MyPage(props: MyPageProps) {
         >
           <View style={s.card}>
             <View style={s.identity}>
-              <Text style={s.avatar}>
-                {avatarText(
-                  profile ? m.nickname : user.nickname,
-                  profile ? m.avatar : user.avatar
-                )}
-              </Text>
+              {m.photo ? (
+                <Image
+                  source={{ uri: m.photo }}
+                  style={{ width: 62, height: 62, borderRadius: 31 }}
+                  accessibilityLabel="프로필 사진"
+                />
+              ) : (
+                <Text style={s.avatar}>
+                  {avatarText(
+                    profile ? m.nickname : user.nickname,
+                    profile ? m.avatar : user.avatar
+                  )}
+                </Text>
+              )}
               <View style={{ flex: 1, gap: 4 }}>
                 <Text style={s.title}>{user.nickname}</Text>
                 <Text style={s.hint}>{isDemo ? '미리보기' : user.email}</Text>
@@ -106,6 +116,33 @@ export function MyPage(props: MyPageProps) {
               <>
                 {profile ? (
                   <>
+                    <View style={s.row}>
+                      <Pressable
+                        style={[s.button, { flexDirection: 'row', gap: 6 }]}
+                        accessibilityRole="button"
+                        disabled={m.busy}
+                        onPress={() => m.pickPhoto(chooseProfilePhoto)}
+                      >
+                        <Ionicons
+                          name="images-outline"
+                          size={19}
+                          color="#173E35"
+                        />
+                        <Text style={s.buttonText}>
+                          {m.picking ? '사진 준비 중…' : '앨범에서 선택'}
+                        </Text>
+                      </Pressable>
+                      {m.photo && (
+                        <Pressable
+                          style={s.button}
+                          accessibilityRole="button"
+                          disabled={m.busy}
+                          onPress={() => m.chooseIcon(null)}
+                        >
+                          <Text style={s.buttonText}>사진 제거</Text>
+                        </Pressable>
+                      )}
+                    </View>
                     <Text style={s.buttonText}>프로필 아이콘</Text>
                     <View style={s.choices}>
                       {choices.map((key) => (
@@ -114,11 +151,17 @@ export function MyPage(props: MyPageProps) {
                           accessibilityLabel={
                             key ? iconLabel[key] : '이름 첫 글자'
                           }
-                          accessibilityState={{ selected: key === m.avatar }}
+                          accessibilityState={{
+                            selected: !m.photo && key === m.avatar,
+                          }}
                           key={key ?? 'default'}
                           hitSlop={0}
-                          style={[s.choice, key === m.avatar && s.selected]}
-                          onPress={() => m.setAvatar(key)}
+                          disabled={m.busy}
+                          style={[
+                            s.choice,
+                            !m.photo && key === m.avatar && s.selected,
+                          ]}
+                          onPress={() => m.chooseIcon(key)}
                         >
                           <Text style={s.symbol}>
                             {avatarText(m.nickname, key)}
@@ -133,7 +176,8 @@ export function MyPage(props: MyPageProps) {
                       maxLength={30}
                       value={m.nickname}
                       onChangeText={m.setNickname}
-                      placeholder="2~30자 입력"
+                      placeholder="중복 없이 2~30자 입력"
+                      editable={!m.busy}
                     />
                   </>
                 ) : (
@@ -180,11 +224,13 @@ export function MyPage(props: MyPageProps) {
                     accessibilityRole="button"
                   >
                     <Text style={[s.buttonText, { color: 'white' }]}>
-                      {m.busy
-                        ? '저장 중…'
-                        : profile
-                          ? '프로필 저장'
-                          : '비밀번호 변경'}
+                      {m.picking
+                        ? '사진 준비 중…'
+                        : m.busy
+                          ? '저장 중…'
+                          : profile
+                            ? '프로필 저장'
+                            : '비밀번호 변경'}
                     </Text>
                   </Pressable>
                 </View>

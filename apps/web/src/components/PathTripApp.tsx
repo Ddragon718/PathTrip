@@ -986,7 +986,13 @@ function AppHeader({
             onClick={onProfile}
             aria-label="마이페이지"
           >
-            <b>{avatarText(user?.nickname ?? '여행자', user?.avatar)}</b>
+            <b>
+              {user?.profilePhoto ? (
+                <img alt="" width={29} height={29} src={user.profilePhoto} />
+              ) : (
+                avatarText(user?.nickname ?? '여행자', user?.avatar)
+              )}
+            </b>
             마이페이지
           </button>
           <button

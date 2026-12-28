@@ -36,6 +36,7 @@ import {
 } from 'react';
 import {
   ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -781,11 +782,17 @@ function Header({
           accessibilityRole="button"
           accessibilityLabel="마이페이지"
         >
-          <View style={styles.avatar}>
-            <Text style={[styles.avatarText, user?.avatar && { fontSize: 19 }]}>
-              {avatarText(user?.nickname ?? '여행자', user?.avatar)}
-            </Text>
-          </View>
+          {user?.profilePhoto ? (
+            <Image source={{ uri: user.profilePhoto }} style={styles.avatar} />
+          ) : (
+            <View style={styles.avatar}>
+              <Text
+                style={[styles.avatarText, user?.avatar && { fontSize: 19 }]}
+              >
+                {avatarText(user?.nickname ?? '여행자', user?.avatar)}
+              </Text>
+            </View>
+          )}
           <Text style={styles.profileText}>마이페이지</Text>
           <Ionicons
             name="chevron-forward"

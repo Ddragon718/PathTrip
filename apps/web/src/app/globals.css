@@ -999,6 +999,11 @@ svg {
   align-items: center;
   gap: 16px;
 }
+.profile-id img,
+.user-chip img {
+  border-radius: 50%;
+  display: block;
+}
 .profile-id b {
   display: grid;
   place-items: center;

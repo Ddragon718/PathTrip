@@ -1,3 +1,5 @@
+import { useRef } from 'react';
+import { readProfilePhoto } from '../lib/profile-photo';
 import {
   avatarText,
   choices,
@@ -13,6 +15,7 @@ import { BackIcon, LogOutIcon } from './Icons';
 export function MyPage(props: MyPageProps) {
   const { user, isDemo } = props;
   const m = useMyPage(props);
+  const file = useRef<HTMLInputElement>(null);
   const editing = m.panel === 'profile';
   return (
     <main className="app-background">
@@ -25,9 +28,13 @@ export function MyPage(props: MyPageProps) {
           <section className="account-card">
             <div className="profile-id">
               <b>
-                {avatarText(
-                  editing ? m.nickname : user.nickname,
-                  editing ? m.avatar : user.avatar
+                {m.photo ? (
+                  <img alt="프로필 사진" width={64} height={64} src={m.photo} />
+                ) : (
+                  avatarText(
+                    editing ? m.nickname : user.nickname,
+                    editing ? m.avatar : user.avatar
+                  )
                 )}
               </b>
               <div>
@@ -49,15 +56,46 @@ export function MyPage(props: MyPageProps) {
               >
                 {editing ? (
                   <>
-                    <fieldset className="avatar-select">
+                    <input
+                      ref={file}
+                      type="file"
+                      accept="image/*"
+                      aria-label="프로필 사진 선택"
+                      hidden
+                      onChange={(e) => {
+                        const chosen = e.currentTarget.files?.[0];
+                        e.currentTarget.value = '';
+                        if (chosen)
+                          void m.pickPhoto(() => readProfilePhoto(chosen));
+                      }}
+                    />
+                    <div className="account-actions">
+                      <button
+                        type="button"
+                        disabled={m.busy}
+                        onClick={() => file.current?.click()}
+                      >
+                        {m.picking ? '사진 준비 중…' : '사진 선택'}
+                      </button>
+                      {m.photo && (
+                        <button
+                          type="button"
+                          disabled={m.busy}
+                          onClick={() => m.chooseIcon(null)}
+                        >
+                          사진 제거
+                        </button>
+                      )}
+                    </div>
+                    <fieldset className="avatar-select" disabled={m.busy}>
                       <legend>프로필 아이콘</legend>
                       {choices.map((key) => (
                         <button
                           key={key ?? 'default'}
                           type="button"
                           aria-label={key ? iconLabel[key] : '이름 첫 글자'}
-                          aria-pressed={m.avatar === key}
-                          onClick={() => m.setAvatar(key)}
+                          aria-pressed={!m.photo && m.avatar === key}
+                          onClick={() => m.chooseIcon(key)}
                         >
                           {avatarText(m.nickname, key)}
                         </button>
@@ -68,6 +106,8 @@ export function MyPage(props: MyPageProps) {
                       <input
                         required
                         minLength={2}
+                        placeholder="중복 없이 2~30자 입력"
+                        disabled={m.busy}
                         maxLength={30}
                         value={m.nickname}
                         onChange={(e) => m.setNickname(e.target.value)}
@@ -124,11 +164,13 @@ export function MyPage(props: MyPageProps) {
                     취소
                   </button>
                   <button disabled={m.busy} className="confirm">
-                    {m.busy
-                      ? '저장 중…'
-                      : editing
-                        ? '프로필 저장'
-                        : '비밀번호 변경'}
+                    {m.picking
+                      ? '사진 준비 중…'
+                      : m.busy
+                        ? '저장 중…'
+                        : editing
+                          ? '프로필 저장'
+                          : '비밀번호 변경'}
                   </button>
                 </div>
               </form>

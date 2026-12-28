@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import test from 'node:test';
@@ -66,6 +67,60 @@ test('마이페이지는 본인 기록만 표시하고 프로필 저장과 비�
     (await api.history('account')).items.map((item) => item.action),
     ['PROFILE_UPDATED', 'LOGIN']
   );
+  const photo =
+    'data:image/jpeg;base64,' +
+    (
+      await sharp({
+        create: { width: 400, height: 520, channels: 3, background: '#b7e191' },
+      })
+        .withExif({ IFD0: { Artist: 'not stored' } })
+        .jpeg()
+        .toBuffer()
+    ).toString('base64');
+  const profile = {
+    nickname: input.nickname,
+    avatar: null,
+    profilePhoto: photo,
+  };
+  for (const invalid of [
+    'https://example.test/avatar.jpg',
+    'data:image/svg+xml;base64,AAAA',
+    'data:image/jpeg;base64,/9j/',
+    'x'.repeat(524289),
+  ]) {
+    await assert.rejects(
+      api.updateProfile({ ...profile, profilePhoto: invalid }),
+      { status: 400 }
+    );
+  }
+  await assert.rejects(api.updateProfile({ ...profile, avatar: 'tent' }), {
+    status: 400,
+  });
+  assert.equal((await api.me()).avatar, 'camera');
+  const saved = await api.updateProfile(profile);
+  const metadata = await sharp(
+    Buffer.from(saved.profilePhoto.split(',')[1], 'base64')
+  ).metadata();
+  assert.deepEqual(
+    [metadata.format, metadata.width, metadata.height, metadata.exif],
+    ['jpeg', 320, 320, undefined]
+  );
+  const renamed = await api.updateProfile({
+    avatar: null,
+    nickname: input.nickname + '2',
+  });
+  assert.equal(renamed.profilePhoto, saved.profilePhoto);
+  assert.equal(
+    (await api.login({ email, password })).user.profilePhoto,
+    saved.profilePhoto
+  );
+  assert.equal((await api.me()).profilePhoto, saved.profilePhoto);
+  assert.equal(
+    (await api.updateProfile({ ...profile, profilePhoto: null })).profilePhoto,
+    null
+  );
+  await api.updateProfile(profile);
+  assert.equal((await api.updateProfile(input)).profilePhoto, null);
   await prisma.trip.create({
     data: {
       userId: user.id,

@@ -22,6 +22,14 @@
     "plugins": [
       "expo-secure-store",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "프로필 사진을 변경할 때 앨범에서 선택한 사진을 사용합니다.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      [
         "expo-location",
         {
           "locationWhenInUsePermission": "선택한 지역의 방문 인증을 위해 버튼을 누를 때 현재 위치를 확인합니다. 정확한 위치는 서버에 저장하지 않습니다.",
