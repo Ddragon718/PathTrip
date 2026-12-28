@@ -241,6 +241,8 @@ Body
 - `POST /api/v1/auth/refresh`는 세션을 확인하고 새 `accessToken`을 반환한다. 인증 실패는 401이다. 통신 실패·서버 오류에는 저장된 로그인 정보를 유지한다.
 - `POST /api/v1/auth/logout`은 해당 로그인 세션을 삭제하고 204를 반환한다. 로그아웃 후 남은 JWT도 거부한다. 비밀번호를 바꾸거나 재설정하면 모든 기기 세션을 폐기한다.
 
+공통 클라이언트의 `sessionStore`는 기기별 로그인 정보를 읽고 쓰며 JWT는 메모리에서 사용한다. 재실행 시 `restoreSession()`으로 저장소를 확인한 뒤 첫 요청에서 JWT를 다시 받는다. 동시에 여러 요청이 만료되면 갱신 요청 하나를 공유한다. 보호 API의 `401 UNAUTHORIZED`에 한해서만 갱신 후 한 번 더 요청한다. 연결 오류나 서버 장애가 발생한 쓰기 요청은 자동 반복하지 않는다. 로그인 정보가 삭제된 뒤 완료된 응답은 다음 계정에 적용하지 않는다. 로컬 개발 DB에서 `npm test` 후 `node --test tests/integration/session-client.test.mjs`로 JWT 만료와 재실행을 검증할 수 있다.
+
 ---
 
 ## 2.3 계정 찾기

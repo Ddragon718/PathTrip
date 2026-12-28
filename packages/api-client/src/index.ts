@@ -1,3 +1,6 @@
+import { ApiError, createSession, type SessionStore } from './session.js';
+export { ApiError, type SessionStore };
+
 export type PlaceCategory =
   | 'RESTAURANT'
   | 'CAFE'
@@ -288,21 +291,10 @@ interface ErrorResponse {
 
 export type RecoveryDelivery = { delivery: 'local' | 'email' };
 
-export class ApiError extends Error {
-  readonly status: number;
-  readonly code?: string;
-
-  constructor(message: string, status: number, code?: string) {
-    super(message);
-    this.name = 'ApiError';
-    this.status = status;
-    if (code !== undefined) this.code = code;
-  }
-}
-
 export interface PathTripClientOptions {
   baseUrl: string;
   getAccessToken?: () => string | null | Promise<string | null>;
+  sessionStore?: SessionStore;
 }
 
 const withoutTrailingSlash = (value: string) => value.replace(/\/+$/, '');
@@ -310,12 +302,13 @@ const withoutTrailingSlash = (value: string) => value.replace(/\/+$/, '');
 export const createPathTripClient = ({
   baseUrl,
   getAccessToken,
+  sessionStore,
 }: PathTripClientOptions) => {
-  const request = async <T>(
+  const send = async <T>(
     path: string,
-    options: RequestInit = {}
-  ): Promise<T> => {
-    const token = await getAccessToken?.();
+    options: RequestInit,
+    token: string | null
+  ): Promise<SuccessResponse<T>> => {
     const response = await fetch(`${withoutTrailingSlash(baseUrl)}${path}`, {
       ...options,
       headers: {
@@ -326,7 +319,7 @@ export const createPathTripClient = ({
       },
     });
 
-    if (response.status === 204) return undefined as T;
+    if (response.status === 204) return { success: true, data: undefined as T };
 
     const payload = (await response.json().catch(() => null)) as
       | SuccessResponse<T>
@@ -357,21 +350,76 @@ export const createPathTripClient = ({
       );
     }
 
-    return payload.data;
+    return payload;
   };
 
+  async function auth<T>(name: string, body: unknown) {
+    const controller = new AbortController();
+    const timeout = setTimeout(
+      () => controller.abort(),
+      name === 'logout' ? 5000 : 15000
+    );
+    try {
+      const result = await send<T>(
+        '/api/v1/auth/' + name,
+        {
+          method: 'POST',
+          body: JSON.stringify(body),
+          signal: controller.signal,
+          credentials: sessionStore?.client === 'web' ? 'include' : 'omit',
+          headers: sessionStore
+            ? { 'X-PathTrip-Client': sessionStore.client }
+            : {},
+        },
+        null
+      );
+      return result.data;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+  const session = sessionStore
+    ? createSession(sessionStore, {
+        refresh: (input) => auth<{ accessToken: string }>('refresh', input),
+        revoke: (input) => auth<void>('logout', input),
+      })
+    : null;
+
+  const protectedRequest = async <T>(path: string, options: RequestInit) => {
+    const execute = (token: string | null) => send<T>(path, options, token);
+    if (path.startsWith('/api/v1/auth/') || path === '/health')
+      return execute(null);
+    if (session) return session.run(execute);
+    return execute((await getAccessToken?.()) ?? null);
+  };
+  const request = async <T>(path: string, options: RequestInit = {}) =>
+    (await protectedRequest<T>(path, options)).data;
+
   return {
+    restoreSession: async () =>
+      session ? session.restore() : !!(await getAccessToken?.()),
+    resumeSession: async () => session?.resume(),
+    onSessionExpired: (fn: () => void) => session?.onExpired(fn) ?? (() => {}),
+    logout: async () => session?.logout(),
     health: () => request<{ status: string; timestamp: string }>('/health'),
     signup: (input: { email: string; password: string; nickname: string }) =>
       request<User>('/api/v1/auth/signup', {
         method: 'POST',
         body: JSON.stringify(input),
       }),
-    login: (input: { email: string; password: string }) =>
-      request<{ accessToken: string; user: User }>('/api/v1/auth/login', {
-        method: 'POST',
-        body: JSON.stringify(input),
-      }),
+    login: async (input: { email: string; password: string }) => {
+      const sendLogin = () =>
+        auth<{
+          accessToken: string;
+          user: User;
+          sessionId?: string;
+          refreshToken?: string;
+        }>('login', input);
+      const { accessToken, user } = session
+        ? await session.login(sendLogin)
+        : await sendLogin();
+      return { accessToken, user };
+    },
     findId: (input: { nickname: string; emailPrefix?: string }) =>
       request<RecoveryDelivery>('/api/v1/auth/recovery/id', {
         method: 'POST',
@@ -387,7 +435,8 @@ export const createPathTripClient = ({
         method: 'POST',
         body: JSON.stringify(input),
       }),
-    me: () => request<User>('/api/v1/users/me'),
+    me: (signal?: AbortSignal) =>
+      request<User>('/api/v1/users/me', signal ? { signal } : {}),
     updateProfile: (input: {
       nickname: string;
       avatar: Avatar | null;
@@ -415,24 +464,11 @@ export const createPathTripClient = ({
         `/api/v1/users/me/history/${kind}/${id}/restore`,
         { method: 'POST' }
       ),
-    listTrips: async (page = 1, limit = 20) => {
-      const token = await getAccessToken?.();
-      const response = await fetch(
-        `${withoutTrailingSlash(baseUrl)}/api/v1/trips?page=${page}&limit=${limit}`,
-        { headers: token ? { Authorization: `Bearer ${token}` } : {} }
-      );
-      const payload = (await response.json().catch(() => null)) as
-        | ListResponse<Trip>
-        | ErrorResponse
-        | null;
-      if (!response.ok || !payload || payload.success === false) {
-        const error = payload && payload.success === false ? payload : null;
-        throw new ApiError(
-          error?.message ?? '여행 목록을 불러오지 못했습니다.',
-          response.status,
-          error?.code
-        );
-      }
+    listTrips: async (page = 1, limit = 20, signal?: AbortSignal) => {
+      const payload = (await protectedRequest<Trip[]>(
+        '/api/v1/trips?page=' + page + '&limit=' + limit,
+        signal ? { signal } : {}
+      )) as ListResponse<Trip>;
       return { items: payload.data, meta: payload.meta };
     },
     createTrip: (input: CreateTripInput) =>
