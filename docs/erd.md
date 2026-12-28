@@ -113,7 +113,7 @@ User
 | User 1 : N Trip | 한 사용자는 여러 여행을 생성할 수 있다. |
 | User 1 : N AccountEvent | 계정 활동은 본인에게만 보이며 사용자 행을 삭제하면 함께 삭제한다. |
 
-`account_events`는 `id`, `user_id`, `action`, `created_at`만 저장한다. 여행·장소·동선 기록은 별도 복제 없이 기존 생성 시각과 삭제 여부를 조회한다.
+`account_events`에는 `id`, `user_id`, `action`, `created_at`, `purge_at`이 있다. `travel_events`는 여행 ID, 해당하는 경우 장소 또는 동선 ID, 생성 시각, 영구 삭제 예정 시각만 가진다. 이름과 주소는 복제하지 않는다. 기존 기록은 마이그레이션에서 한 번 이관한다. 새 기록은 원본 삽입 시 같은 트랜잭션에서 트리거로 생성하며 수정·조회 시 다시 만들지 않는다. 두 테이블 모두 `purge_at`이 null이면 일반 목록에, 미래이면 휴지통에 표시한다.
 
 ### 제약 조건
 

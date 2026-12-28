@@ -3,7 +3,7 @@ import { ERROR_CODE } from '../../constants/error-code.js';
 import { AppError } from '../../utils/AppError.js';
 import { sendSuccess } from '../../utils/response.js';
 import { userService } from './user.service.js';
-import type { HistoryQuery } from './user.validator.js';
+import type { HistoryQuery, HistoryEntry } from './user.validator.js';
 
 function id(request: Request) {
   if (!request.user)
@@ -27,6 +27,15 @@ export const userController = {
       response,
       await userService.changePassword(id(request), request.body)
     );
+  },
+  moveHistory(restore: boolean) {
+    return async (request: Request, response: Response) => {
+      const entry = request.params as unknown as HistoryEntry;
+      return sendSuccess(
+        response,
+        await userService.moveHistory(id(request), entry, restore)
+      );
+    };
   },
   async history(request: Request, response: Response) {
     return sendSuccess(

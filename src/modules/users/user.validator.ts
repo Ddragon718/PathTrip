@@ -26,8 +26,23 @@ export const changePasswordSchema = z
     path: ['password'],
     message: '현재와 다른 비밀번호를 입력해 주세요.',
   });
+const kind = z.enum(['travel', 'account']);
+export const historyEntrySchema = z.strictObject({
+  kind,
+  id: z
+    .string()
+    .regex(/^[1-9]\d{0,9}$/)
+    .transform(Number)
+    .pipe(z.int32()),
+});
+export type HistoryEntry = z.infer<typeof historyEntrySchema>;
+
 export const historyQuerySchema = z.strictObject({
-  kind: z.enum(['travel', 'account']),
+  kind,
+  trash: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => v === 'true'),
   page: z.coerce.number().int().min(1).max(100000).default(1),
 });
 export type ProfileInput = z.infer<typeof profileSchema>;

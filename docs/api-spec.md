@@ -260,6 +260,14 @@ Body
 
 가입 및 프로필 수정 시 닉네임이 중복되면 `409 NICKNAME_ALREADY_EXISTS`를 반환한다. 앞뒤 공백, 영문 대소문자와 전각·반각 등 NFKC 호환 표기는 같은 닉네임으로 본다. 아이디 찾기도 동일한 기준을 사용한다.
 
+| 활동 기록 관리 | 동작 |
+| --- | --- |
+| `GET /api/v1/users/me/history?kind=travel&trash=true&page=1` | 선택한 분류에서 복원 가능한 기록만 반환한다. 각 항목에 만료 시각 `purgeAt`이 포함된다. |
+| `DELETE /api/v1/users/me/history/:kind/:id` | 기록을 휴지통으로 옮기고 서버 시각 기준 30일 뒤의 `purgeAt`을 반환한다. |
+| `POST /api/v1/users/me/history/:kind/:id/restore` | 만료 전 복원하고 `purgeAt: null`을 반환한다. |
+
+`kind`는 travel 또는 account이며 `id`는 목록에서 받은 기록 ID다. 원본 여행·장소·동선 ID와 구분한다. 타인 기록, 만료된 기록, 이미 처리된 요청은 404를 반환한다. 삭제와 복원으로 원본 여행 정보가 바뀌지 않는다.
+
 기록에는 `id`, `action`, `createdAt`이 있다. 여행 기록(TRIP, PLACE, ROUTE)은 `title`, `tripId`, `tripTitle`을 포함한다. 계정 기록(LOGIN, PROFILE_UPDATED, PASSWORD_CHANGED, PASSWORD_RESET)은 비밀번호, IP, 토큰, 과거 프로필 값을 담지 않는다.
 
 ---

@@ -86,8 +86,27 @@ model AccountEvent {
   createdAt DateTime      @default(now()) @map("created_at")
   user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  purgeAt DateTime? @map("purge_at")
+
+  @@index([purgeAt])
   @@index([userId, createdAt, id])
   @@map("account_events")
+}
+
+model TravelEvent {
+  id        Int       @id @default(autoincrement())
+  tripId    Int       @map("trip_id")
+  placeId   Int?      @unique @map("place_id")
+  routeId   Int?      @unique @map("route_id")
+  createdAt DateTime  @map("created_at")
+  purgeAt   DateTime? @map("purge_at")
+  trip      Trip      @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  place     Place?    @relation(fields: [placeId], references: [id], onDelete: Cascade)
+  route     Route?    @relation(fields: [routeId], references: [id], onDelete: Cascade)
+
+  @@index([tripId, createdAt, id])
+  @@index([purgeAt])
+  @@map("travel_events")
 }
 
 model Trip {
@@ -105,6 +124,7 @@ model Trip {
   user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   places          Place[]
   routes          Route[]
+  travelEvents    TravelEvent[]
 
   @@index([userId, deletedAt])
   @@index([startDate])
@@ -127,6 +147,7 @@ model Place {
   deletedAt       DateTime?     @map("deleted_at")
   trip            Trip          @relation(fields: [tripId], references: [id], onDelete: Cascade)
   routePlaces     RoutePlace[]
+  travelEvent     TravelEvent?
 
   @@index([tripId, deletedAt])
   @@index([category])
@@ -146,6 +167,7 @@ model Route {
   deletedAt            DateTime?        @map("deleted_at")
   trip                 Trip             @relation(fields: [tripId], references: [id], onDelete: Cascade)
   places               RoutePlace[]
+  travelEvent          TravelEvent?
 
   @@index([tripId, deletedAt])
   @@map("routes")

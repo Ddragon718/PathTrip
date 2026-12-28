@@ -24,7 +24,11 @@ export type Avatar =
   | 'compass'
   | 'tent';
 export type HistoryKind = 'travel' | 'account';
-export type HistoryItem = { id: number; createdAt: string } & (
+export type HistoryItem = {
+  id: number;
+  createdAt: string;
+  purgeAt?: string;
+} & (
   | {
       action: 'TRIP' | 'PLACE' | 'ROUTE';
       tripId: number;
@@ -374,9 +378,18 @@ export const createPathTripClient = ({
         method: 'PATCH',
         body: JSON.stringify(input),
       }),
-    history: (kind: HistoryKind, page = 1) =>
+    history: (kind: HistoryKind, page = 1, trash = false) =>
       request<{ items: HistoryItem[]; hasMore: boolean }>(
-        `/api/v1/users/me/history?kind=${kind}&page=${page}`
+        `/api/v1/users/me/history?kind=${kind}&page=${page}${trash ? '&trash=true' : ''}`
+      ),
+    deleteHistory: (kind: HistoryKind, id: number) =>
+      request<{ purgeAt: string }>(`/api/v1/users/me/history/${kind}/${id}`, {
+        method: 'DELETE',
+      }),
+    restoreHistory: (kind: HistoryKind, id: number) =>
+      request<{ purgeAt: null }>(
+        `/api/v1/users/me/history/${kind}/${id}/restore`,
+        { method: 'POST' }
       ),
     listTrips: async (page = 1, limit = 20) => {
       const token = await getAccessToken?.();

@@ -1,3 +1,4 @@
+import { listHistory, moveHistory } from './history.repository.js';
 import { preparePhoto } from './profile-photo.js';
 import { checkNicknameConflict } from '../users/nickname.js';
 import { ERROR_CODE } from '../../constants/error-code.js';
@@ -10,6 +11,7 @@ import type {
   ProfileInput,
   ChangePasswordInput,
   HistoryQuery,
+  HistoryEntry,
 } from './user.validator.js';
 
 export const userService = {
@@ -59,14 +61,20 @@ export const userService = {
       throw new AppError(401, ERROR_CODE.UNAUTHORIZED, '다시 로그인해 주세요.');
     return { changed: true };
   },
-  async history(userId: number, { kind, page }: HistoryQuery) {
+  async history(userId: number, query: HistoryQuery) {
     const size = 20;
-    const entries = await (
-      kind === 'account'
-        ? userRepository.accountHistory
-        : userRepository.travelHistory
-    )(userId, (page - 1) * size, size + 1);
+    const entries = await listHistory(userId, query, size);
     return { items: entries.slice(0, size), hasMore: entries.length > size };
+  },
+  async moveHistory(userId: number, entry: HistoryEntry, restore: boolean) {
+    const result = await moveHistory(userId, entry, restore);
+    if (!result)
+      throw new AppError(
+        404,
+        ERROR_CODE.NOT_FOUND,
+        '활동 기록이 없거나 이미 처리됐어요.'
+      );
+    return result;
   },
   async getMe(userId: number) {
     const user = await userRepository.findById(userId);

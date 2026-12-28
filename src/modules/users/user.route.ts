@@ -8,6 +8,7 @@ import {
   profileSchema,
   changePasswordSchema,
   historyQuerySchema,
+  historyEntrySchema,
 } from './user.validator.js';
 
 export const userRouter = Router();
@@ -42,4 +43,16 @@ userRouter.get(
   requireAuth,
   validate(historyQuerySchema, 'query'),
   asyncHandler(userController.history)
+);
+userRouter.delete(
+  '/me/history/:kind/:id',
+  requireAuth,
+  validate(historyEntrySchema, 'params'),
+  asyncHandler(userController.moveHistory(false))
+);
+userRouter.post(
+  '/me/history/:kind/:id/restore',
+  requireAuth,
+  validate(historyEntrySchema, 'params'),
+  asyncHandler(userController.moveHistory(true))
 );
