@@ -1,3 +1,4 @@
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { checkNicknameConflict } from '../users/nickname.js';
 import { Prisma, type UserRole } from '@prisma/client';
 import bcrypt from 'bcrypt';
@@ -24,7 +25,51 @@ const publicUser = (user: {
   role: user.role,
 });
 
+export const sessionDuration = 30 * 24 * 60 * 60 * 1000;
+
+function signAccess(
+  user: { id: number; email: string; sessionVersion: number },
+  sid?: string
+) {
+  return jwt.sign(
+    {
+      email: user.email,
+      version: user.sessionVersion,
+      ...(sid ? { sid } : {}),
+    },
+    env.ACCESS_SECRET,
+    {
+      subject: String(user.id),
+      expiresIn: env.ACCESS_EXPIRES_IN as NonNullable<SignOptions['expiresIn']>,
+    }
+  );
+}
+
+const digest = (token: string) =>
+  createHash('sha256').update(token).digest('hex');
+
 export const authService = {
+  async refresh(sessionId: string, refreshToken: string) {
+    const now = new Date();
+    const user = await authRepository.renewSession(
+      sessionId,
+      digest(refreshToken),
+      now,
+      new Date(now.getTime() + sessionDuration)
+    );
+    if (!user)
+      throw new AppError(
+        401,
+        ERROR_CODE.UNAUTHORIZED,
+        '로그인이 만료됐어요. 다시 로그인해 주세요.'
+      );
+    return { accessToken: signAccess(user, sessionId) };
+  },
+
+  logout(sessionId: string, refreshToken: string) {
+    return authRepository.revokeSession(sessionId, digest(refreshToken));
+  },
+
   async signup(input: SignupInput) {
     const existingUser = await authRepository.findUserByEmail(input.email);
     if (existingUser) {
@@ -63,7 +108,7 @@ export const authService = {
     }
   },
 
-  async login(input: LoginInput) {
+  async login(input: LoginInput, remember = false) {
     const user = await authRepository.findUserByEmail(input.email);
     const isValid = user
       ? await bcrypt.compare(input.password, user.passwordHash)
@@ -77,19 +122,24 @@ export const authService = {
       );
     }
 
-    const options: SignOptions = {
-      expiresIn: env.ACCESS_EXPIRES_IN as NonNullable<SignOptions['expiresIn']>,
-    };
-    const accessToken = jwt.sign(
-      { email: user.email, version: user.sessionVersion },
-      env.ACCESS_SECRET,
-      {
-        ...options,
-        subject: String(user.id),
-      }
+    const session = remember
+      ? {
+          sessionId: randomUUID(),
+          refreshToken: randomBytes(32).toString('base64url'),
+        }
+      : undefined;
+    const accessToken = signAccess(user, session?.sessionId);
+    await authRepository.recordLogin(
+      user.id,
+      session
+        ? {
+            id: session.sessionId,
+            sessionVersion: user.sessionVersion,
+            tokenHash: digest(session.refreshToken),
+            expiresAt: new Date(Date.now() + sessionDuration),
+          }
+        : undefined
     );
-
-    await authRepository.recordLogin(user.id);
-    return { accessToken, user: publicUser(user) };
+    return { accessToken, user: publicUser(user), ...session };
   },
 };

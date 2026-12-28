@@ -175,8 +175,32 @@ test('비밀번호 변경으로 만료된 기존 토큰을 거부한다', async 
       headers: { authorization },
     });
     assert.equal(response.status, 401);
-    assert.deepEqual(active.mock.calls[0].arguments, [1, 0]);
+    assert.deepEqual(active.mock.calls[0].arguments, [1, 0, undefined]);
   });
+});
+
+test('자동 로그인 토큰은 발급한 기기의 세션과 버전을 함께 검사한다', async (t) => {
+  const active = t.mock.method(
+    authRepository,
+    'isSessionActive',
+    async () => false
+  );
+  const sid = crypto.randomUUID();
+  await withServer(async (baseUrl) => {
+    for (const value of [sid, '', 123]) {
+      const token = jwt.sign(
+        { email: 'session@example.test', sid: value, version: 3 },
+        env.ACCESS_SECRET,
+        { subject: '1', expiresIn: '5m' }
+      );
+      const response = await fetch(baseUrl + '/api/v1/users/me', {
+        headers: { authorization: 'Bearer ' + token },
+      });
+      assert.equal(response.status, 401);
+    }
+  });
+  assert.equal(active.mock.callCount(), 1);
+  assert.deepEqual(active.mock.calls[0].arguments, [1, 3, sid]);
 });
 
 test('인증 후 잘못된 경로 ID와 좌표를 검증한다', async (t) => {

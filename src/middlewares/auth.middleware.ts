@@ -9,6 +9,7 @@ interface AccessTokenPayload extends jwt.JwtPayload {
   sub: string;
   email: string;
   version?: number;
+  sid?: string;
 }
 
 export const requireAuth: RequestHandler = async (request, _response, next) => {
@@ -30,7 +31,10 @@ export const requireAuth: RequestHandler = async (request, _response, next) => {
       userId <= 0 ||
       userId > 2_147_483_647 ||
       !payload.email ||
-      !Number.isSafeInteger(payload.version ?? 0)
+      !Number.isSafeInteger(payload.version ?? 0) ||
+      (payload.sid !== undefined &&
+        (typeof payload.sid !== 'string' ||
+          !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(payload.sid)))
     ) {
       throw new Error('Invalid access token payload');
     }
@@ -45,7 +49,13 @@ export const requireAuth: RequestHandler = async (request, _response, next) => {
   }
   // Tokens issued before recovery was introduced belong to version zero.
   const id = Number(payload.sub);
-  if (!(await authRepository.isSessionActive(id, payload.version ?? 0))) {
+  if (
+    !(await authRepository.isSessionActive(
+      id,
+      payload.version ?? 0,
+      payload.sid
+    ))
+  ) {
     return next(
       new AppError(401, ERROR_CODE.UNAUTHORIZED, '다시 로그인해 주세요.')
     );

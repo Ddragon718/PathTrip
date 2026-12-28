@@ -40,6 +40,14 @@ export const loginSchema = z
   })
   .strict();
 
+export const sessionSchema = z.strictObject({
+  sessionId: z.uuid(),
+  refreshToken: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{43}$/)
+    .optional(),
+});
+
 export const findIdSchema = z.strictObject({
   nickname,
   emailPrefix: z.string().trim().max(64).toLowerCase().optional(),

@@ -17,7 +17,7 @@
 
 ## 1.2 Authentication
 
-인증이 필요한 API는 JWT Bearer Token을 사용한다.
+인증이 필요한 API는 JWT Bearer Token을 사용한다. 자동 로그인 시 JWT에는 기기별 로그인 세션 ID가 포함된다. JWT 서명과 만료, 세션 유효 여부, 비밀번호 버전을 함께 확인한다.
 
 ```txt
 Authorization: Bearer {accessToken}
@@ -231,6 +231,15 @@ Body
   "message": "이메일 또는 비밀번호가 올바르지 않습니다."
 }
 ```
+
+### 30일 자동 로그인
+
+로그인 시 `X-PathTrip-Client` 헤더로 `mobile` 또는 `web`을 지정하면 응답에 `sessionId`가 추가된다. 헤더 없는 기존 클라이언트는 위의 단기 JWT만 받는다. 자동 로그인은 마지막 로그인 또는 갱신 후 30일간 유효하고 갱신할 때마다 30일 연장된다. 자동 갱신은 계정의 로그인 활동을 중복 기록하지 않는다.
+
+- iPhone은 로그인 응답의 `refreshToken`과 `sessionId`를 보안 저장소에 보관한다. 갱신·로그아웃 시 두 값을 JSON 본문에 넣는다.
+- 웹은 `sessionId`만 본문에 넣는다. 갱신 키는 `/api/v1/auth` 범위의 HttpOnly, SameSite=Strict 쿠키로 수신한다. 운영 환경은 Secure를 사용한다. 웹과 API는 같은 사이트에서 운영하며 `CLIENT_URL`에 등록한 출처로만 요청한다. 로그인·갱신·로그아웃 요청에는 `credentials: 'include'`와 같은 클라이언트 헤더가 필요하다.
+- `POST /api/v1/auth/refresh`는 세션을 확인하고 새 `accessToken`을 반환한다. 인증 실패는 401이다. 통신 실패·서버 오류에는 저장된 로그인 정보를 유지한다.
+- `POST /api/v1/auth/logout`은 해당 로그인 세션을 삭제하고 204를 반환한다. 로그아웃 후 남은 JWT도 거부한다. 비밀번호를 바꾸거나 재설정하면 모든 기기 세션을 폐기한다.
 
 ---
 

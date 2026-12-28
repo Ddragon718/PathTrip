@@ -5,6 +5,7 @@ import { authController } from './auth.controller.js';
 import rateLimit from 'express-rate-limit';
 import {
   loginSchema,
+  sessionSchema,
   signupSchema,
   findIdSchema,
   requestResetSchema,
@@ -12,6 +13,17 @@ import {
 } from './auth.validator.js';
 
 export const authRouter = Router();
+
+authRouter.post(
+  '/refresh',
+  validate(sessionSchema),
+  asyncHandler(authController.refresh)
+);
+authRouter.post(
+  '/logout',
+  validate(sessionSchema),
+  asyncHandler(authController.logout)
+);
 
 authRouter.use(
   '/recovery',

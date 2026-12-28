@@ -41,7 +41,17 @@ test('로컬 계정 복구에서 발송 제한, 만료, 동시 소비와 기존 
   await assert.rejects(api.signup({ email, nickname, password }), {
     code: 'EMAIL_ALREADY_EXISTS',
   });
-  token = (await api.login({ email, password })).accessToken;
+  const persistent = await fetch(baseUrl + '/api/v1/auth/login', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-PathTrip-Client': 'mobile',
+    },
+    body: JSON.stringify({ email, password }),
+  });
+  const { accessToken, sessionId, refreshToken } = (await persistent.json())
+    .data;
+  token = accessToken;
   assert.equal((await api.me()).nickname, nickname);
   const received = async (count) => {
     for (let i = 0; i < 100 && mail.length < count; i++)
@@ -93,6 +103,15 @@ test('로컬 계정 복구에서 발송 제한, 만료, 동시 소비와 기존 
   );
   await assert.rejects(reset(fresh), invalid);
   await assert.rejects(api.me(), { status: 401 });
+  const renewal = await fetch(baseUrl + '/api/v1/auth/refresh', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-PathTrip-Client': 'mobile',
+    },
+    body: JSON.stringify({ sessionId, refreshToken }),
+  });
+  assert.equal(renewal.status, 401);
   await assert.rejects(api.login({ email, password }), { status: 401 });
   token = (await api.login({ email, password: nextPassword })).accessToken;
   assert.equal((await api.me()).email, email);
