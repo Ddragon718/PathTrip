@@ -7,6 +7,7 @@ import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { createApp } from '../../dist/app.js';
 import { env } from '../../dist/config/env.js';
+import { authRepository } from '../../dist/modules/auth/auth.repository.js';
 import { validate } from '../../dist/middlewares/validate.middleware.js';
 
 const authorization = `Bearer ${jwt.sign(
@@ -163,7 +164,23 @@ test('압축 프레임 뒤에 늦게 도착하는 바이트가 서버를 종료�
   });
 });
 
-test('인증 후 잘못된 경로 ID와 좌표를 검증한다', async () => {
+test('비밀번호 변경으로 만료된 기존 토큰을 거부한다', async (t) => {
+  const active = t.mock.method(
+    authRepository,
+    'isSessionActive',
+    async () => false
+  );
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/v1/users/me`, {
+      headers: { authorization },
+    });
+    assert.equal(response.status, 401);
+    assert.deepEqual(active.mock.calls[0].arguments, [1, 0]);
+  });
+});
+
+test('인증 후 잘못된 경로 ID와 좌표를 검증한다', async (t) => {
+  t.mock.method(authRepository, 'isSessionActive', async () => true);
   await withServer(async (baseUrl) => {
     const invalidId = await fetch(`${baseUrl}/api/v1/trips/not-a-number`, {
       headers: { authorization },
@@ -186,7 +203,8 @@ test('인증 후 잘못된 경로 ID와 좌표를 검증한다', async () => {
   });
 });
 
-test('역전된 여행 날짜는 DB 접근 전에 거부한다', async () => {
+test('역전된 여행 날짜는 여행 DB 접근 전에 거부한다', async (t) => {
+  t.mock.method(authRepository, 'isSessionActive', async () => true);
   await withServer(async (baseUrl) => {
     const response = await fetch(`${baseUrl}/api/v1/trips`, {
       method: 'POST',

@@ -3,13 +3,15 @@ import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
 import { ERROR_CODE } from '../constants/error-code.js';
 import { AppError } from '../utils/AppError.js';
+import { authRepository } from '../modules/auth/auth.repository.js';
 
 interface AccessTokenPayload extends jwt.JwtPayload {
   sub: string;
   email: string;
+  version?: number;
 }
 
-export const requireAuth: RequestHandler = (request, _response, next) => {
+export const requireAuth: RequestHandler = async (request, _response, next) => {
   const authorization = request.header('authorization');
 
   if (!authorization?.startsWith('Bearer ')) {
@@ -19,21 +21,21 @@ export const requireAuth: RequestHandler = (request, _response, next) => {
 
   const token = authorization.slice('Bearer '.length).trim();
 
+  let payload: AccessTokenPayload;
   try {
-    const payload = jwt.verify(token, env.ACCESS_SECRET) as AccessTokenPayload;
+    payload = jwt.verify(token, env.ACCESS_SECRET) as AccessTokenPayload;
     const userId = Number(payload.sub);
     if (
       !Number.isInteger(userId) ||
       userId <= 0 ||
       userId > 2_147_483_647 ||
-      !payload.email
+      !payload.email ||
+      !Number.isSafeInteger(payload.version ?? 0)
     ) {
       throw new Error('Invalid access token payload');
     }
-    request.user = { id: userId, email: payload.email };
-    next();
   } catch {
-    next(
+    return next(
       new AppError(
         401,
         ERROR_CODE.UNAUTHORIZED,
@@ -41,4 +43,13 @@ export const requireAuth: RequestHandler = (request, _response, next) => {
       )
     );
   }
+  // Tokens issued before recovery was introduced belong to version zero.
+  const id = Number(payload.sub);
+  if (!(await authRepository.isSessionActive(id, payload.version ?? 0))) {
+    return next(
+      new AppError(401, ERROR_CODE.UNAUTHORIZED, '다시 로그인해 주세요.')
+    );
+  }
+  request.user = { id, email: payload.email };
+  next();
 };

@@ -113,6 +113,7 @@ POST
 ### Description
 
 사용자는 이메일, 비밀번호, 닉네임을 입력하여 회원가입할 수 있다.
+가입과 비밀번호 재설정 시 8자 이상, UTF-8 72바이트 이하, 유니코드 문장부호 또는 기호가 최소 하나 필요하다. 공백과 글자·숫자만으로는 충족하지 않는다. 기존 비밀번호 로그인에는 이 규칙을 소급하지 않는다.
 일반 회원가입은 `USER` 역할로 생성되며 요청의 `role` 필드는 허용하지 않는다.
 `ADMIN`은 로컬 계정 생성 스크립트 등 서버 측 절차로만 부여한다. 현재는
 관리자 전용 API가 없으며 여행 소유권 검사는 역할과 무관하게 적용된다.
@@ -126,7 +127,7 @@ POST
 ```json
 {
   "email": "user@example.com",
-  "password": "password1234",
+  "password": "password1234!",
   "nickname": "pathtrip"
 }
 ```
@@ -192,7 +193,7 @@ POST
 ```json
 {
   "email": "user@example.com",
-  "password": "password1234"
+  "password": "password1234!"
 }
 ```
 
@@ -232,6 +233,18 @@ Body
 ```
 
 ---
+
+## 2.3 계정 찾기
+
+인증 없이 JSON 본문으로 요청한다. 요청 제한은 IP별 15분에 20회다.
+
+| POST 경로 | 본문 | 결과 |
+| --- | --- | --- |
+| `/api/v1/auth/recovery/id` | `nickname`, 선택 `emailPrefix` | 활성 계정 한 개와 일치할 때 해당 메일함에 아이디 안내 |
+| `/api/v1/auth/recovery/password` | `email` | 가입 메일함으로 8자리 인증번호 발급 |
+| `/api/v1/auth/recovery/reset` | `email`, 문자열 `code`, 새 `password` | 200, `changed: true`. 기존 세션과 인증번호 만료. 다시 로그인 필요 |
+
+앞의 두 요청은 일치 여부와 무관하게 202 및 `data.delivery`(email 또는 local)를 반환한다. 계정별 같은 종류의 메일은 60초 간격으로 제한한다. 발송 설정이 없으면 503 `RECOVERY_UNAVAILABLE`을 반환한다. 인증번호는 10분간 한 번만 유효하며 재발급 또는 5회 오입력 시 무효화된다. 만료·불일치·미등록은 400 `INVALID_RESET_CODE`로 동일하게 처리한다.
 
 # 3. Users API
 

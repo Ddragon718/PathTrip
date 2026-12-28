@@ -51,6 +51,11 @@ model User {
   id                     Int                     @id @default(autoincrement())
   email                  String                  @unique
   passwordHash           String                  @map("password_hash")
+  sessionVersion         Int                     @default(0) @map("session_version")
+  idReminderSentAt       DateTime?               @map("id_reminder_sent_at")
+  resetDigest            String?                 @map("reset_digest")
+  resetExpiresAt         DateTime?               @map("reset_expires_at")
+  resetAttempts          Int                     @default(0) @map("reset_attempts")
   nickname               String
   role                   UserRole                @default(USER)
   createdAt              DateTime                @default(now()) @map("created_at")

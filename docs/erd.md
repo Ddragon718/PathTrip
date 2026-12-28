@@ -91,7 +91,12 @@ User
 | --------- | ----------- | -------- | ------ | ----------- |
 | id        | number      | Y        | Y      | 사용자 ID      |
 | email     | string      | Y        | Y      | 사용자 이메일     |
-| password  | string      | Y        | N      | 해싱된 비밀번호    |
+| passwordHash | string   | Y        | N      | 해싱된 비밀번호    |
+| sessionVersion | number | Y | N | 비밀번호 변경 시 증가하는 토큰 버전 |
+| idReminderSentAt | Date | N | N | 아이디 안내 발송 제한 시각 |
+| resetDigest | string | N | N | 이메일과 일회용 번호의 HMAC |
+| resetExpiresAt | Date | N | N | 재설정 만료 시각 |
+| resetAttempts | number | Y | N | 현재 인증번호 오류 횟수 |
 | nickname  | string      | Y        | N      | 사용자 닉네임     |
 | role      | UserRole    | Y        | N      | USER / ADMIN, 기본 USER |
 | createdAt | Date        | Y        | N      | 생성 시간       |

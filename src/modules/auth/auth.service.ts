@@ -74,10 +74,14 @@ export const authService = {
     const options: SignOptions = {
       expiresIn: env.ACCESS_EXPIRES_IN as NonNullable<SignOptions['expiresIn']>,
     };
-    const accessToken = jwt.sign({ email: user.email }, env.ACCESS_SECRET, {
-      ...options,
-      subject: String(user.id),
-    });
+    const accessToken = jwt.sign(
+      { email: user.email, version: user.sessionVersion },
+      env.ACCESS_SECRET,
+      {
+        ...options,
+        subject: String(user.id),
+      }
+    );
 
     return { accessToken, user: publicUser(user) };
   },

@@ -229,7 +229,10 @@ interface ErrorResponse {
   success: false;
   code?: string;
   message?: string;
+  details?: { path: string; message: string }[];
 }
+
+export type RecoveryDelivery = { delivery: 'local' | 'email' };
 
 export class ApiError extends Error {
   readonly status: number;
@@ -278,8 +281,14 @@ export const createPathTripClient = ({
 
     if (!response.ok || !payload || payload.success === false) {
       const error = payload && payload.success === false ? payload : null;
+      const validation =
+        path.startsWith('/api/v1/auth/') && Array.isArray(error?.details)
+          ? error.details.find((issue) =>
+              ['email', 'password', 'nickname', 'code'].includes(issue?.path)
+            )?.message
+          : undefined;
       throw new ApiError(
-        error?.message ?? '서버 요청을 처리하지 못했습니다.',
+        validation ?? error?.message ?? '서버 요청을 처리하지 못했습니다.',
         response.status,
         error?.code
       );
@@ -297,6 +306,21 @@ export const createPathTripClient = ({
       }),
     login: (input: { email: string; password: string }) =>
       request<{ accessToken: string; user: User }>('/api/v1/auth/login', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }),
+    findId: (input: { nickname: string; emailPrefix?: string }) =>
+      request<RecoveryDelivery>('/api/v1/auth/recovery/id', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }),
+    requestPasswordReset: (email: string) =>
+      request<RecoveryDelivery>('/api/v1/auth/recovery/password', {
+        method: 'POST',
+        body: JSON.stringify({ email }),
+      }),
+    resetPassword: (input: { email: string; code: string; password: string }) =>
+      request<{ changed: true }>('/api/v1/auth/recovery/reset', {
         method: 'POST',
         body: JSON.stringify(input),
       }),

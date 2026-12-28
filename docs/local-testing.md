@@ -21,6 +21,17 @@
 사용자의 여행에 접근할 수 없습니다. 클라이언트의 역할 표시는 권한 검증을
 대신하지 않습니다.
 
+## 계정 찾기 메일
+
+기본값은 `RECOVERY_DELIVERY=disabled`입니다. 로컬 DB에서 `npm run prisma:deploy` 후 `NODE_ENV=development RECOVERY_DELIVERY=local npm run dev`로 실행합니다. 이 모드는 로컬 PostgreSQL에서만 사용할 수 있습니다. 메일은 외부로 발송하지 않고 Mac의 `temp/recovery-mail/latest.txt`에 마지막 한 건만 저장합니다. 이 파일은 Git과 HTTP 공개 경로에 포함하지 않으며 테스트 후 지웁니다. 인증번호와 메일 내용은 공유하지 마세요.
+
+1. 아이디 찾기에서 테스트 닉네임 `테스트 여행자`를 입력하고 테스트 메일함에서 이메일을 확인합니다. 닉네임이 겹치면 이메일 앞부분도 입력합니다.
+2. 비밀번호 찾기에서 가입 이메일을 입력한 뒤 새 메일의 수신 주소와 시각을 확인합니다. 8자리 번호와 새 비밀번호를 입력하고 다시 로그인합니다. 테스트 계정의 비밀번호를 바꾸면 기존 로컬 시드 비밀번호는 더 이상 일치하지 않습니다. 반복 테스트는 별도 계정을 권장합니다.
+3. 운영에서는 `RECOVERY_DELIVERY=smtp`와 `SMTP_HOST`, `SMTP_PORT`(기본 465), `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`을 서버에만 설정합니다. 고유한 `ACCESS_SECRET`과 TLS를 사용합니다. 출시 전 실제 수신·스팸 분류·전송 실패를 점검합니다. 요청 접수가 수신을 보장하지 않습니다.
+
+[OWASP 계정 복구 지침](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html)을 참고해 오류 횟수, 만료, 재사용 차단과 세션 무효화를 검증합니다.
+로컬 개발 DB에서 마이그레이션과 `npm test`를 실행한 뒤 `node --test tests/integration/account-recovery.test.mjs`로 확인할 수 있습니다. 매번 임시 계정을 생성해 검증 후 정리하며 외부 메일은 보내지 않습니다.
+
 ## 연결 및 확인
 
 - API 기본 주소: `http://localhost:3113`, 기본 바인딩: `127.0.0.1`.
