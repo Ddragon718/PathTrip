@@ -25,7 +25,6 @@ import {
   visitTime,
 } from '../shared/routeDisplay';
 import { turnText } from '../shared/navigation';
-import { guidanceNotice } from '../shared/useGuidance';
 import { Guidance } from './components/Guidance';
 import { SwipeScreen } from './components/SwipeScreen';
 import { SwipeBack } from './components/SwipeBack';
@@ -1368,153 +1367,164 @@ function RouteResult({
   const mode =
     !isDemo &&
     routeCoordinates.length === recommendation.recommendedPlaces.length
-      ? recommendation.transportType
+      ? (recommendation.transportType ?? 'MIXED')
       : undefined;
-  if (mode && guiding !== null)
-    return (
-      <Guidance
-        api={api}
-        tripId={tripId}
-        mode={mode}
-        index={guiding}
-        places={routeCoordinates}
-        onClose={() => setGuiding(null)}
-        onNext={() => setGuiding(guiding + 1)}
-      />
-    );
   return (
-    <ScrollView
-      contentContainerStyle={styles.routeResultContent}
-      showsVerticalScrollIndicator={false}
-    >
-      <ExpandableMap
-        provider={provider}
-        destination={destination}
-        points={routeCoordinates}
-        paths={routePaths(recommendation)}
-      />
-      {recommendation.legs && (
-        <Text
-          accessibilityRole="link"
-          style={styles.sourceLink}
-          onPress={() => void Linking.openURL(attributionUrl)}
-        >
-          © OpenStreetMap 기여자
+    <>
+      {mode && guiding !== null && (
+        <Guidance
+          api={api}
+          tripId={tripId}
+          mode={mode}
+          index={guiding}
+          places={routeCoordinates}
+          onClose={() => setGuiding(null)}
+          onNext={() => setGuiding(guiding + 1)}
+        />
+      )}
+      <ScrollView
+        contentContainerStyle={styles.routeResultContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <ExpandableMap
+          provider={provider}
+          destination={destination}
+          points={routeCoordinates}
+          paths={routePaths(recommendation)}
+        />
+        {recommendation.legs && (
+          <Text
+            accessibilityRole="link"
+            style={styles.sourceLink}
+            onPress={() => void Linking.openURL(attributionUrl)}
+          >
+            © OpenStreetMap 기여자
+          </Text>
+        )}
+        <Text style={styles.mapHelpText}>
+          {routeNote(recommendation, isDemo)}
         </Text>
-      )}
-      <Text style={styles.mapHelpText}>
-        {routeNote(recommendation, isDemo)}
-      </Text>
-      <Text style={styles.kicker}>✦ {recommendationLabel} 추천</Text>
-      <Text style={styles.routeTitle}>오늘의 동선</Text>
-      <View style={styles.metrics}>
-        <View style={styles.metric}>
-          <Text style={styles.metricValue}>
-            {distance(recommendation.totalDistanceMeters)}
-          </Text>
-          <Text style={styles.metricLabel}>총 이동 거리</Text>
+        <Text style={styles.kicker}>✦ {recommendationLabel} 추천</Text>
+        <Text style={styles.routeTitle}>오늘의 동선</Text>
+        <View style={styles.metrics}>
+          <View style={styles.metric}>
+            <Text style={styles.metricValue}>
+              {distance(recommendation.totalDistanceMeters)}
+            </Text>
+            <Text style={styles.metricLabel}>총 이동 거리</Text>
+          </View>
+          <View style={styles.metric}>
+            <Text style={styles.metricValue}>
+              {recommendation.totalMoveTimeSeconds == null
+                ? recommendation.totalMoveTimeMinutes + '분'
+                : duration(recommendation.totalMoveTimeSeconds)}
+            </Text>
+            <Text style={styles.metricLabel}>예상 이동</Text>
+          </View>
         </View>
-        <View style={styles.metric}>
-          <Text style={styles.metricValue}>
-            {recommendation.totalMoveTimeSeconds == null
-              ? recommendation.totalMoveTimeMinutes + '분'
-              : duration(recommendation.totalMoveTimeSeconds)}
-          </Text>
-          <Text style={styles.metricLabel}>예상 이동</Text>
-        </View>
-      </View>
-      {mode && (
-        <View style={{ marginBottom: 18 }}>
-          <PrimaryButton
-            label="길안내 시작"
-            onPress={() => setGuiding(0)}
-            disabled={busy}
-          />
-          <Text style={styles.mapHelpText}>
-            현재 위치 → {routeCoordinates[0]?.name} · {guidanceNotice}
-          </Text>
-        </View>
-      )}
-      <View style={styles.timeline}>
-        {recommendation.recommendedPlaces.map((place, index) => (
-          <View key={place.placeId} style={styles.timelineRow}>
-            <View style={styles.timelineRail}>
-              <View style={styles.timelineDot}>
-                <Text style={styles.timelineDotText}>{place.visitOrder}</Text>
+        {mode && (
+          <View style={{ marginBottom: 18 }}>
+            <PrimaryButton
+              label="길안내 · 이동 수단 선택"
+              onPress={() => setGuiding(0)}
+              disabled={busy}
+            />
+            <Text style={styles.mapHelpText}>
+              현재 위치 → {routeCoordinates[0]?.name} · 구간마다 이동 수단을
+              바꿀 수 있어요.
+            </Text>
+          </View>
+        )}
+        <View style={styles.timeline}>
+          {recommendation.recommendedPlaces.map((place, index) => (
+            <View key={place.placeId} style={styles.timelineRow}>
+              <View style={styles.timelineRail}>
+                <View style={styles.timelineDot}>
+                  <Text style={styles.timelineDotText}>{place.visitOrder}</Text>
+                </View>
+                {index < recommendation.recommendedPlaces.length - 1 && (
+                  <View style={styles.timelineLine} />
+                )}
               </View>
-              {index < recommendation.recommendedPlaces.length - 1 && (
-                <View style={styles.timelineLine} />
-              )}
-            </View>
-            <View style={styles.timelineCopy}>
-              <Text style={styles.timelineTime}>
-                {visitTime(recommendation, place)}
-              </Text>
-              <Text style={styles.timelineName}>{place.name}</Text>
-              {mode && index > 0 && (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={place.name + '까지 안내'}
-                  disabled={busy}
-                  style={styles.turnToggle}
-                  onPress={() => setGuiding(index)}
-                >
-                  <Ionicons name="navigate" size={16} color={palette.forest} />
-                  <Text style={styles.turnLabel}>이곳으로 안내</Text>
-                </Pressable>
-              )}
-              {recommendation.legs?.[index] && (
-                <View style={styles.turnDetails}>
+              <View style={styles.timelineCopy}>
+                <Text style={styles.timelineTime}>
+                  {visitTime(recommendation, place)}
+                </Text>
+                <Text style={styles.timelineName}>{place.name}</Text>
+                {mode && index > 0 && (
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityState={{ expanded: openLeg === index }}
+                    accessibilityLabel={place.name + '까지 안내'}
+                    disabled={busy}
                     style={styles.turnToggle}
-                    onPress={() => setOpenLeg(openLeg === index ? null : index)}
+                    onPress={() => setGuiding(index)}
                   >
                     <Ionicons
-                      name="trail-sign-outline"
-                      size={17}
-                      color={palette.forest}
-                    />
-                    <Text style={styles.turnLabel}>다음 장소까지 길 보기</Text>
-                    <Ionicons
-                      name={openLeg === index ? 'chevron-up' : 'chevron-down'}
+                      name="navigate"
                       size={16}
                       color={palette.forest}
                     />
+                    <Text style={styles.turnLabel}>이곳으로 안내</Text>
                   </Pressable>
-                  {!!gapNote(recommendation.legs[index]) && (
-                    <Text style={styles.timelineTime}>
-                      {gapNote(recommendation.legs[index])} · 예상 이동에서 제외
-                    </Text>
-                  )}
-                  {openLeg === index &&
-                    recommendation.legs[index].steps.map((step, i) => (
-                      <View style={styles.stepRow} key={i}>
-                        <Text style={styles.stepText}>
-                          {turnText(step.text)}
-                        </Text>
-                        {step.sign !== 4 && (
-                          <Text style={styles.timelineTime}>
-                            {distance(step.distanceMeters)} ·{' '}
-                            {duration(step.durationSeconds)}
+                )}
+                {recommendation.legs?.[index] && (
+                  <View style={styles.turnDetails}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityState={{ expanded: openLeg === index }}
+                      style={styles.turnToggle}
+                      onPress={() =>
+                        setOpenLeg(openLeg === index ? null : index)
+                      }
+                    >
+                      <Ionicons
+                        name="trail-sign-outline"
+                        size={17}
+                        color={palette.forest}
+                      />
+                      <Text style={styles.turnLabel}>
+                        다음 장소까지 길 보기
+                      </Text>
+                      <Ionicons
+                        name={openLeg === index ? 'chevron-up' : 'chevron-down'}
+                        size={16}
+                        color={palette.forest}
+                      />
+                    </Pressable>
+                    {!!gapNote(recommendation.legs[index]) && (
+                      <Text style={styles.timelineTime}>
+                        {gapNote(recommendation.legs[index])} · 예상 이동에서
+                        제외
+                      </Text>
+                    )}
+                    {openLeg === index &&
+                      recommendation.legs[index].steps.map((step, i) => (
+                        <View style={styles.stepRow} key={i}>
+                          <Text style={styles.stepText}>
+                            {turnText(step.text)}
                           </Text>
-                        )}
-                      </View>
-                    ))}
-                </View>
-              )}
+                          {step.sign !== 4 && (
+                            <Text style={styles.timelineTime}>
+                              {distance(step.distanceMeters)} ·{' '}
+                              {duration(step.durationSeconds)}
+                            </Text>
+                          )}
+                        </View>
+                      ))}
+                  </View>
+                )}
+              </View>
             </View>
-          </View>
-        ))}
-      </View>
-      <PrimaryButton
-        label={busy ? '저장 중…' : '이 동선 저장하기'}
-        onPress={onSave}
-        disabled={busy}
-      />
-      <View style={styles.bottomSpace} />
-    </ScrollView>
+          ))}
+        </View>
+        <PrimaryButton
+          label={busy ? '저장 중…' : '이 동선 저장하기'}
+          onPress={onSave}
+          disabled={busy}
+        />
+        <View style={styles.bottomSpace} />
+      </ScrollView>
+    </>
   );
 }
 

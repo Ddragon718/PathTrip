@@ -1985,80 +1985,248 @@ svg {
   align-self: flex-start;
   margin: 8px 0 16px;
 }
+
+.guide-setup,
 .guidance {
-  width: min(94vw, 700px);
-  max-height: 92dvh;
   color: var(--forest);
-  padding: clamp(14px, 3vw, 28px);
-  margin: auto;
+  background: #fffdf9;
   border: 0;
-  border-radius: 24px;
   overscroll-behavior: contain;
 }
+.guide-setup {
+  width: min(94vw, 540px);
+  max-height: 92dvh;
+  padding: clamp(18px, 4vw, 32px);
+  margin: auto;
+  border-radius: 24px;
+}
+.guide-setup::backdrop,
 .guidance::backdrop {
   background: rgb(10 32 26 / 60%);
 }
-.guidance header {
+body:has(.guidance:modal, .guide-setup:modal) {
+  overflow: hidden;
+}
+.setup-close {
+  float: right;
+  margin-left: 10px;
+}
+.guide-setup h2,
+.guidance h2 {
+  font-size: 1.45rem;
+  margin: 6px 0 12px;
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+.guide-setup p,
+.guide-info p {
+  color: #52675e;
+  line-height: 1.5;
+  font-size: 0.88rem;
+  margin: 8px 0;
+}
+.guide-setup .button {
+  margin-top: 16px;
+}
+.guide-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  border: 0;
+  margin: 22px 0;
+  padding: 0;
+}
+.guide-options label {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 16px;
+  cursor: pointer;
+  min-height: 64px;
+  font-size: 0.94rem;
+  font-weight: 700;
+  padding: 12px;
+  border-radius: 15px;
+  border: 1px solid #d8e2dc;
+  word-break: keep-all;
 }
-.guidance header > div {
-  flex: 1;
-  min-width: 90px;
-  overflow-wrap: anywhere;
+.guide-options label:has(:checked) {
+  color: white;
+  background: var(--forest);
 }
-.guidance h2 {
-  font-size: 1.15rem;
-  margin-top: 5px;
+.guide-options input {
+  accent-color: #d7ea8a;
+  flex-shrink: 0;
 }
-.guidance .travel-map {
-  display: block;
+.guide-options label:focus-within {
+  outline: 3px solid var(--orange);
+}
+.guidance {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+}
+.guidance[open] {
+  display: grid;
+  grid-template-columns: clamp(310px, 34vw, 430px) 1fr;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'turn map' 'info map' 'controls map';
+  overflow: hidden;
+  padding-left: env(safe-area-inset-left);
+}
+.nav-map {
+  grid-area: map;
   position: relative;
-  margin: 12px 0 4px;
-  width: 100%;
-  height: clamp(220px, 37dvh, 440px);
-  border-radius: 16px;
+  min-height: 0;
 }
-.guidance a {
-  display: block;
-  text-align: right;
-  text-decoration: underline;
-  font-size: 0.8rem;
-  margin-bottom: 12px;
+.nav-map .travel-map {
+  min-height: 0;
+  position: absolute;
+  inset: 0;
 }
-.guidance .route-metrics {
-  grid-template-columns: repeat(3, 1fr);
-  margin: 14px 0;
-}
-.guidance .route-metrics span {
-  padding: 10px;
-  min-width: 0;
+.nav-map a {
+  position: absolute;
+  bottom: max(8px, env(safe-area-inset-bottom));
+  right: max(8px, env(safe-area-inset-right));
+  background: #fffdf9ee;
+  padding: 6px 10px;
+  font-size: 0.75rem;
+  border-radius: 18px;
 }
 .guide-turn {
-  border-radius: 16px;
-  padding: 18px;
-  background: var(--forest);
-  color: white;
-  font-size: 1.3rem;
-  font-weight: 750;
+  grid-area: turn;
+  position: relative;
+  margin: 14px;
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
+  background: #123d33;
+  color: white;
+  font-size: clamp(1.05rem, 2vw, 1.35rem);
+  font-weight: 750;
+  padding: 16px;
+  border-radius: 20px;
+  overflow-wrap: anywhere;
+}
+.guide-turn small {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 500;
+  margin-top: 6px;
+  color: #d5e5da;
 }
 .guide-turn strong,
 .guide-turn span {
-  color: var(--lime, #d7ea8a);
   display: block;
+  color: #d7ea8a;
+  font-size: 1.55rem;
 }
 .guide-turn span {
-  font-size: 2.65rem;
+  font-size: 2.6rem;
 }
-.guide-now {
+.guide-info {
+  grid-area: info;
+  overflow: auto;
+  padding: 12px 16px;
+}
+.guide-info details {
+  margin: 6px 0;
+  font-size: 0.9rem;
+}
+.guide-info summary {
+  cursor: pointer;
+  padding: 10px 0;
+  font-weight: 700;
+}
+.guide-info details > div {
+  padding: 12px;
+  border-radius: 10px;
+  line-height: 1.7;
+}
+.guide-info .active-ride {
+  background: #e8f0db;
+}
+.guidance a {
+  font-weight: 650;
+  text-decoration: underline;
+}
+.guidance .route-metrics {
+  grid-template-columns: repeat(3, 1fr);
   margin: 10px 0;
-  font-size: 0.95rem;
+  gap: 4px;
+}
+.guidance .route-metrics span {
+  padding: 9px 5px;
+  min-width: 0;
+  text-align: center;
+}
+.guidance .route-metrics b {
+  font-size: 0.94rem;
+}
+.guide-controls {
+  grid-area: controls;
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 14px max(12px, env(safe-area-inset-bottom));
+}
+.guide-controls button {
+  flex: auto;
+  padding: 8px 10px;
+  min-height: 44px;
+  font-size: 0.88rem;
+}
+.guide-end {
+  background: #fcebe5;
+  color: #963b2c;
+}
+@media (orientation: portrait), (max-width: 560px) {
+  .guidance[open] {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) auto auto;
+    grid-template-areas: 'map' 'info' 'controls';
+  }
+  .guide-turn {
+    grid-area: map;
+    align-self: start;
+    margin-top: max(12px, env(safe-area-inset-top));
+    box-shadow: 0 4px 20px #19342b25;
+  }
+  .guide-info {
+    max-height: 33dvh;
+    padding-bottom: 0;
+  }
+  .guide-info details {
+    margin: 0;
+  }
+  .guide-info summary {
+    padding: 6px 0;
+  }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .guidance[open] {
+    grid-template-columns: min(46vw, 340px) 1fr;
+  }
+  .guide-turn {
+    margin: 8px;
+    padding: 10px;
+    font-size: 1rem;
+  }
+  .guide-turn small {
+    display: none;
+  }
+  .guide-info {
+    padding: 4px 12px;
+  }
+  .guidance h2 {
+    font-size: 1.1rem;
+  }
+  .guide-controls {
+    padding: 6px;
+  }
 }
 .timeline-item details {
   font-size: 0.9rem;

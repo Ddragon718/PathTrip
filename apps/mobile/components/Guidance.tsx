@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useKeepAwake } from 'expo-keep-awake';
 import * as Location from 'expo-location';
 import * as Speech from 'expo-speech';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AppState,
   Linking,
@@ -12,10 +12,28 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import {
+  SafeAreaProvider,
+  useSafeAreaInsets,
+  useSafeAreaFrame,
+} from 'react-native-safe-area-context';
 import { locationError, type Device } from '../../shared/guidanceSession';
-import { attributionUrl, roadNames } from '../../shared/routeDisplay';
-import { useGuidance, type GuidanceProps } from '../../shared/useGuidance';
+import { attributionUrl, distance } from '../../shared/routeDisplay';
+import {
+  guideModes,
+  guideNames,
+  isTransit,
+  type GuideMode,
+} from '../../shared/navigation';
+import {
+  useGuidance,
+  useGuideSetup,
+  roadNotice,
+  transitNotice,
+  guidanceNotice,
+  type GuidanceProps,
+  type ActiveGuidanceProps,
+} from '../../shared/useGuidance';
 import { AppPressable as Pressable } from './AppPressable';
 import { TravelMap } from './TravelMap';
 
@@ -65,222 +83,592 @@ const device: Device = {
   },
 };
 
-export function Guidance(props: GuidanceProps) {
-  useKeepAwake();
-  const g = useGuidance(props, device);
-  const { onClose, onNext } = props;
-  useEffect(() => {
-    const listener = AppState.addEventListener('change', (state) => {
-      if (state === 'background') onClose();
-    });
-    return () => listener.remove();
-  }, [onClose]);
+type Icon = keyof typeof Ionicons.glyphMap;
+const symbols: Record<GuideMode, Icon> = {
+  CAR: 'car',
+  WALK: 'walk',
+  BICYCLE: 'bicycle',
+  BUS: 'bus',
+  SUBWAY: 'subway',
+  MIXED: 'git-merge-outline',
+};
+function IconButton({
+  name,
+  label,
+  tap,
+  dark = false,
+}: {
+  name: Icon;
+  label: string;
+  tap: () => void;
+  dark?: boolean;
+}) {
   return (
-    <Modal visible animationType="slide" onRequestClose={onClose}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={2}
+      style={[s.icon, dark && s.darkIcon]}
+      onPress={tap}
+    >
+      <Ionicons name={name} color={dark ? '#fff' : '#173E35'} size={23} />
+    </Pressable>
+  );
+}
+export function Guidance(props: GuidanceProps) {
+  const setup = useGuideSetup(props);
+  const { onClose } = props;
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'background' && setup.started) onClose();
+    });
+    return () => sub.remove();
+  }, [onClose, setup.started]);
+  return (
+    <Modal
+      visible
+      presentationStyle="fullScreen"
+      animationType="slide"
+      supportedOrientations={['portrait', 'landscape']}
+      onRequestClose={onClose}
+    >
       <SafeAreaProvider>
-        <SafeAreaView style={s.page}>
-          <View style={s.toolbar}>
-            <View style={{ flex: 1, gap: 3 }}>
-              <Text style={s.hint}>
-                {roadNames[props.mode]} · {props.index + 1} /{' '}
-                {props.places.length}번째 장소
-              </Text>
-              <Text numberOfLines={2} style={s.title}>
-                {g.target.name}
-              </Text>
-            </View>
-            <Pressable
-              accessibilityRole="switch"
-              accessibilityLabel="음성 안내"
-              accessibilityState={{ checked: g.voice }}
-              style={s.toggle}
-              onPress={g.toggleVoice}
-            >
-              <Ionicons
-                name={g.voice ? 'volume-high' : 'volume-mute'}
-                size={23}
-                color="#173E35"
-              />
-              <Text style={s.toggleLabel}>
-                {g.voice ? '음성 켬' : '음성 끔'}
-              </Text>
-            </Pressable>
-          </View>
-          <ScrollView contentContainerStyle={s.body}>
-            <View style={s.banner} accessibilityLiveRegion="polite">
-              {!!g.arrow && <Text style={s.arrow}>{g.arrow}</Text>}
-              <View style={{ flex: 1, gap: 3 }}>
-                {!!g.ahead && <Text style={s.ahead}>{g.ahead}</Text>}
-                <Text style={s.instruction}>{g.instruction}</Text>
-              </View>
-            </View>
-            {!!g.current && <Text style={s.now}>현재 · {g.current}</Text>}
-            <TravelMap
-              provider="KAKAO"
-              destination="DOMESTIC"
-              points={g.points}
-              paths={g.paths}
-              position={g.position}
-            />
-            <Text
-              style={s.source}
-              accessibilityRole="link"
-              onPress={() => void Linking.openURL(attributionUrl)}
-            >
-              © OpenStreetMap 기여자
-            </Text>
-            {g.progress && !g.progress.arrived && (
-              <View style={s.metrics}>
-                <View style={s.metric}>
-                  <Text style={s.figure}>{g.eta}</Text>
-                  <Text style={s.hint}>도착 예정</Text>
-                </View>
-                <View style={s.metric}>
-                  <Text style={s.figure}>{g.time}</Text>
-                  <Text style={s.hint}>예상 이동</Text>
-                </View>
-                <View style={s.metric}>
-                  <Text style={s.figure}>{g.remaining}</Text>
-                  <Text style={s.hint}>남은 거리</Text>
-                </View>
-              </View>
-            )}
-            {g.shortfall && <Text style={s.note}>{g.shortfall}</Text>}
-            {g.failed && (
-              <Pressable
-                accessibilityRole="button"
-                style={s.action}
-                onPress={g.retry}
-              >
-                <Text style={s.actionLabel}>다시 시도</Text>
-              </Pressable>
-            )}
-            {g.progress?.arrived && g.nextPlace && (
-              <Pressable
-                accessibilityRole="button"
-                style={s.action}
-                onPress={onNext}
-              >
-                <Text style={s.actionLabel}>
-                  다음 장소 안내 · {g.nextPlace.name}
-                </Text>
-              </Pressable>
-            )}
-            <Text style={s.note}>
-              화면을 보는 동안 안내해요. 실시간 교통·신호는 반영되지 않아요.
-              현장 표지와 통행 제한을 우선하세요.
-            </Text>
-          </ScrollView>
-          <Pressable
-            accessibilityRole="button"
-            style={s.close}
-            onPress={onClose}
-          >
-            <Ionicons name="close-circle-outline" size={22} color="#173E35" />
-            <Text style={s.closeLabel}>안내 종료</Text>
-          </Pressable>
-        </SafeAreaView>
+        {setup.started ? (
+          <ActiveGuide
+            {...props}
+            mode={setup.mode}
+            voice={setup.voice}
+            setVoice={setup.setVoice}
+            onNext={setup.next}
+            choose={setup.choose}
+          />
+        ) : (
+          <Choose setup={setup} close={onClose} />
+        )}
       </SafeAreaProvider>
     </Modal>
   );
 }
+function Choose({
+  setup,
+  close,
+}: {
+  setup: ReturnType<typeof useGuideSetup>;
+  close: () => void;
+}) {
+  const inset = useSafeAreaInsets();
+  const { width, height } = useSafeAreaFrame();
+  const wide = width > height;
+  return (
+    <View
+      style={[
+        s.sheet,
+        {
+          paddingTop: inset.top + 8,
+          paddingBottom: inset.bottom + 10,
+          paddingLeft: inset.left + 20,
+          paddingRight: inset.right + 20,
+        },
+      ]}
+    >
+      <View style={s.row}>
+        <View style={s.grow}>
+          <Text style={s.meta} numberOfLines={1}>
+            현재 위치 → {setup.target.name}
+          </Text>
+          <Text
+            accessibilityRole="header"
+            style={[s.title, wide && { fontSize: 22 }]}
+          >
+            어떻게 이동할까요?
+          </Text>
+        </View>
+        <IconButton label="이동 수단 선택 닫기" name="close" tap={close} />
+      </View>
+      <ScrollView
+        style={s.grow}
+        contentContainerStyle={{
+          paddingTop: wide ? 10 : 24,
+          paddingBottom: 14,
+        }}
+      >
+        <View style={[s.options, { gap: wide ? 8 : 10 }]}>
+          {guideModes.map((mode) => {
+            const active = mode === setup.mode;
+            return (
+              <Pressable
+                accessibilityLabel={guideNames[mode]}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: active }}
+                onPress={() => setup.select(mode)}
+                key={mode}
+                hitSlop={0}
+                style={[
+                  s.option,
+                  { width: wide ? '32%' : '48.5%', minHeight: wide ? 62 : 94 },
+                  active && s.chosen,
+                ]}
+              >
+                <View style={[s.row, { justifyContent: 'space-between' }]}>
+                  <Ionicons
+                    name={symbols[mode]}
+                    size={wide ? 20 : 26}
+                    color={active ? '#D7EA8A' : '#173E35'}
+                  />
+                  <Ionicons
+                    name={active ? 'checkmark-circle' : 'ellipse-outline'}
+                    size={21}
+                    color={active ? '#D7EA8A' : '#9DAEA5'}
+                  />
+                </View>
+                <Text
+                  style={[s.choiceName, active && { color: '#fff' }]}
+                  numberOfLines={2}
+                  adjustsFontSizeToFit
+                >
+                  {guideNames[mode]}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <Text style={[s.note, { marginTop: 18 }]}>
+          {isTransit(setup.mode) ? transitNotice : roadNotice}
+        </Text>
+        <Text style={[s.note, { marginTop: 8 }]}>{guidanceNotice}</Text>
+      </ScrollView>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="길안내 시작"
+        onPress={setup.start}
+        style={[s.primary, { minHeight: 54 }]}
+      >
+        <Ionicons name="navigate" size={19} color="#fff" />
+        <Text style={s.primaryLabel}>길안내 시작</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+function ActiveGuide(props: ActiveGuidanceProps) {
+  useKeepAwake();
+  const g = useGuidance(props, device);
+  const [details, show] = useState(false);
+  const inset = useSafeAreaInsets();
+  const { width, height } = useSafeAreaFrame();
+  const wide = width > height;
+  const compact = wide || height < 700;
+  const panelWidth = Math.min(
+    330,
+    Math.max(300, Math.round((width - inset.left - inset.right) * 0.4))
+  );
+  const offset = wide ? panelWidth + inset.left : 0;
+  const tapExternal = (url: string) =>
+    void Linking.openURL(url).catch(() => {});
+  const { onClose, choose } = props;
+  const summary = g.stage ? g.stage.text + ' · ' + g.stage.detail : g.shortfall;
+  const action = g.failed
+    ? '다시 시도'
+    : (g.stage?.action ??
+      (g.finalStep && g.nextPlace ? '다음 장소 안내' : undefined));
+  const advance = () =>
+    g.failed ? g.retry() : g.stage ? g.moveStage(1) : props.onNext();
+  const turn = (
+    <View
+      style={[s.banner, wide && s.sideBanner]}
+      accessibilityLiveRegion="polite"
+    >
+      <View style={s.row}>
+        {g.arrow ? (
+          <Text style={[s.arrow, compact && { fontSize: 36 }]}>{g.arrow}</Text>
+        ) : (
+          <Ionicons
+            name={
+              g.stage?.riding
+                ? g.transit?.plan.rides[Math.floor(g.transit.index / 2)]
+                    ?.mode === 'BUS'
+                  ? 'bus'
+                  : 'subway'
+                : symbols[props.mode]
+            }
+            color="#D7EA8A"
+            size={30}
+          />
+        )}
+        <View style={s.grow}>
+          {!!g.ahead && (
+            <Text style={[s.ahead, compact && { fontSize: 22 }]}>
+              {g.ahead}
+            </Text>
+          )}
+          <Text
+            style={[s.turn, compact && { fontSize: 18, lineHeight: 23 }]}
+            adjustsFontSizeToFit
+            numberOfLines={3}
+          >
+            {g.instruction}
+          </Text>
+          {!!g.current && !compact && (
+            <Text numberOfLines={1} style={s.now}>
+              현재 · {g.current}
+            </Text>
+          )}
+        </View>
+        {!wide && (
+          <IconButton
+            dark
+            name={g.voice ? 'volume-high' : 'volume-mute'}
+            label={g.voice ? '음성 안내 끄기' : '음성 안내 켜기'}
+            tap={g.toggleVoice}
+          />
+        )}
+      </View>
+    </View>
+  );
+  const metrics = g.progress && !g.progress.arrived && (
+    <View style={s.metrics}>
+      {[
+        [g.eta, g.transit ? '도보 도착' : '도착 예정'],
+        [g.time, g.transit ? '도보 시간' : '예상 이동'],
+        [g.remaining, '남은 거리'],
+      ].map(([value, label]) => (
+        <View key={label} style={s.metric}>
+          <Text numberOfLines={1} adjustsFontSizeToFit style={s.figure}>
+            {value}
+          </Text>
+          <Text style={s.hint}>{label}</Text>
+        </View>
+      ))}
+    </View>
+  );
+  const controls = (
+    <View style={s.row}>
+      {!!g.transit?.index && !g.failed && (
+        <IconButton
+          label="이전 구간"
+          name="arrow-undo-outline"
+          tap={() => g.moveStage(-1)}
+        />
+      )}
+      <Pressable
+        hitSlop={2}
+        style={[s.end, !action && s.grow]}
+        accessibilityRole="button"
+        onPress={onClose}
+      >
+        <Ionicons name="close-circle-outline" color="#963B2C" size={20} />
+        <Text style={s.endLabel}>안내 종료</Text>
+      </Pressable>
+      {action && (
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={2}
+          style={[s.primary, s.grow]}
+          onPress={advance}
+        >
+          <Text numberOfLines={1} adjustsFontSizeToFit style={s.primaryLabel}>
+            {action}
+          </Text>
+        </Pressable>
+      )}
+    </View>
+  );
+  const modeLabel =
+    wide && props.mode === 'MIXED' ? '버스·지하철' : guideNames[props.mode];
+  const heading = (
+    <View style={s.row}>
+      <View style={s.grow}>
+        <Text numberOfLines={2} style={s.meta}>
+          {modeLabel} · {props.index + 1}/{props.places.length}
+        </Text>
+        <Text numberOfLines={1} style={s.place}>
+          {g.target.name}
+        </Text>
+      </View>
+      {wide && (
+        <IconButton
+          name={g.voice ? 'volume-high' : 'volume-mute'}
+          label={g.voice ? '음성 안내 끄기' : '음성 안내 켜기'}
+          tap={g.toggleVoice}
+        />
+      )}
+      <IconButton name="swap-horizontal" label="이동 수단 변경" tap={choose} />
+      <IconButton name="list" label="안내 상세 보기" tap={() => show(true)} />
+    </View>
+  );
+  return (
+    <View style={[s.page, wide && { flexDirection: 'row-reverse' }]}>
+      <View style={s.grow}>
+        <TravelMap
+          provider="KAKAO"
+          destination="DOMESTIC"
+          points={g.points}
+          paths={g.paths}
+          position={g.position}
+          fill
+        />
+        {!wide && <View style={[s.float, { top: inset.top + 6 }]}>{turn}</View>}
+        <Text
+          accessibilityRole="link"
+          onPress={() => tapExternal(attributionUrl)}
+          style={[
+            s.source,
+            { right: inset.right + 8, bottom: wide ? inset.bottom + 3 : 5 },
+          ]}
+        >
+          © OpenStreetMap 기여자
+        </Text>
+      </View>
+      <View
+        style={[
+          s.dock,
+          {
+            paddingBottom: Math.max(10, inset.bottom),
+            paddingLeft: inset.left + 14,
+          },
+          wide && { width: offset, paddingTop: Math.max(10, inset.top) },
+        ]}
+      >
+        {heading}
+        <ScrollView
+          style={wide ? s.grow : { maxHeight: height * 0.26 }}
+          contentContainerStyle={{ gap: 9 }}
+          showsVerticalScrollIndicator={false}
+        >
+          {wide && turn}
+          {metrics}
+          {summary && (
+            <Text style={s.summary} numberOfLines={2}>
+              {summary}
+            </Text>
+          )}
+          {g.failed && g.external && (
+            <Text
+              accessibilityRole="link"
+              onPress={() => tapExternal(g.external!)}
+              style={s.external}
+            >
+              카카오맵에 출발·도착지 보내기 ↗
+            </Text>
+          )}
+        </ScrollView>
+        {controls}
+      </View>
+      {details && (
+        <View
+          style={[
+            StyleSheet.absoluteFill,
+            s.sheet,
+            {
+              paddingLeft: inset.left + 20,
+              paddingRight: inset.right + 20,
+              paddingTop: inset.top + 10,
+              paddingBottom: inset.bottom + 10,
+            },
+          ]}
+        >
+          <View style={[s.row, { marginBottom: 15 }]}>
+            <Text style={[s.title, s.grow]} accessibilityRole="header">
+              안내 상세
+            </Text>
+            <IconButton
+              label="안내 상세 닫기"
+              name="close"
+              tap={() => show(false)}
+            />
+          </View>
+          <ScrollView contentContainerStyle={{ gap: 12, paddingBottom: 20 }}>
+            <Text style={s.place}>
+              {guideNames[props.mode]} · {g.target.name}
+            </Text>
+            <Text style={s.note}>
+              {isTransit(props.mode) ? transitNotice : roadNotice}
+            </Text>
+            {g.rides?.map((r, i) => (
+              <View
+                key={i}
+                style={[s.ride, r.active && { backgroundColor: '#E8F0DB' }]}
+              >
+                <Text style={s.meta}>
+                  {r.walk} · {r.direction}
+                </Text>
+                <Text style={s.place}>{r.line}</Text>
+                <Text style={s.summary}>{r.stops}</Text>
+              </View>
+            ))}
+            {!!g.lastWalk && (
+              <Text style={s.summary}>
+                도보 {distance(g.lastWalk)} → {g.target.name}
+              </Text>
+            )}
+            {!!g.shortfall && <Text style={s.note}>{g.shortfall}</Text>}
+            {g.external && (
+              <Text
+                accessibilityRole="link"
+                onPress={() => tapExternal(g.external!)}
+                style={s.external}
+              >
+                카카오맵에 출발·도착지 보내기 ↗
+              </Text>
+            )}
+            <Text style={s.note}>© OpenStreetMap 기여자</Text>
+          </ScrollView>
+          <Pressable
+            accessibilityRole="button"
+            style={s.primary}
+            onPress={choose}
+          >
+            <Text style={s.primaryLabel}>이동 수단 변경</Text>
+          </Pressable>
+        </View>
+      )}
+    </View>
+  );
+}
 
 const s = StyleSheet.create({
+  sheet: { flex: 1, backgroundColor: '#FFFDF9', gap: 10 },
   page: { flex: 1, backgroundColor: '#FFFDF9' },
-  body: { paddingHorizontal: 16, paddingBottom: 10 },
-  toolbar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 19,
-    paddingVertical: 14,
-    gap: 14,
+  grow: { flex: 1, minWidth: 0 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  meta: { color: '#52675E', fontSize: 13, fontWeight: '600', marginBottom: 3 },
+  title: {
+    fontSize: 27,
+    fontWeight: '800',
+    color: '#17302A',
+    letterSpacing: -0.6,
   },
-  title: { fontWeight: '800', fontSize: 21, color: '#17302A' },
-  hint: { fontSize: 13, color: '#4C665F', lineHeight: 19 },
-  toggle: {
-    minHeight: 54,
-    minWidth: 62,
-    gap: 4,
+  options: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+  },
+  option: {
+    borderWidth: 1,
+    borderColor: '#E0E6DF',
+    backgroundColor: 'white',
+    borderRadius: 18,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  chosen: { backgroundColor: '#173E35', borderColor: '#173E35' },
+  choiceName: {
+    color: '#173E35',
+    fontSize: 16,
+    fontWeight: '700',
+    letterSpacing: -0.4,
+  },
+  note: { color: '#52675E', fontSize: 14, lineHeight: 21 },
+  icon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#EEF2EB',
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 18,
-    backgroundColor: '#F5F1E8',
   },
-  toggleLabel: { fontSize: 11, fontWeight: '700', color: '#173E35' },
-  banner: {
-    flexDirection: 'row',
-    gap: 16,
-    padding: 18,
-    minHeight: 100,
-    alignItems: 'center',
+  darkIcon: { backgroundColor: '#315B50' },
+  primary: {
     backgroundColor: '#173E35',
-    borderRadius: 22,
-    marginBottom: 12,
+    borderRadius: 28,
+    minHeight: 48,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
   },
-  arrow: { color: '#D7EA8A', fontSize: 52, fontWeight: '800' },
-  ahead: { color: '#D7EA8A', fontSize: 22, fontWeight: '800' },
-  instruction: {
-    fontSize: 21,
-    lineHeight: 29,
+  primaryLabel: { color: 'white', fontSize: 16, fontWeight: '800' },
+  float: {
+    position: 'absolute',
+    left: 12,
+    right: 12,
+    shadowOpacity: 0.2,
+    shadowRadius: 10,
+    shadowColor: '#132A1A',
+    shadowOffset: { width: 0, height: 4 },
+  },
+  banner: { padding: 16, backgroundColor: '#123D33', borderRadius: 22 },
+  sideBanner: { padding: 12, borderRadius: 16 },
+  arrow: { color: '#D7EA8A', fontSize: 48, fontWeight: '800' },
+  ahead: {
+    fontSize: 28,
     fontWeight: '800',
+    color: '#D7EA8A',
+    letterSpacing: -0.8,
+  },
+  turn: {
+    fontSize: 21,
+    fontWeight: '800',
+    lineHeight: 27,
     color: 'white',
+    letterSpacing: -0.5,
   },
-  now: {
-    color: '#173E35',
-    fontSize: 15,
-    lineHeight: 22,
-    marginBottom: 12,
-    fontWeight: '600',
-  },
+  now: { fontSize: 13, color: '#D5E5DA', marginTop: 6 },
   source: {
-    alignSelf: 'flex-end',
-    fontSize: 12,
-    color: '#35584C',
-    textDecorationLine: 'underline',
-    marginTop: -10,
-    paddingBottom: 12,
+    position: 'absolute',
+    paddingVertical: 6,
+    paddingHorizontal: 8,
+    color: '#224D40',
+    fontSize: 11,
+    fontWeight: '600',
+    borderRadius: 10,
+    overflow: 'hidden',
+    backgroundColor: '#FFFDFAEB',
+  },
+  dock: {
+    paddingTop: 12,
+    paddingRight: 14,
+    backgroundColor: '#FFFDF9',
+    gap: 10,
+  },
+  place: {
+    fontSize: 19,
+    fontWeight: '800',
+    color: '#17302A',
+    letterSpacing: -0.4,
   },
   metrics: {
     flexDirection: 'row',
-    paddingVertical: 15,
-    paddingHorizontal: 5,
-    backgroundColor: '#F5F1E8',
-    borderRadius: 18,
-  },
-  metric: { flex: 1, gap: 3, alignItems: 'center' },
-  figure: {
-    fontWeight: '800',
-    fontSize: 16,
-    fontVariant: ['tabular-nums'],
-    textAlign: 'center',
-    color: '#17302A',
-  },
-  note: {
-    fontSize: 13,
-    lineHeight: 20,
-    color: '#4C665F',
-    marginTop: 12,
+    borderRadius: 16,
+    backgroundColor: '#F4F1E9',
+    paddingVertical: 11,
     paddingHorizontal: 4,
   },
-  action: {
-    backgroundColor: '#173E35',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 26,
-    padding: 16,
-    marginTop: 15,
+  metric: { flex: 1, gap: 3, alignItems: 'center', paddingHorizontal: 4 },
+  figure: {
+    fontSize: 18,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+    color: '#17302A',
+    letterSpacing: -0.45,
   },
-  actionLabel: { fontSize: 16, fontWeight: '800', color: 'white' },
-  close: {
+  hint: { fontSize: 12, color: '#52675E' },
+  summary: {
+    fontSize: 14,
+    lineHeight: 19,
+    fontWeight: '600',
+    color: '#33564B',
+  },
+  end: {
+    borderRadius: 24,
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
     justifyContent: 'center',
-    marginHorizontal: 16,
-    marginVertical: 8,
-    minHeight: 52,
-    borderRadius: 26,
-    backgroundColor: '#E8EFEB',
+    gap: 5,
+    backgroundColor: '#FCEBE5',
+    paddingHorizontal: 15,
   },
-  closeLabel: { fontSize: 17, fontWeight: '800', color: '#173E35' },
+  endLabel: { fontSize: 16, fontWeight: '700', color: '#963B2C' },
+  external: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#173E35',
+    textDecorationLine: 'underline',
+    paddingVertical: 10,
+  },
+  ride: { gap: 5, padding: 16, backgroundColor: '#F5F1E8', borderRadius: 16 },
 });

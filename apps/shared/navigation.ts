@@ -1,9 +1,77 @@
 import type {
   GeoPoint,
+  TransitMode,
+  TransitPlan,
   RoadLeg,
   RoadMode,
   RoutePoint,
 } from '@pathtrip/api-client';
+
+export type GuideMode = RoadMode | TransitMode;
+export const guideModes = [
+  'CAR',
+  'WALK',
+  'BICYCLE',
+  'BUS',
+  'SUBWAY',
+  'MIXED',
+] as const;
+export const guideNames: Record<GuideMode, string> = {
+  CAR: '자동차',
+  WALK: '도보',
+  BICYCLE: '자전거',
+  BUS: '도보 + 버스',
+  SUBWAY: '도보 + 지하철',
+  MIXED: '도보 + 버스 + 지하철',
+};
+export function isTransit(mode: GuideMode): mode is TransitMode {
+  return mode === 'BUS' || mode === 'SUBWAY' || mode === 'MIXED';
+}
+export function transitLink(
+  origin: GeoPoint,
+  target: GeoPoint & { name: string }
+) {
+  const point = (name: string, p: GeoPoint) =>
+    [
+      encodeURIComponent(name.replaceAll(',', ' ')),
+      p.latitude,
+      p.longitude,
+    ].join(',');
+  return (
+    'https://map.kakao.com/link/by/traffic/' +
+    point('현재 위치', origin) +
+    '/' +
+    point(target.name, target)
+  );
+}
+export function lineName(ride: TransitPlan['rides'][number]) {
+  return ride.mode === 'BUS' ? '버스 ' + ride.line : ride.line;
+}
+export function transitStages(plan: TransitPlan) {
+  return plan.rides.flatMap((ride, i) => {
+    const line = lineName(ride);
+    const direction = ride.direction + ' 방면';
+    const walk = plan.walks[i] ?? null;
+    return [
+      {
+        stop: ride.from,
+        text: ride.from.name + '에서 ' + line + ' 승차',
+        detail: direction,
+        action: '승차했어요',
+        walk,
+        riding: false,
+      },
+      {
+        stop: ride.to,
+        text: ride.to.name + '에서 하차',
+        detail: line + ' · ' + direction,
+        action: '하차했어요',
+        walk: null,
+        riding: true,
+      },
+    ];
+  });
+}
 
 export type Fix = GeoPoint & { accuracy: number | null; timestamp: number };
 export function usableFix(fix: Fix, now: number) {

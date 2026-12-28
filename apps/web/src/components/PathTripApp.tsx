@@ -64,7 +64,6 @@ import {
 } from './Icons';
 import { Guidance } from './Guidance';
 import { turnText } from '../../../shared/navigation';
-import { guidanceNotice } from '../../../shared/useGuidance';
 import { TravelMap } from './TravelMap';
 
 const API_BASE_URL =
@@ -1762,7 +1761,7 @@ function RouteView({
   );
   const mode =
     !isDemo && stops.length === recommendation.recommendedPlaces.length
-      ? recommendation.transportType
+      ? (recommendation.transportType ?? 'MIXED')
       : undefined;
   return (
     <div className="route-layout">
@@ -1819,10 +1818,11 @@ function RouteView({
               disabled={isBusy}
               onClick={() => setGuiding(0)}
             >
-              길안내 시작 <ArrowIcon />
+              길안내 · 이동 수단 선택 <ArrowIcon />
             </button>
             <p className="guide-note">
-              현재 위치 → {stops[0]?.name} · {guidanceNotice}
+              현재 위치 → {stops[0]?.name} · 구간마다 이동 수단을 바꿀 수
+              있어요.
             </p>
           </>
         )}

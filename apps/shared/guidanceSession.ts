@@ -3,7 +3,7 @@ import {
   type GeoPoint,
   type RoadLeg,
   type PathTripClient,
-  type RoadMode,
+  type TransitPlan,
 } from '@pathtrip/api-client';
 import {
   preparePath,
@@ -12,6 +12,9 @@ import {
   turnText,
   usableFix,
   type Progress,
+  type GuideMode,
+  isTransit,
+  transitStages,
   type Fix,
 } from './navigation';
 
@@ -27,9 +30,14 @@ export type Device = {
 export type Target = {
   tripId: number;
   placeId: number;
-  transportType: RoadMode;
+  transportType: GuideMode;
 };
 export type Snapshot = {
+  transit?: {
+    plan: TransitPlan;
+    stages: ReturnType<typeof transitStages>;
+    index: number;
+  };
   position?: GeoPoint;
   leg?: RoadLeg;
   progress?: Progress;
@@ -42,10 +50,10 @@ export const locationError =
   '위치를 확인할 수 없어요. 위치 서비스와 정확한 위치 권한을 확인해 주세요.';
 
 export function startGuidance(
-  api: Pick<PathTripClient, 'navigate'>,
+  api: Pick<PathTripClient, 'navigate' | 'transit'>,
   device: Device,
   target: Target,
-  publish: (state: Snapshot) => void,
+  emit: (state: Snapshot) => void,
   voice: boolean
 ) {
   const controller = new AbortController();
@@ -53,6 +61,10 @@ export function startGuidance(
   let removeWatch: (() => void) | undefined;
   let path: ReturnType<typeof preparePath> | undefined;
   let latest: Fix | undefined;
+  let transit: Snapshot['transit'];
+  function publish(state: Snapshot) {
+    emit(transit ? { ...state, transit } : state);
+  }
   let furthest = 0,
     misses = 0,
     lastReroute = -Infinity;
@@ -71,7 +83,11 @@ export function startGuidance(
     stopWatching();
     device.quiet();
     cue = undefined;
-    publish({ failed: true, message });
+    const position = latest && {
+      latitude: latest.latitude,
+      longitude: latest.longitude,
+    };
+    publish({ failed: true, message, ...(position ? { position } : {}) });
   };
   function announce(key: string, message: string) {
     cue = message;
@@ -112,6 +128,18 @@ export function startGuidance(
     signal.addEventListener('abort', clearDeadline, { once: true });
     try {
       const { tripId, placeId, transportType } = target;
+      if (isTransit(transportType)) {
+        const plan = await api.transit(
+          tripId,
+          { placeId, transportType, origin: position },
+          signal
+        );
+        if (signal.aborted) return;
+        fetching = false;
+        transit = { plan, index: 0, stages: transitStages(plan) };
+        setStage(0);
+        return;
+      }
       const leg = await api.navigate(
         tripId,
         { placeId, transportType, origin: position },
@@ -135,9 +163,54 @@ export function startGuidance(
       clearDeadline();
     }
   }
+  function setStage(index: number) {
+    if (
+      !transit ||
+      signal.aborted ||
+      index < 0 ||
+      index > transit.stages.length
+    )
+      return;
+    transit = { ...transit, index };
+    const stage = transit.stages[index];
+    const leg = stage ? stage.walk : transit.plan.walks.at(-1);
+    path = leg ? preparePath(leg) : undefined;
+    furthest = 0;
+    announced.clear();
+    cue = undefined;
+    device.quiet();
+    if (latest && usableFix(latest, Date.now())) update(latest);
+    else weakSignal();
+  }
+  function transitUpdate(fix: Fix, position: GeoPoint) {
+    const stage = transit!.stages[transit!.index];
+    if (!path) {
+      const message = stage?.text ?? '목적지 부근에 도착했어요';
+      publish({ position, message });
+      announce('stage', stage ? stage.detail + '. ' + message : message);
+      return;
+    }
+    const p = progress(path, fix, 'WALK', furthest);
+    const base = { position, leg: path.leg };
+    if (p.offRoute) {
+      const message =
+        '도보 경로와 떨어져 있어요. 출입구와 현재 위치를 확인하세요.';
+      publish({ ...base, message });
+      announce('off', message);
+      return;
+    }
+    furthest = Math.max(furthest, p.offset);
+    publish({ ...base, progress: p, updated: Date.now() });
+    if (p.arrived && stage) announce('board', stage.detail + '. ' + stage.text);
+    else {
+      const spoken = spokenCue(p, 'WALK');
+      announce(spoken.key, spoken.text);
+    }
+  }
   function update(fix: Fix) {
     const position = { latitude: fix.latitude, longitude: fix.longitude };
-    if (!path) {
+    if (transit) return transitUpdate(fix, position);
+    if (!path || isTransit(target.transportType)) {
       void route(position);
       return;
     }
@@ -205,6 +278,9 @@ export function startGuidance(
     })
     .catch(() => fail(locationError));
   return {
+    moveStage(delta: number) {
+      if (transit) setStage(transit.index + delta);
+    },
     setVoice(enabled: boolean) {
       voice = enabled;
       if (!enabled) device.quiet();

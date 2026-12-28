@@ -118,7 +118,7 @@ test('정확도가 낮거나 오래된 위치는 길안내에 쓰지 않는다',
 });
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
-function session(navigate = async () => leg) {
+function session(navigate = async () => leg, transportType = 'WALK') {
   const calls = [],
     spoken = [],
     states = [];
@@ -127,6 +127,10 @@ function session(navigate = async () => leg) {
     removed = 0;
   const controller = startGuidance(
     {
+      transit: (...args) => {
+        calls.push(['transit', ...args]);
+        return navigate(...args);
+      },
       navigate: (...args) => {
         calls.push(args);
         return navigate(...args);
@@ -143,7 +147,7 @@ function session(navigate = async () => leg) {
       },
       quiet() {},
     },
-    { tripId: 3, placeId: 5, transportType: 'WALK' },
+    { tripId: 3, placeId: 5, transportType },
     (s) => states.push(s),
     true
   );
@@ -255,4 +259,157 @@ test('지나온 방향은 현재 도로명으로 표시하고 다음 회전만 �
     '구월로115번길'
   );
   assert.equal(nav.turnText('주안로(으)로 계속 이동'), '주안로 따라 이동');
+});
+
+test('자동차·도보·자전거 선택은 해당 도로 프로필로만 길찾기를 요청한다', async () => {
+  for (const mode of ['CAR', 'WALK', 'BICYCLE']) {
+    const s = session(undefined, mode);
+    s.emit(fix());
+    await flush();
+    s.controller.close();
+    assert.equal(s.calls.length, 1);
+    assert.equal(s.calls[0][1].transportType, mode);
+  }
+});
+const start = { name: '정류장', latitude: 37, longitude: 126 };
+const transfer = { name: '환승역', latitude: 37, longitude: 126.01 };
+const end = { name: '도착역', latitude: 37, longitude: 126.02 };
+const bus = {
+  mode: 'BUS',
+  from: start,
+  to: transfer,
+  line: '25',
+  direction: '환승역',
+};
+const subway = {
+  mode: 'SUBWAY',
+  from: transfer,
+  to: end,
+  line: '2호선',
+  direction: '종점',
+};
+test('혼합 안내는 승하차를 확인한 뒤 다음 구간으로 넘어가고 이전 구간으로 돌아갈 수 있다', async (t) => {
+  const s = session(
+    async () => ({ rides: [bus, subway], walks: [leg, null, leg] }),
+    'MIXED'
+  );
+  t.after(() => s.controller.close());
+  s.emit(fix());
+  await flush();
+  const latest = () => s.states.at(-1);
+  assert.equal(s.calls.length, 1);
+  assert.equal(s.calls[0][0], 'transit');
+  assert.equal(s.calls[0][2].transportType, 'MIXED');
+  assert.equal(latest().leg, leg);
+  assert.ok(latest().progress);
+  assert.equal(latest().transit.index, 0);
+  s.controller.moveStage(1);
+  assert.equal(latest().progress, undefined);
+  assert.equal(latest().leg, undefined);
+  assert.match(latest().message, /환승역에서 하차/);
+  s.emit({ ...fix(), accuracy: 90 });
+  assert.match(latest().message, /GPS/);
+  s.controller.moveStage(1);
+  assert.equal(latest().transit.index, 2);
+  s.emit(fix());
+  assert.match(latest().message, /2호선 승차/);
+  assert.equal(latest().leg, undefined);
+  s.controller.moveStage(-1);
+  assert.equal(latest().transit.index, 1);
+  for (let i = 0; i < 4; i++) s.controller.moveStage(1);
+  assert.equal(latest().transit.index, 4);
+  assert.equal(latest().leg, leg);
+  assert.equal(s.calls.length, 1);
+});
+test('버스와 지하철은 자동차 길안내로 대체하지 않고 취소 시 늦은 노선 응답도 버린다', async () => {
+  for (const mode of ['BUS', 'SUBWAY']) {
+    const pending = Promise.withResolvers();
+    const s = session(() => pending.promise, mode);
+    s.emit(fix());
+    await flush();
+    assert.equal(s.calls[0][0], 'transit');
+    assert.equal(s.calls[0][2].transportType, mode);
+    const previous = s.states.length;
+    s.controller.close();
+    pending.resolve({ rides: [bus], walks: [leg, leg] });
+    await flush();
+    assert.equal(s.states.length, previous);
+    assert.equal(s.removed(), 1);
+  }
+});
+test('카카오 대중교통 링크는 선택한 출발점과 목적지만 인코딩한다', () => {
+  const link = nav.transitLink(start, { ...end, name: '공원/정문?x=1#지도' });
+  const url = new URL(link);
+  assert.equal(url.origin, 'https://map.kakao.com');
+  assert.ok(url.pathname.startsWith('/link/by/traffic/'));
+  assert.equal(url.pathname.split('/').length, 6);
+  assert.equal(url.search + url.hash, '');
+  assert.ok(link.endsWith(',37,126.02'));
+});
+
+test('출발 전 수단 선택과 다음 장소 확인 중에는 GPS가 시작되지 않고 음성 설정을 유지한다', () => {
+  const state = [];
+  let index = 0;
+  const { useGuideSetup } = load('useGuidance', {
+    react: {
+      useState(initial) {
+        const slot = index++;
+        if (!(slot in state)) state[slot] = initial;
+        return [
+          state[slot],
+          (v) => {
+            state[slot] = v;
+          },
+        ];
+      },
+    },
+    './navigation': nav,
+    './guidanceSession': {
+      startGuidance: () => assert.fail('시작 버튼 확인 전 GPS 요청'),
+    },
+  });
+  const props = {
+    mode: 'CAR',
+    places: [{ id: 1 }, { id: 2 }],
+    index: 0,
+    onNext: () => {
+      props.index++;
+    },
+  };
+  const render = () => {
+    index = 0;
+    return useGuideSetup(props);
+  };
+  assert.equal(render().started, false);
+  render().select('MIXED');
+  assert.equal(render().mode, 'MIXED');
+  assert.equal(render().started, false);
+  render().start();
+  assert.equal(render().started, true);
+  render().setVoice(false);
+  render().choose();
+  assert.equal(render().started, false);
+  render().select('WALK');
+  render().start();
+  render().next();
+  assert.equal(render().target.id, 2);
+  assert.equal(render().started, false);
+  assert.equal(render().mode, 'WALK');
+  assert.equal(render().voice, false);
+});
+
+test('위치 약화와 앱 종료 시 궤적을 저장하거나 경로 선택을 임의로 바꾸지 않는다', async () => {
+  const s = session(async () => ({ rides: [bus], walks: [leg, leg] }), 'BUS');
+  s.emit({ ...fix(), timestamp: Date.now() - 60000 });
+  assert.equal(s.calls.length, 0);
+  s.emit(fix());
+  await flush();
+  s.emit({ ...fix(), accuracy: 100 });
+  assert.equal(s.states.at(-1).position, undefined);
+  s.controller.close();
+  const size = s.states.length;
+  s.controller.moveStage(1);
+  s.emit(fix());
+  assert.equal(s.states.length, size);
+  assert.equal(s.calls.length, 1);
 });
