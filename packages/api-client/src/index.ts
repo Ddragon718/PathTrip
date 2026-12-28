@@ -12,6 +12,7 @@ export type PlaceCategory =
 export type PlacePriority = 'HIGH' | 'MEDIUM' | 'LOW';
 export type TransportType = 'CAR' | 'PUBLIC_TRANSIT' | 'BICYCLE' | 'WALK';
 export type OptimizationType =
+  | 'MANUAL'
   | 'DISTANCE'
   | 'TIME'
   | 'FOOD'
@@ -96,6 +97,7 @@ export interface Place {
 }
 
 export interface TripDetail extends Trip {
+  hasCustomOrder?: boolean;
   places: Place[];
 }
 
@@ -510,6 +512,15 @@ export const createPathTripClient = ({
           body: JSON.stringify({ places }),
         }
       ),
+    reorderPlaces: (
+      tripId: number,
+      previousPlaceIds: number[],
+      placeIds: number[]
+    ) =>
+      request<{ placeIds: number[] }>(`/api/v1/trips/${tripId}/places/order`, {
+        method: 'PUT',
+        body: JSON.stringify({ previousPlaceIds, placeIds }),
+      }),
     deletePlace: (placeId: number) =>
       request<void>(`/api/v1/places/${placeId}`, { method: 'DELETE' }),
     searchPlaces: (query: string, provider: MapProvider = 'KAKAO') =>

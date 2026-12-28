@@ -112,3 +112,22 @@ test('현재 위치는 유효한 좌표와 이동 수단, 목적지만 허용한
   ])
     assert.equal(navigationSchema.safeParse(input).success, false);
 });
+
+test('담은 순서대로 계산하면 우선순위나 최단 경로가 방문 순서를 바꾸지 않는다', async () => {
+  const ordered = [stops[2], stops[0], { ...stops[1], priority: 'HIGH' }];
+  const route = await planRoadTrip(ordered, start, 'CAR', 'MANUAL', path);
+  assert.deepEqual(
+    route.recommendedPlaces.map((p) => p.placeId),
+    [3, 1, 2]
+  );
+  assert.equal(route.totalMoveTimeSeconds, 271);
+  assert.equal(route.legs.length, 2);
+  const { legs, recommendedPlaces, ...totals } = route;
+  assert.ok(
+    saveRouteSchema.safeParse({
+      ...totals,
+      optimizationType: 'MANUAL',
+      places: recommendedPlaces.map(({ name, ...p }) => p),
+    }).success
+  );
+});

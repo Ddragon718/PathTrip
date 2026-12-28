@@ -118,7 +118,10 @@ export async function planRoadTrip(
   kind: OptimizationType,
   request: RoadRequest = roadRequest(mode, AbortSignal.timeout(15000))
 ) {
-  const order = await orderStops(initialSort(places, kind), kind, request);
+  const order =
+    kind === 'MANUAL'
+      ? places
+      : await orderStops(initialSort(places, kind), kind, request);
   const legs: RoadLeg[] = await pool(order.slice(1), (place, i) =>
     leg(request, order[i]!, place)
   );

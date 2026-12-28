@@ -6,6 +6,7 @@ import { placeController } from './place.controller.js';
 import {
   createPlaceSchema,
   batchPlaceSchema,
+  reorderPlacesSchema,
   placeIdParamsSchema,
   tripIdParamsSchema,
   updatePlaceSchema,
@@ -26,6 +27,12 @@ tripPlaceRouter.post(
   validate(tripIdParamsSchema, 'params'),
   validate(batchPlaceSchema),
   asyncHandler(placeController.createBatch)
+);
+tripPlaceRouter.put(
+  '/order',
+  validate(tripIdParamsSchema, 'params'),
+  validate(reorderPlacesSchema),
+  asyncHandler(placeController.reorder)
 );
 tripPlaceRouter.get(
   '/',

@@ -187,6 +187,7 @@ const categoryLabel: Record<PlaceCategory, string> = {
 };
 
 const optimizationLabel: Record<OptimizationType, string> = {
+  MANUAL: '담은 순서대로',
   DISTANCE: '짧은 거리',
   TIME: '빠른 이동',
   FOOD: '맛집 중심',
@@ -1254,7 +1255,9 @@ function TripWorkspace({
       isDemo && trip.id === 1 ? demoRecommendation : null
     );
   const [transport, setTransport] = useState<TransportType>('CAR');
-  const [optimization, setOptimization] = useState<OptimizationType>('TIME');
+  const [optimization, setOptimization] = useState<OptimizationType>(
+    trip.hasCustomOrder ? 'MANUAL' : 'TIME'
+  );
   const [isBusy, setIsBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const provider: MapProvider = 'KAKAO';

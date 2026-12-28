@@ -1,5 +1,8 @@
 import { z } from 'zod';
-import { coercedDatabaseIdSchema } from '../shared/schema.validator.js';
+import {
+  coercedDatabaseIdSchema,
+  databaseIdSchema,
+} from '../shared/schema.validator.js';
 import { googlePlaceIdSchema } from '../discovery/discovery.dto.js';
 
 const placeCategory = z.enum([
@@ -41,6 +44,25 @@ export const batchPlaceSchema = z.strictObject({
     .max(500),
 });
 export type BatchPlaceInput = z.infer<typeof batchPlaceSchema>;
+
+const placeIds = z
+  .array(databaseIdSchema)
+  .min(2)
+  .max(500)
+  .refine((ids) => new Set(ids).size === ids.length, '중복된 장소가 있어요.');
+export const reorderPlacesSchema = z
+  .strictObject({
+    previousPlaceIds: placeIds,
+    placeIds,
+  })
+  .refine(({ previousPlaceIds, placeIds }) => {
+    const current = new Set(previousPlaceIds);
+    return (
+      placeIds.length === current.size &&
+      placeIds.every((id) => current.has(id))
+    );
+  }, '모든 장소를 한 번씩 포함해 주세요.');
+export type ReorderPlacesInput = z.infer<typeof reorderPlacesSchema>;
 
 export const updatePlaceSchema = z
   .object({

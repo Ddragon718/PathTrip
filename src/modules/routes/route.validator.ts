@@ -40,6 +40,7 @@ export const recommendRouteSchema = z
       'CAFE',
       'TOUR',
       'PHOTO',
+      'MANUAL',
     ]),
   })
   .strict();
@@ -65,6 +66,7 @@ export const saveRouteSchema = z
       'CAFE',
       'TOUR',
       'PHOTO',
+      'MANUAL',
     ]),
     totalDistanceMeters: nonNegativeDatabaseIntegerSchema,
     transportType: roadMode.optional(),

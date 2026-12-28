@@ -86,6 +86,8 @@ export const tripService = {
     const withPlaces = trip as Trip & { places?: Place[] };
     return {
       ...serializeTrip(trip),
+      hasCustomOrder:
+        withPlaces.places?.some((p) => p.position != null) ?? false,
       places: await Promise.all(
         (withPlaces.places ?? []).map((place) => resolvePlaceData(place))
       ),

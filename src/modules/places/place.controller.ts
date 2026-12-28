@@ -39,6 +39,15 @@ export const placeController = {
     return sendSuccess(response, places);
   },
 
+  async reorder(request: Request, response: Response) {
+    const result = await placeService.reorder(
+      userIdFrom(request),
+      Number(request.params.tripId),
+      request.body
+    );
+    return sendSuccess(response, result);
+  },
+
   async detail(request: Request, response: Response) {
     const place = await placeService.detail(
       userIdFrom(request),

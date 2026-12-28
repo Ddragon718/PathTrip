@@ -7,6 +7,7 @@ import { placeRepository, type PlaceWriteData } from './place.repository.js';
 import type {
   BatchPlaceInput,
   CreatePlaceInput,
+  ReorderPlacesInput,
   UpdatePlaceInput,
 } from './place.validator.js';
 import { resolvePlaceData } from './place-data.js';
@@ -73,6 +74,27 @@ export const placeService = {
       addedCount,
       places: await Promise.all(places.map((place) => serializePlace(place))),
     };
+  },
+
+  async reorder(userId: number, tripId: number, input: ReorderPlacesInput) {
+    const trip = tripService.assertOwner(
+      await tripRepository.findById(tripId),
+      userId
+    );
+    if (trip.destinationType !== 'DOMESTIC')
+      throw new AppError(
+        400,
+        ERROR_CODE.INVALID_INPUT,
+        '국내 여행의 순서만 바꿀 수 있어요.'
+      );
+    if (!(await placeRepository.reorder(userId, tripId, input))) {
+      throw new AppError(
+        409,
+        ERROR_CODE.PLACE_ORDER_CHANGED,
+        '다른 곳에서 장소 목록이 변경됐어요. 여행을 다시 열고 순서를 확인해 주세요.'
+      );
+    }
+    return { placeIds: input.placeIds };
   },
 
   async list(userId: number, tripId: number) {

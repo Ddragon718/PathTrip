@@ -1397,3 +1397,10 @@ Query: `region`(1–100자, 필수), `category`(TOURIST_SPOT/RESTAURANT/CAFE/PHO
 | 503 | `MAP_USAGE_UNAVAILABLE` | 사용량 기록 실패. 외부 요청을 보내지 않음 |
 
 기존 응답의 `{ success: false, code, message }` 형식을 유지한다. Google 저장 장소 목록은 기존 `locationUnavailable` 처리로 해당 위치를 제외한다. 한도와 계정 설정은 [API 비용 보호](api-cost-protection.md)를 참고한다.
+
+### 담은 장소 순서와 수동 동선
+
+- `PUT /api/v1/trips/:tripId/places/order`는 로그인한 국내 여행 소유자 전용입니다. 본문 예시는 `{"previousPlaceIds":[11,12,15],"placeIds":[15,11,12]}`입니다. 변경 전·후 배열은 현재 장소 전체를 중복 없이 포함합니다(2~500곳). 성공 시 200과 `data.placeIds`를 반환합니다.
+- 추가와 동일한 여행 잠금과 활성 장소 잠금을 사용합니다. 이미 같은 결과면 재시도에 성공합니다. 목록 또는 순서가 달라지면 409 `PLACE_ORDER_CHANGED`로 중단하고 최신 여행을 다시 불러옵니다. 입력 오류와 해외 여행은 400 `INVALID_INPUT`, 미인증은 401 `UNAUTHORIZED`, 타인 소유는 403 `FORBIDDEN`, 없는 여행은 404 `TRIP_NOT_FOUND`입니다.
+- 여행 상세의 `hasCustomOrder`로 수동 정렬 여부를 확인합니다. 여행 상세·장소 목록·일괄 추가가 같은 순서를 반환합니다. 새 장소는 뒤에 붙습니다. 동선 추천·저장 시 `optimizationType: "MANUAL"`을 보내면 현재 순서로 이동 거리와 시간을 계산하거나 해당 결과를 저장합니다. 기존 최적화 옵션은 계속 사용할 수 있습니다.
+- 로컬 DB에서 마이그레이션과 빌드 후 `ALLOW_LOCAL_DB_TESTS=true node --test tests/integration/place-order.test.mjs`로 동시 변경과 저장 결과를 확인합니다. 임시 계정만 생성하고 정리합니다.

@@ -137,3 +137,20 @@ test('지도 API의 숫자가 아닌 좌표 응답은 거부한다', () => {
   });
   assert.equal(parsed.success, false);
 });
+
+test('순서 변경은 기존 장소 ID 전체의 순열만 허용한다', async () => {
+  const { reorderPlacesSchema: schema } =
+    await import('../../dist/modules/places/place.validator.js');
+  const check = (previousPlaceIds, placeIds) =>
+    schema.safeParse({ previousPlaceIds, placeIds }).success;
+  assert.ok(check([1, 2, 3], [3, 1, 2]));
+  for (const ids of [
+    [1, 2],
+    [1, 2, 2],
+    [2, 3, 4],
+    [0, 1, 2],
+    [1, 2, '3'],
+  ])
+    assert.equal(check([1, 2, 3], ids), false);
+  assert.equal(check([1, 1, 2], [1, 2]), false);
+});

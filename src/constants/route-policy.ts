@@ -7,6 +7,7 @@ export const TRANSPORT_SPEED_KMH = {
 
 export type TransportType = keyof typeof TRANSPORT_SPEED_KMH;
 export type OptimizationType =
+  | 'MANUAL'
   | 'DISTANCE'
   | 'TIME'
   | 'FOOD'
@@ -96,13 +97,9 @@ export const recommendRoute = (
     throw new Error('At least two places are required');
   }
 
-  const ordered: RoutablePlace[] = [];
-  const remaining = initialSort(places, optimizationType);
-  const first = remaining.shift();
-  if (!first) {
-    throw new Error('At least two places are required');
-  }
-  ordered.push(first);
+  const manual = optimizationType === 'MANUAL';
+  const remaining = manual ? [] : initialSort(places, optimizationType);
+  const ordered = manual ? places : [remaining.shift()!];
 
   while (remaining.length > 0) {
     const current = ordered[ordered.length - 1];

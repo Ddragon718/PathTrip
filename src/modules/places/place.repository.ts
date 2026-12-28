@@ -3,7 +3,12 @@ import { prisma } from '../../lib/prisma.js';
 
 import { ERROR_CODE } from '../../constants/error-code.js';
 import { AppError } from '../../utils/AppError.js';
-import type { BatchPlaceInput } from './place.validator.js';
+import type { BatchPlaceInput, ReorderPlacesInput } from './place.validator.js';
+
+export const placeOrder = [
+  { position: 'asc' as const },
+  { id: 'asc' as const },
+];
 
 function identity(place: {
   name: string;
@@ -85,15 +90,42 @@ export const placeRepository = {
         });
       return {
         addedCount: pending.length,
-        places: await tx.place.findMany({ where, orderBy: { id: 'asc' } }),
+        places: await tx.place.findMany({ where, orderBy: placeOrder }),
       };
+    });
+  },
+
+  reorder(userId: number, tripId: number, input: ReorderPlacesInput) {
+    return prisma.$transaction(async (tx) => {
+      // Use the same trip lock as batch additions. Lock live rows against deletion.
+      const trip = await tx.$queryRaw<{ id: number }[]>`
+        SELECT id FROM trips WHERE id=${tripId} AND user_id=${userId}
+          AND deleted_at IS NULL AND destination_type='DOMESTIC' FOR UPDATE`;
+      if (!trip.length) return false;
+      const current = await tx.$queryRaw<{ id: number }[]>`
+        SELECT id FROM places WHERE trip_id=${tripId} AND deleted_at IS NULL
+        ORDER BY position ASC NULLS LAST, id ASC FOR UPDATE`;
+      if (
+        current.length !== input.previousPlaceIds.length ||
+        current.some((p, i) => p.id !== input.previousPlaceIds[i])
+      ) {
+        return (
+          current.length === input.placeIds.length &&
+          current.every((p, i) => p.id === input.placeIds[i])
+        );
+      }
+      await tx.$executeRaw`
+        UPDATE places AS p SET position = ordered.pos::integer, updated_at = NOW()
+        FROM unnest(${input.placeIds}::integer[]) WITH ORDINALITY AS ordered(id, pos)
+        WHERE p.trip_id=${tripId} AND p.deleted_at IS NULL AND p.id = ordered.id`;
+      return true;
     });
   },
 
   findManyByTrip(tripId: number) {
     return prisma.place.findMany({
       where: { tripId, deletedAt: null },
-      orderBy: [{ priority: 'asc' }, { id: 'asc' }],
+      orderBy: placeOrder,
     });
   },
 

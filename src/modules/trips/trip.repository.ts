@@ -1,5 +1,6 @@
 import type { Prisma, DestinationType, MapPreference } from '@prisma/client';
 import { prisma } from '../../lib/prisma.js';
+import { placeOrder } from '../places/place.repository.js';
 
 export const tripRepository = {
   create(data: {
@@ -36,7 +37,7 @@ export const tripRepository = {
             include: {
               places: {
                 where: { deletedAt: null },
-                orderBy: { id: 'asc' as const },
+                orderBy: placeOrder,
               },
             },
           }
