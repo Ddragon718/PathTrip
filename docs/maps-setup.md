@@ -74,9 +74,26 @@ npm run dev
 npm run dev:web
 ```
 
-시뮬레이터의 기본 주소는 API `http://localhost:3113`, 지도 웹 `http://localhost:3000`입니다.
-실제 iPhone의 localhost는 Mac이 아니므로 두 주소를 접근 가능한 Mac LAN 주소로 바꿉니다.
-배포 앱에서는 두 주소 모두 HTTPS 운영 주소를 사용합니다.
+시뮬레이터의 기본 주소는 API `http://localhost:3113`, 지도 웹 `http://localhost:3000`입니다. 배포 앱에서는 두 주소 모두 HTTPS 운영 주소를 사용합니다.
+
+### iPhone 지도용 로컬 주소
+
+테스트 중에는 Mac 이름을 유지하고 Bonjour로 `pathtrip.local`을 알립니다. Mac과 iPhone을 같은 신뢰할 수 있는 로컬 네트워크에 연결합니다.
+
+1. 웹 서버를 `127.0.0.1:3000`에서 실행합니다. `npm run dev:web`이 모든 인터페이스를 점유한다면 대신 저장소 루트에서 `npm run dev --workspace @pathtrip/web -- --hostname 127.0.0.1`을 사용합니다.
+2. 카카오 JavaScript SDK 도메인에 기존 `http://localhost:3000`을 유지하고 `http://pathtrip.local:3000`을 추가합니다. 호스트 끝에 점을 붙이지 않습니다.
+3. 별도 터미널에서 `npm run maps:iphone`을 실행합니다. 기본 인터페이스는 `en0`입니다. 다른 인터페이스를 쓸 때는 `npm run maps:iphone -- en1`처럼 지정합니다. 주소가 등록되면 iPhone Safari로 `http://pathtrip.local:3000`을 열어 지도를 확인합니다.
+4. iPhone 테스트 빌드에 `EXPO_PUBLIC_MAP_WEB_BASE_URL=http://pathtrip.local:3000`을 전달하고 앱을 다시 빌드해 설치합니다. 이 주소는 국내 지도 화면과 지도 스크립트만 제공합니다. 로그인과 여행 저장에는 별도로 접근 가능한 기존 3113번 API 주소를 사용합니다.
+
+이 Mac에서만 Xcode 실기기 실행 주소를 유지하려면 Git에서 제외된 `apps/mobile/ios/.xcode.env.local`의 기존 설정 아래에 다음을 추가합니다. 시뮬레이터, 아카이브, 직접 지정한 지도 빌드 설정은 유지합니다.
+
+```sh
+if [ "$PLATFORM_NAME" = "iphoneos" ] && [ "$ACTION" = "build" ] && [ -z "$EXPO_PUBLIC_MAP_WEB_BASE_URL" ]; then
+  export EXPO_PUBLIC_MAP_WEB_BASE_URL="http://pathtrip.local:3000"
+fi
+```
+
+네트워크나 Mac의 IP가 바뀌면 명령을 다시 실행합니다. 테스트를 마친 뒤 해당 터미널에서 `Ctrl+C`를 누르면 지도 공유와 Bonjour 등록이 함께 종료됩니다.
 
 실기기에서 장소는 검색되지만 지도가 뜨지 않으면 다음을 확인합니다.
 

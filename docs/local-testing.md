@@ -66,7 +66,7 @@ npm run build --workspace @pathtrip/api-client
 ### 1. 무료 개인 팀으로 설치
 
 1. 신뢰하는 네트워크에 Mac과 iPhone을 연결합니다. 로컬 HTTP 테스트에는 전용 테스트 계정과 테스트 데이터만 사용합니다. API와 [지도 웹 화면](maps-setup.md)을 실행하고, 필요한 포트만 해당 기기에서 접근할 수 있게 합니다. DB는 Mac 안에서만 접근하도록 유지합니다.
-2. 빌드 전에 `EXPO_PUBLIC_API_BASE_URL`과 `EXPO_PUBLIC_MAP_WEB_BASE_URL`에 iPhone에서 접속 가능한 주소를 지정합니다. 예를 들어 `http://my-mac.local:3113`과 `http://my-mac.local:3000`입니다. 카카오 JavaScript 키의 허용 도메인에 실제 지도 웹 주소를 등록합니다. Google 요청과 추가 유료 사용은 끈 상태로 유지합니다.
+2. [실기기 지도 연결](maps-setup.md#iphone-지도용-로컬-주소)에 따라 `npm run maps:iphone`을 실행합니다. 실기기 빌드에는 `EXPO_PUBLIC_MAP_WEB_BASE_URL=http://pathtrip.local:3000`을 지정합니다. `EXPO_PUBLIC_API_BASE_URL`은 기존에 허용한 API 주소(3113번 포트)를 유지합니다. Google 요청과 추가 유료 사용은 끈 상태로 유지합니다.
 3. Xcode에서 `apps/mobile/ios/PathTrip.xcworkspace`를 열고 PathTrip 타깃의 자동 서명과 본인의 Personal Team을 선택합니다. USB로 연결한 iPhone의 페어링과 개발자 모드를 확인합니다. 기기와 팀 정보는 커밋하지 않습니다.
 4. 실제 iPhone을 실행 대상으로 선택해 Release 구성으로 빌드하고 설치합니다. 처음 실행할 때 개발자를 신뢰하라는 안내가 나오면 설정 → 일반 → VPN 및 기기 관리에서 본인 계정과 앱 이름을 확인합니다. [Apple 개인 팀 프로파일](https://developer.apple.com/kr/help/account/basics/about-your-developer-account/)은 발급 후 7일이 지나면 다시 빌드하고 설치해야 합니다.
 5. Mac 서버에 연결할 때 iOS의 [로컬 네트워크 권한](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy)을 허용합니다. 연결 실패 시 iPhone의 Safari에서 API 주소 뒤에 `/health`를 붙여 확인하고, 앱 권한과 지도 웹 주소를 각각 확인합니다. 테스트가 끝나면 임시 LAN 접근을 종료합니다.
