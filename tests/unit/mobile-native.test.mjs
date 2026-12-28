@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 
@@ -6,6 +7,19 @@ const require = createRequire(import.meta.url);
 const {
   updateAppDelegate,
 } = require('../../apps/mobile/plugins/withSceneLifecycle.cjs');
+
+test('Expo와 iOS 실기기 빌드는 같은 로컬 네트워크 권한 안내를 사용한다', () => {
+  const { infoPlist } = require('../../apps/mobile/app.json').expo.ios;
+  const native = readFileSync(
+    new URL('../../apps/mobile/ios/PathTrip/Info.plist', import.meta.url),
+    'utf8'
+  );
+  const description = native.match(
+    /<key>NSLocalNetworkUsageDescription<\/key>\s*<string>([^<]+)<\/string>/
+  )?.[1];
+  assert.ok(description?.trim());
+  assert.equal(description, infoPlist.NSLocalNetworkUsageDescription);
+});
 
 const legacy = `class AppDelegate: ExpoAppDelegate {
   var window: UIWindow?

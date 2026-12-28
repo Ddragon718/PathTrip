@@ -7,7 +7,7 @@
 - [API 명세](api-spec.md)
 - [ERD](erd.md)
 - [개발 컨벤션](conventions.md)
-- [로컬 계정과 로그인 테스트](local-testing.md)
+- [로컬 계정, iPhone 실기기 테스트와 유료 등록 전 출시 기준](local-testing.md)
 - [카카오·Google 지도 연결 및 검증](maps-setup.md)
 - [의존성 보안 검증과 남은 항목](dependency-security.md)
 

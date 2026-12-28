@@ -1,4 +1,4 @@
-# 로컬 로그인 테스트
+# 로컬 로그인과 iPhone 실기기 테스트
 
 ## 계정 준비
 
@@ -40,6 +40,34 @@ npm run build --workspace @pathtrip/api-client
 
 계정·비밀번호·토큰·DB 데이터·로그는 커밋하지 않습니다. DB 마이그레이션과
 생성 스크립트, 관련 검증 코드는 함께 커밋합니다.
+
+## 국내 서비스 출시 전 iPhone 검증 계획
+
+### 1. 무료 개인 팀으로 설치
+
+1. 신뢰하는 네트워크에 Mac과 iPhone을 연결합니다. 로컬 HTTP 테스트에는 전용 테스트 계정과 테스트 데이터만 사용합니다. API와 [지도 웹 화면](maps-setup.md)을 실행하고, 필요한 포트만 해당 기기에서 접근할 수 있게 합니다. DB는 Mac 안에서만 접근하도록 유지합니다.
+2. 빌드 전에 `EXPO_PUBLIC_API_BASE_URL`과 `EXPO_PUBLIC_MAP_WEB_BASE_URL`에 iPhone에서 접속 가능한 주소를 지정합니다. 예를 들어 `http://my-mac.local:3113`과 `http://my-mac.local:3000`입니다. 카카오 JavaScript 키의 허용 도메인에 실제 지도 웹 주소를 등록합니다. Google 요청과 추가 유료 사용은 끈 상태로 유지합니다.
+3. Xcode에서 `apps/mobile/ios/PathTrip.xcworkspace`를 열고 PathTrip 타깃의 자동 서명과 본인의 Personal Team을 선택합니다. USB로 연결한 iPhone의 페어링과 개발자 모드를 확인합니다. 기기와 팀 정보는 커밋하지 않습니다.
+4. 실제 iPhone을 실행 대상으로 선택해 Release 구성으로 빌드하고 설치합니다. 처음 실행할 때 개발자를 신뢰하라는 안내가 나오면 설정 → 일반 → VPN 및 기기 관리에서 본인 계정과 앱 이름을 확인합니다. [Apple 개인 팀 프로파일](https://developer.apple.com/kr/help/account/basics/about-your-developer-account/)은 발급 후 7일이 지나면 다시 빌드하고 설치해야 합니다.
+5. Mac 서버에 연결할 때 iOS의 [로컬 네트워크 권한](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy)을 허용합니다. 연결 실패 시 iPhone의 Safari에서 API 주소 뒤에 `/health`를 붙여 확인하고, 앱 권한과 지도 웹 주소를 각각 확인합니다. 테스트가 끝나면 임시 LAN 접근을 종료합니다.
+
+Mac의 `localhost`에서만 지도가 보이고 카카오 SDK가 실기기 주소에 `401 domain mismatched`를 반환하면 [앱 → 플랫폼 키 → JavaScript 키 → JavaScript SDK 도메인](https://developers.kakao.com/docs/ko/app-setting/app)에서 실기기용 웹 주소를 확인합니다. API 주소와는 포트가 다릅니다. 기존 주소를 유지하고 테스트용 주소만 추가한 뒤 지도를 다시 엽니다.
+
+### 2. 결제 전에 확인할 항목
+
+실기기에서 확인한 결과만 기록합니다. 실패하면 앱 버전, iOS 버전, 재현 순서, 기대한 결과와 실제 동작을 남기고 같은 조건에서 수정 후 재검증합니다. 위치 좌표, 계정 정보, 기기 식별자는 기록하지 않습니다.
+
+- [ ] **설치와 로그인** — 첫 실행, 잘못된 비밀번호, 정상 로그인, 종료 후 재실행, 로그아웃과 다른 계정의 여행 접근 차단을 확인합니다.
+- [ ] **국내 여행** — 여행을 만들고 관광·맛집·카페·사진·숙소·기타 추천과 검색을 확인합니다. 장소 두 곳을 담고 카카오 지도 이동·확대, 마커, 방문 순서, 웹과 앱의 저장 결과를 비교합니다.
+- [ ] **방문자 추천** — 현재 시·군·구와 화면의 인증 지역을 비교합니다. 동의 전 위치 요청이 없는지 확인하고, 직접 동의한 경우에만 [방문 인증](visitor-recommendations.md)을 진행합니다. 위치 권한 거부·재허용, 낮은 정확도, 다른 지역, 인증 성공, 테스트 글 등록·조회·삭제를 확인합니다. 24시간 후 만료와 등록 차단도 확인합니다.
+- [ ] **조작과 복구** — 가벼운 탭, 햅틱, 스크롤 중 오작동, 연속 탭 중복 저장, 키보드 가림, 작은 화면과 VoiceOver를 확인합니다. 로컬 네트워크 거부·재허용, 연결 끊김, 서버 오류 후 재시도까지 검증합니다.
+- [ ] **운영 준비** — API와 지도 웹을 HTTPS로 설정한 빌드에서 재검증합니다. 로컬 주소와 테스트 계정을 배포 설정에서 제외하고 카카오 도메인·쿼터, DB 백업 복구, 개인정보 처리방침과 위치 사용 안내를 점검합니다.
+- [ ] **심사 준비** — 앱 내 계정 삭제와 방문자 글 필터링·신고 처리·사용자 차단·연락처 제공을 구현하고 검증합니다. [앱 심사 지침 1.2 및 5.1.1](https://developer.apple.com/kr/app-store/review/guidelines/)을 확인하고 스크린샷, 지원 URL, 심사용 계정과 설명을 준비합니다.
+
+### 3. 유료 등록과 배포 시점
+
+위 항목과 `npm test`, `npm run build:clients`를 통과하고 앱 종료·데이터 유실·권한 문제·핵심 기능 실패가 남지 않은 시점을 유료 등록 검토 기준으로 삼습니다. 남은 경미한 문제는 영향과 대응 계획을 기록합니다.
+사용자가 비용과 일정을 확인한 뒤 [Apple Developer Program](https://developer.apple.com/kr/help/account/membership/programs-overview)에 등록합니다. 이후 배포용 서명과 TestFlight 검증을 진행하고 심사 승인 후 최종 확인을 거쳐 수동으로 출시합니다.
 
 ## 국내 서비스 전환 검증 (2026-12-03)
 
