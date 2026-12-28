@@ -1,5 +1,9 @@
 'use client';
 import { useAuthForm, passwordHint } from '../../../shared/useAuthForm';
+import {
+  archiveTitle,
+  archiveDescription,
+} from '../../../shared/travelArchive';
 import { MyPage } from './MyPage';
 import { avatarText } from '../../../shared/useMyPage';
 import { PlaceExplorer } from './PlaceExplorer';
@@ -1194,19 +1198,30 @@ function TripWorkspace({
           onProfile={onProfile}
           onLogout={onLogout}
         />
-        <section className="workspace page-shell">
-          <button className="back-link" onClick={onBack}>
-            <BackIcon /> 모든 여행
-          </button>
+        <section className="workspace page-shell archive">
+          <div className="archive-header">
+            <button className="back-link" onClick={onBack}>
+              <BackIcon /> 내 여행
+            </button>
+            <span>해외 여행 · 보관함</span>
+          </div>
           <h1>{trip.title}</h1>
-          <p>
-            현재는 국내 여행을 먼저 운영하고 있어요. 해외 여행의 저장된 장소는
-            보관되며, 검색과 지도는 준비 중입니다.
-          </p>
-          {trip.places.map((place) => (
-            <article className="discovery-card" key={place.id}>
-              <h3>{place.name}</h3>
-              <p>{place.address}</p>
+          <div className="archive-info">
+            <MapIcon />
+            <div>
+              <strong>{archiveTitle(trip.places.length)}</strong>
+              <p>{archiveDescription}</p>
+            </div>
+          </div>
+          <h2>저장한 장소 · {trip.places.length}</h2>
+          {!trip.places.length && <p>이 여행에는 저장한 장소가 없어요.</p>}
+          {trip.places.map((place, i) => (
+            <article key={place.id}>
+              <b>{i + 1}</b>
+              <div>
+                <strong>{place.name}</strong>
+                {place.address && <p>{place.address}</p>}
+              </div>
             </article>
           ))}
         </section>

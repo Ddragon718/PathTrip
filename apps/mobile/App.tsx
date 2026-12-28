@@ -15,7 +15,8 @@ import {
   type TripDetail,
   type User,
 } from '@pathtrip/api-client';
-import { MyPage } from './components/MyPage';
+import { MyPage, TravelBack } from './components/MyPage';
+import { archiveTitle, archiveDescription } from '../shared/travelArchive';
 import { avatarText } from '../shared/useMyPage';
 import { useAuthForm, passwordHint } from '../shared/useAuthForm';
 import DateTimePicker from './components/AppDatePicker';
@@ -896,19 +897,40 @@ function TripScreen({
   if (trip.destinationType === 'INTERNATIONAL')
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: palette.cream }}>
-        <ScrollView contentContainerStyle={styles.tripContent}>
-          <Pressable accessibilityRole="button" onPress={onBack}>
-            <Text style={styles.mapSettingsText}>‹ 모든 여행</Text>
-          </Pressable>
-          <Text style={styles.tripListTitle}>{trip.title}</Text>
-          <Text style={styles.mapHelpText}>
-            현재는 국내 여행을 먼저 운영하고 있어요. 해외 여행의 저장된 장소는
-            보관되며, 검색과 지도는 준비 중입니다.
+        <View style={styles.archiveHeader}>
+          <TravelBack onPress={onBack} />
+          <Text style={styles.archiveBadge}>해외 여행 · 보관함</Text>
+        </View>
+        <ScrollView contentContainerStyle={styles.archiveContent}>
+          <Text accessibilityRole="header" style={styles.archiveTitle}>
+            {trip.title}
           </Text>
-          {trip.places.map((place) => (
-            <View key={place.id}>
-              <Text style={styles.tripListTitle}>{place.name}</Text>
-              <Text style={styles.mapHelpText}>{place.address}</Text>
+          <View style={styles.archiveNotice}>
+            <Ionicons name="bookmark" size={21} color={palette.forest} />
+            <View style={{ flex: 1, gap: 7 }}>
+              <Text style={styles.archiveStrong}>
+                {archiveTitle(trip.places.length)}
+              </Text>
+              <Text style={styles.archiveBody}>{archiveDescription}</Text>
+            </View>
+          </View>
+          <Text accessibilityRole="header" style={styles.archiveSubhead}>
+            저장한 장소 · {trip.places.length}
+          </Text>
+          {!trip.places.length && (
+            <Text style={styles.archiveBody}>
+              이 여행에는 저장한 장소가 없어요.
+            </Text>
+          )}
+          {trip.places.map((place, i) => (
+            <View key={place.id} style={styles.archiveLocation}>
+              <Text style={styles.archiveIndex}>{i + 1}</Text>
+              <View style={{ flex: 1, gap: 4 }}>
+                <Text style={styles.archiveStrong}>{place.name}</Text>
+                {place.address ? (
+                  <Text style={styles.archiveBody}>{place.address}</Text>
+                ) : null}
+              </View>
             </View>
           ))}
         </ScrollView>
@@ -2242,6 +2264,61 @@ const styles = StyleSheet.create({
   tabActive: { borderBottomColor: palette.orange },
   tabText: { color: palette.muted, fontSize: 12, fontWeight: '700' },
   tabTextActive: { color: palette.ink },
+  archiveHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+  },
+  archiveBadge: { color: palette.forestSoft, fontWeight: '700', fontSize: 14 },
+  archiveContent: { padding: 20, paddingBottom: 48, gap: 12 },
+  archiveTitle: {
+    color: palette.ink,
+    fontSize: 25,
+    fontWeight: '800',
+    marginBottom: 6,
+  },
+  archiveNotice: {
+    flexDirection: 'row',
+    gap: 11,
+    backgroundColor: '#E4ECD8',
+    borderRadius: 18,
+    padding: 17,
+  },
+  archiveStrong: {
+    color: palette.ink,
+    fontSize: 16,
+    fontWeight: '700',
+    lineHeight: 23,
+  },
+  archiveBody: { color: '#395449', fontSize: 14, lineHeight: 22 },
+  archiveSubhead: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: palette.ink,
+    marginTop: 16,
+    marginBottom: 2,
+  },
+  archiveLocation: {
+    padding: 16,
+    backgroundColor: palette.paper,
+    borderRadius: 16,
+    flexDirection: 'row',
+    gap: 13,
+  },
+  archiveIndex: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: palette.forest,
+    backgroundColor: palette.cream,
+    textAlign: 'center',
+    lineHeight: 32,
+    minWidth: 32,
+    height: 32,
+    borderRadius: 16,
+    overflow: 'hidden',
+  },
   tripContent: { paddingHorizontal: 16, paddingTop: 17 },
   placeCard: {
     minHeight: 95,
