@@ -56,6 +56,9 @@ import {
   SparkIcon,
   TrashIcon,
 } from './Icons';
+import { Guidance } from './Guidance';
+import { turnText } from '../../../shared/navigation';
+import { guidanceNotice } from '../../../shared/useGuidance';
 import { TravelMap } from './TravelMap';
 
 const API_BASE_URL =
@@ -1689,6 +1692,8 @@ function RouteView({
   onRecommend: () => void;
   onSave: () => void;
 }) {
+  const [guiding, setGuiding] = useState<number | null>(null);
+  const closeGuidance = useCallback(() => setGuiding(null), []);
   if (!recommendation)
     return (
       <div className="empty-state route-empty">
@@ -1706,19 +1711,32 @@ function RouteView({
         </button>
       </div>
     );
+  const stops = recommendation.recommendedPlaces.flatMap((item) =>
+    trip.places.filter((place) => place.id === item.placeId)
+  );
+  const mode =
+    !isDemo && stops.length === recommendation.recommendedPlaces.length
+      ? recommendation.transportType
+      : undefined;
   return (
     <div className="route-layout">
+      {mode && guiding !== null && (
+        <Guidance
+          api={api}
+          tripId={trip.id}
+          places={stops}
+          mode={mode}
+          index={guiding}
+          onNext={() => setGuiding(guiding + 1)}
+          onClose={closeGuidance}
+        />
+      )}
       <section className="route-map">
         <TravelMap
           provider="KAKAO"
           destination={trip.destinationType ?? 'DOMESTIC'}
           paths={routePaths(recommendation)}
-          points={recommendation.recommendedPlaces.flatMap((item) => {
-            const place = trip.places.find(
-              (place) => place.id === item.placeId
-            );
-            return place ? [place] : [];
-          })}
+          points={stops}
         />
       </section>
       <aside className="route-result">
@@ -1748,6 +1766,20 @@ function RouteView({
             <small>예상 이동</small>
           </span>
         </div>
+        {mode && (
+          <>
+            <button
+              className="button button-primary button-full"
+              disabled={isBusy}
+              onClick={() => setGuiding(0)}
+            >
+              길안내 시작 <ArrowIcon />
+            </button>
+            <p className="guide-note">
+              현재 위치 → {stops[0]?.name} · {guidanceNotice}
+            </p>
+          </>
+        )}
         <div className="timeline">
           {recommendation.recommendedPlaces.map((item, index) => (
             <div className="timeline-item" key={item.placeId}>
@@ -1755,6 +1787,16 @@ function RouteView({
               <div>
                 <small>{visitTime(recommendation, item)}</small>
                 <b>{item.name}</b>
+                {mode && index > 0 && (
+                  <button
+                    className="guide-link"
+                    aria-label={item.name + '까지 안내'}
+                    disabled={isBusy}
+                    onClick={() => setGuiding(index)}
+                  >
+                    이곳으로 안내 ↗
+                  </button>
+                )}
                 {recommendation.legs?.[index] && (
                   <>
                     {!!gapNote(recommendation.legs[index]) && (
@@ -1768,7 +1810,7 @@ function RouteView({
                       <ol>
                         {recommendation.legs[index].steps.map((step, i) => (
                           <li key={i}>
-                            {step.text}
+                            {turnText(step.text)}
                             {step.sign !== 4 && (
                               <small>
                                 {distance(step.distanceMeters)} ·{' '}

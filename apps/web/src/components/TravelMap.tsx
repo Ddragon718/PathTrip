@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import {
   mapProviderLabel,
   type DestinationType,
@@ -41,20 +41,25 @@ export function TravelMap({
     lastPosition.current = position;
     sendPosition();
   }, [position]);
-  const payload = JSON.stringify({
-    type: 'PATHTRIP_MAP_DATA',
-    points: points.filter(
-      (point) =>
-        !point.locationUnavailable &&
-        (provider === 'GOOGLE' || !point.googlePlaceId)
-    ),
-    paths: points.every(
-      (p) =>
-        !p.locationUnavailable && (provider === 'GOOGLE' || !p.googlePlaceId)
-    )
-      ? paths
-      : [],
-  });
+  const payload = useMemo(
+    () =>
+      JSON.stringify({
+        type: 'PATHTRIP_MAP_DATA',
+        points: points.filter(
+          (point) =>
+            !point.locationUnavailable &&
+            (provider === 'GOOGLE' || !point.googlePlaceId)
+        ),
+        paths: points.every(
+          (p) =>
+            !p.locationUnavailable &&
+            (provider === 'GOOGLE' || !p.googlePlaceId)
+        )
+          ? paths
+          : [],
+      }),
+    [points, provider, paths]
+  );
   useEffect(() => {
     const send = () => {
       frame.current?.contentWindow?.postMessage(

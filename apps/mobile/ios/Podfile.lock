@@ -81,6 +81,8 @@ PODS:
     - ExpoModulesJSI
   - ExpoSecureStore (57.0.4):
     - ExpoModulesCore
+  - ExpoSpeech (57.0.3):
+    - ExpoModulesCore
   - ExpoSplashScreen (57.0.11):
     - ExpoModulesCore
   - FBLazyVector (0.86.3)
@@ -2109,6 +2111,7 @@ DEPENDENCIES:
   - ExpoModulesJSI (from `../../../node_modules/expo-modules-jsi/apple`)
   - ExpoModulesWorklets (from `../../../node_modules/expo-modules-core/ExpoModulesWorklets.podspec`)
   - ExpoSecureStore (from `../../../node_modules/expo-secure-store/ios`)
+  - ExpoSpeech (from `../../../node_modules/expo-speech/ios`)
   - ExpoSplashScreen (from `../../../node_modules/expo-splash-screen/ios`)
   - FBLazyVector (from `../../../node_modules/react-native/Libraries/FBLazyVector`)
   - hermes-engine (from `../../../node_modules/react-native/sdks/hermes-engine/hermes-engine.podspec`)
@@ -2227,6 +2230,8 @@ EXTERNAL SOURCES:
     :podspec: "../../../node_modules/expo-modules-core/ExpoModulesWorklets.podspec"
   ExpoSecureStore:
     :path: "../../../node_modules/expo-secure-store/ios"
+  ExpoSpeech:
+    :path: "../../../node_modules/expo-speech/ios"
   ExpoSplashScreen:
     :path: "../../../node_modules/expo-splash-screen/ios"
   FBLazyVector:
@@ -2409,6 +2414,7 @@ SPEC CHECKSUMS:
   ExpoModulesJSI: ded9f4c72f35fc9400ad85506a94acdd87b2b23b
   ExpoModulesWorklets: 8f4fc5a9ad92641e1fded703d491dce1ea77bbe2
   ExpoSecureStore: ff1fd5e073957417ba8f9dec0bebcbd55a60e747
+  ExpoSpeech: ab83f97ede99c65a23fd4c228122deadc430de01
   ExpoSplashScreen: 57ae0e0f1c5bbbfd0af41f9ffcf18fed0abf738f
   FBLazyVector: 2138c6c2ab66c31bf5754dc18097fbc498a49c7f
   hermes-engine: 09ca14a2a1af24156856908db5d54d7afb952d03

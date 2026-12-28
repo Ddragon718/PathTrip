@@ -1940,6 +1940,104 @@ svg {
   text-decoration: underline;
   color: var(--forest);
 }
+.guide-note,
+.guidance p {
+  font-size: 0.85rem;
+  color: #4c665f;
+  line-height: 1.55;
+  margin: 12px 0 22px;
+}
+.guide-link,
+.guide-voice {
+  min-height: 44px;
+  background: #e8efeb;
+  color: var(--forest);
+  border: 0;
+  border-radius: 22px;
+  padding: 10px 15px;
+  cursor: pointer;
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+.guide-link {
+  align-self: flex-start;
+  margin: 8px 0 16px;
+}
+.guidance {
+  width: min(94vw, 700px);
+  max-height: 92dvh;
+  color: var(--forest);
+  padding: clamp(14px, 3vw, 28px);
+  margin: auto;
+  border: 0;
+  border-radius: 24px;
+  overscroll-behavior: contain;
+}
+.guidance::backdrop {
+  background: rgb(10 32 26 / 60%);
+}
+.guidance header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.guidance header > div {
+  flex: 1;
+  min-width: 90px;
+  overflow-wrap: anywhere;
+}
+.guidance h2 {
+  font-size: 1.15rem;
+  margin-top: 5px;
+}
+.guidance .travel-map {
+  display: block;
+  position: relative;
+  margin: 12px 0 4px;
+  width: 100%;
+  height: clamp(220px, 37dvh, 440px);
+  border-radius: 16px;
+}
+.guidance a {
+  display: block;
+  text-align: right;
+  text-decoration: underline;
+  font-size: 0.8rem;
+  margin-bottom: 12px;
+}
+.guidance .route-metrics {
+  grid-template-columns: repeat(3, 1fr);
+  margin: 14px 0;
+}
+.guidance .route-metrics span {
+  padding: 10px;
+  min-width: 0;
+}
+.guide-turn {
+  border-radius: 16px;
+  padding: 18px;
+  background: var(--forest);
+  color: white;
+  font-size: 1.3rem;
+  font-weight: 750;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.guide-turn strong,
+.guide-turn span {
+  color: var(--lime, #d7ea8a);
+  display: block;
+}
+.guide-turn span {
+  font-size: 2.65rem;
+}
+.guide-now {
+  margin: 10px 0;
+  font-size: 0.95rem;
+}
 .timeline-item details {
   font-size: 0.9rem;
   padding-bottom: 14px;

@@ -1,0 +1,183 @@
+import type {
+  GeoPoint,
+  RoadLeg,
+  RoadMode,
+  RoutePoint,
+} from '@pathtrip/api-client';
+
+export type Fix = GeoPoint & { accuracy: number | null; timestamp: number };
+export function usableFix(fix: Fix, now: number) {
+  return (
+    Number.isFinite(fix.latitude) &&
+    Math.abs(fix.latitude) <= 90 &&
+    Number.isFinite(fix.longitude) &&
+    Math.abs(fix.longitude) <= 180 &&
+    fix.accuracy !== null &&
+    fix.accuracy >= 0 &&
+    fix.accuracy <= 35 &&
+    Math.abs(now - fix.timestamp) < 15000
+  );
+}
+
+const latitudeScale = (Math.PI * 6371000) / 180;
+const longitudeScale = (lat: number) =>
+  latitudeScale * Math.cos((lat * Math.PI) / 180);
+function meters(a: RoutePoint, b: RoutePoint) {
+  return Math.hypot(
+    (a[0] - b[0]) * longitudeScale((a[1] + b[1]) / 2),
+    (a[1] - b[1]) * latitudeScale
+  );
+}
+
+export function preparePath(leg: RoadLeg) {
+  const offsets = [0];
+  for (let i = 1; i < leg.points.length; i++) {
+    offsets.push(offsets[i - 1]! + meters(leg.points[i - 1]!, leg.points[i]!));
+  }
+  const times = [0];
+  for (const step of leg.steps)
+    times.push(times[times.length - 1]! + step.durationSeconds);
+  return { leg, offsets, times };
+}
+type Path = ReturnType<typeof preparePath>;
+
+// Project onto each segment. Prefer continuity at crossings and on return loops.
+function locate({ leg, offsets }: Path, fix: GeoPoint, previous: number) {
+  const xScale = longitudeScale(fix.latitude);
+  let offset = 0,
+    gap = meters([fix.longitude, fix.latitude], leg.points[0]!);
+  let best = Infinity;
+  for (let i = 1; i < leg.points.length; i++) {
+    const a = leg.points[i - 1]!,
+      b = leg.points[i]!;
+    const x = (a[0] - fix.longitude) * xScale,
+      y = (a[1] - fix.latitude) * latitudeScale;
+    const dx = (b[0] - a[0]) * xScale,
+      dy = (b[1] - a[1]) * latitudeScale;
+    const t = Math.min(
+      1,
+      Math.max(0, -(x * dx + y * dy) / (dx * dx + dy * dy || 1))
+    );
+    const lateral = Math.hypot(x + dx * t, y + dy * t);
+    const along = offsets[i - 1]! + t * (offsets[i]! - offsets[i - 1]!);
+    const score = lateral + Math.min(17, Math.abs(along - previous) * 0.05);
+    if (score < best) {
+      best = score;
+      offset = along;
+      gap = lateral;
+    }
+  }
+  return { offset, gap };
+}
+
+export function progress(path: Path, fix: Fix, mode: RoadMode, previous = 0) {
+  const { leg, offsets, times } = path;
+  const { offset, gap } = locate(path, fix, previous);
+  const length = offsets[offsets.length - 1]!;
+  const roadLeft = Math.max(0, length - offset);
+  const radius = mode === 'CAR' ? 32 : 18;
+  const tolerance = Math.max(
+    mode === 'CAR' ? 55 : 32,
+    (fix.accuracy ?? 0) * 1.6
+  );
+  const offRoute = gap > tolerance || previous - offset > tolerance;
+  // Both tests matter when the road goes past the destination before a U-turn.
+  const arrived =
+    !offRoute &&
+    roadLeft <= radius &&
+    meters([fix.longitude, fix.latitude], leg.points[leg.points.length - 1]!) <=
+      radius;
+  let next = 1;
+  while (
+    next < leg.steps.length - 1 &&
+    offset > offsets[leg.steps[next]!.index]! + 3
+  )
+    next++;
+  next = Math.min(next, leg.steps.length - 1);
+  const turn = leg.steps[next]!;
+  const current = leg.steps[Math.max(0, next - 1)]!;
+  const turnAt = offsets[turn.index]!;
+  const nextMeters = Math.round(Math.max(0, turnAt - offset));
+  const span = turnAt - offsets[current.index]!;
+  const fraction =
+    span > 0 ? Math.min(1, Math.max(0, (turnAt - offset) / span)) : 0;
+  const total = times[leg.steps.length]!;
+  const timeLeft = total - times[next]! + current.durationSeconds * fraction;
+  const remainingSeconds = arrived
+    ? 0
+    : Math.round(
+        leg.durationSeconds *
+          (total ? timeLeft / total : length ? roadLeft / length : 0)
+      );
+  return {
+    offset,
+    gap,
+    offRoute,
+    arrived,
+    turn,
+    current,
+    next,
+    nextMeters,
+    remainingSeconds,
+    remainingMeters:
+      arrived || !length
+        ? 0
+        : Math.round((leg.distanceMeters * roadLeft) / length),
+  };
+}
+export type Progress = ReturnType<typeof progress>;
+
+// Keep the completed maneuver out of the current street caption.
+export function turnText(text: string) {
+  if (text === '계속') return '길을 따라 이동';
+  return text
+    .replace(/\(으\)로 계속 이동$/, ' 따라 이동')
+    .replace(/(로|길|대로)로 (좌회전|우회전)$/, '$1 방면 $2');
+}
+export function currentStreet(p: Progress) {
+  if (p.current.text === '계속') return '길을 따라 이동';
+  const text = turnText(p.current.text);
+  const named = text.match(/^(.+) (?:방면 (?:좌회전|우회전)|따라 이동)$/);
+  if (named) return named[1];
+  return p.current.sign === 0 ? text : '길을 따라 이동';
+}
+export function turnArrow(sign: number) {
+  switch (sign) {
+    case -8:
+    case 8:
+      return '↶';
+    case -3:
+    case -2:
+      return '←';
+    case -7:
+    case -1:
+      return '↖';
+    case 1:
+    case 7:
+      return '↗';
+    case 2:
+    case 3:
+      return '→';
+    case 4:
+      return '⚑';
+    case 6:
+    case -6:
+      return '⟳';
+    default:
+      return '↑';
+  }
+}
+export function spokenCue(p: Progress, mode: RoadMode) {
+  if (p.arrived)
+    return {
+      key: 'end',
+      text: '목적지 부근에 도착했습니다. 실제 출입구를 확인해 주세요.',
+    };
+  const soon = p.nextMeters <= (mode === 'CAR' ? 48 : 15);
+  const approaching = p.nextMeters <= (mode === 'CAR' ? 250 : 65);
+  const stage = soon ? 'now' : approaching ? 'near' : 'far';
+  const text =
+    (soon ? '잠시 후 ' : p.nextMeters + '미터 앞에서 ') +
+    (p.turn.sign === 4 ? '목적지 부근에 도착합니다.' : turnText(p.turn.text));
+  return { key: p.next + '-' + stage, text };
+}

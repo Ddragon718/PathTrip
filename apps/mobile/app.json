@@ -32,7 +32,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "선택한 지역의 방문 인증을 위해 버튼을 누를 때 현재 위치를 확인합니다. 정확한 위치는 서버에 저장하지 않습니다.",
+          "locationWhenInUsePermission": "방문 인증 또는 길안내를 시작하면 현재 위치를 확인합니다. 길찾기와 경로 재탐색 시 서버에 보낸 현재 위치는 저장하지 않습니다.",
           "locationAlwaysAndWhenInUsePermission": false,
           "locationAlwaysPermission": false,
           "motionUsagePermission": false,

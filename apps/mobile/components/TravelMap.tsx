@@ -145,11 +145,15 @@ export function TravelMap({
       ),
     [points, provider]
   );
-  const payload = JSON.stringify({
-    type: 'PATHTRIP_MAP_DATA',
-    points: visiblePoints,
-    paths: visiblePoints.length === points.length ? paths : [],
-  });
+  const payload = useMemo(
+    () =>
+      JSON.stringify({
+        type: 'PATHTRIP_MAP_DATA',
+        points: visiblePoints,
+        paths: visiblePoints.length === points.length ? paths : [],
+      }),
+    [visiblePoints, points.length, paths]
+  );
   const send = () => web.current?.postMessage(payload);
   const gps = JSON.stringify({
     type: 'PATHTRIP_MAP_POSITION',

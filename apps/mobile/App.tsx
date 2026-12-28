@@ -24,6 +24,9 @@ import {
   routePayload,
   visitTime,
 } from '../shared/routeDisplay';
+import { turnText } from '../shared/navigation';
+import { guidanceNotice } from '../shared/useGuidance';
+import { Guidance } from './components/Guidance';
 import { SwipeScreen } from './components/SwipeScreen';
 import { SwipeBack } from './components/SwipeBack';
 import { MyPage, TravelBack } from './components/MyPage';
@@ -1203,6 +1206,7 @@ function TripScreen({
         </ScrollView>
       ) : (
         <RouteResult
+          tripId={trip.id}
           isDemo={isDemo}
           provider={provider}
           destination={trip.destinationType ?? 'DOMESTIC'}
@@ -1295,6 +1299,7 @@ function PlaceCard({
 }
 
 function RouteResult({
+  tripId,
   isDemo,
   provider,
   destination,
@@ -1311,12 +1316,14 @@ function RouteResult({
   places: Place[];
   recommendation: RouteRecommendation | null;
   isDemo: boolean;
+  tripId: number;
   recommendationLabel: string;
   canRecommend: boolean;
   busy: boolean;
   onRecommend: () => void;
   onSave: () => void;
 }) {
+  const [guiding, setGuiding] = useState<number | null>(null);
   const [openLeg, setOpenLeg] = useState<number | null>(null);
   const routeCoordinates = useMemo(() => {
     if (!recommendation) return [];
@@ -1340,6 +1347,23 @@ function RouteResult({
       </ScrollView>
     );
   }
+  const mode =
+    !isDemo &&
+    routeCoordinates.length === recommendation.recommendedPlaces.length
+      ? recommendation.transportType
+      : undefined;
+  if (mode && guiding !== null)
+    return (
+      <Guidance
+        api={api}
+        tripId={tripId}
+        mode={mode}
+        index={guiding}
+        places={routeCoordinates}
+        onClose={() => setGuiding(null)}
+        onNext={() => setGuiding(guiding + 1)}
+      />
+    );
   return (
     <ScrollView
       contentContainerStyle={styles.routeResultContent}
@@ -1381,6 +1405,18 @@ function RouteResult({
           <Text style={styles.metricLabel}>예상 이동</Text>
         </View>
       </View>
+      {mode && (
+        <View style={{ marginBottom: 18 }}>
+          <PrimaryButton
+            label="길안내 시작"
+            onPress={() => setGuiding(0)}
+            disabled={busy}
+          />
+          <Text style={styles.mapHelpText}>
+            현재 위치 → {routeCoordinates[0]?.name} · {guidanceNotice}
+          </Text>
+        </View>
+      )}
       <View style={styles.timeline}>
         {recommendation.recommendedPlaces.map((place, index) => (
           <View key={place.placeId} style={styles.timelineRow}>
@@ -1397,6 +1433,18 @@ function RouteResult({
                 {visitTime(recommendation, place)}
               </Text>
               <Text style={styles.timelineName}>{place.name}</Text>
+              {mode && index > 0 && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={place.name + '까지 안내'}
+                  disabled={busy}
+                  style={styles.turnToggle}
+                  onPress={() => setGuiding(index)}
+                >
+                  <Ionicons name="navigate" size={16} color={palette.forest} />
+                  <Text style={styles.turnLabel}>이곳으로 안내</Text>
+                </Pressable>
+              )}
               {recommendation.legs?.[index] && (
                 <View style={styles.turnDetails}>
                   <Pressable
@@ -1425,7 +1473,9 @@ function RouteResult({
                   {openLeg === index &&
                     recommendation.legs[index].steps.map((step, i) => (
                       <View style={styles.stepRow} key={i}>
-                        <Text style={styles.stepText}>{step.text}</Text>
+                        <Text style={styles.stepText}>
+                          {turnText(step.text)}
+                        </Text>
                         {step.sign !== 4 && (
                           <Text style={styles.timelineTime}>
                             {distance(step.distanceMeters)} ·{' '}
