@@ -1404,3 +1404,23 @@ Query: `region`(1–100자, 필수), `category`(TOURIST_SPOT/RESTAURANT/CAFE/PHO
 - 추가와 동일한 여행 잠금과 활성 장소 잠금을 사용합니다. 이미 같은 결과면 재시도에 성공합니다. 목록 또는 순서가 달라지면 409 `PLACE_ORDER_CHANGED`로 중단하고 최신 여행을 다시 불러옵니다. 입력 오류와 해외 여행은 400 `INVALID_INPUT`, 미인증은 401 `UNAUTHORIZED`, 타인 소유는 403 `FORBIDDEN`, 없는 여행은 404 `TRIP_NOT_FOUND`입니다.
 - 여행 상세의 `hasCustomOrder`로 수동 정렬 여부를 확인합니다. 여행 상세·장소 목록·일괄 추가가 같은 순서를 반환합니다. 새 장소는 뒤에 붙습니다. 동선 추천·저장 시 `optimizationType: "MANUAL"`을 보내면 현재 순서로 이동 거리와 시간을 계산하거나 해당 결과를 저장합니다. 기존 최적화 옵션은 계속 사용할 수 있습니다.
 - 로컬 DB에서 마이그레이션과 빌드 후 `ALLOW_LOCAL_DB_TESTS=true node --test tests/integration/place-order.test.mjs`로 동시 변경과 저장 결과를 확인합니다. 임시 계정만 생성하고 정리합니다.
+
+### 여행 크리에이터
+
+모든 경로는 `/api/v1/creators` 아래에 있으며 Bearer 인증이 필요합니다. 조회만으로 계정이 공개되지 않습니다. 소개 저장, 첫 게시 또는 첫 팔로우 때 닉네임·아이콘·소개·팔로우 관계를 로그인한 회원이 볼 수 있게 됩니다. 이메일·계정 사진·역할·개인 활동 기록은 반환하지 않습니다.
+
+| 메서드와 경로 | 요청 | 성공 응답 |
+|---|---|---|
+| GET `/:id` | 본인 또는 참여한 회원 ID | 200, `id, nickname, avatar, bio, isFollowing, postCount, followerCount, followingCount` |
+| PATCH `/me` | `{bio}`, 0~120자 | 200, 내 크리에이터 프로필 |
+| PUT 또는 DELETE `/:id/follow` | 상대방 ID, 본문 없음 | 200, `{isFollowing}`, 팔로우 또는 취소. 중복 요청을 허용합니다. |
+| GET `/:id/people` | `kind=followers` 또는 `kind=following`, page, limit | 200, 회원 목록. 각 항목은 `id, nickname, avatar` |
+| GET `/posts` | page, limit, `scope=all`(기본) 또는 `scope=following`. 특정 프로필에는 `authorId`와 전체 범위를 사용합니다. | 200, 최신순 게시물 목록. `id, author, title, description, region, stops, createdAt` |
+| POST `/posts` | `{tripId, routeId?, region, stops: [{placeId, name}], title, description}` | 201, `{id}` |
+| PATCH `/posts/:id` | `{title, description}` | 200, `{id}`, 본인 글만 수정 |
+| DELETE `/posts/:id` | 본문 없음 | 204, 본인 글만 즉시 삭제. 원본 여행은 유지합니다. |
+
+- 목록은 `data` 배열과 `meta`(page, limit, total, totalPages)를 반환합니다. page는 1부터, limit은 기본 10, 최대 30입니다. 게시물의 author는 회원 목록과 같은 필드, stops는 순서대로 나열한 장소 이름 배열입니다.
+- 게시할 제목은 1~80자, 설명은 1~1,500자입니다. 서버가 본인의 국내 여행에서 확인한 지역·장소명 2~500개만 복사합니다. routeId를 지정하면 해당 여행에 저장한 동선 순서, 생략하면 현재 담은 순서와 일치해야 합니다. 삭제된 장소나 Google 참조는 새로 게시할 수 없습니다. 게시 후 장소를 수정해도 게시한 이름은 유지됩니다. 여행 삭제 시 게시물도 목록에서 숨깁니다.
+- 잘못된 입력이나 자기 팔로우는 400 `INVALID_INPUT`, 미인증은 401 `UNAUTHORIZED`, 참여하지 않은 상대는 404 `USER_NOT_FOUND`, 타인·해외·삭제된 여행은 404 `TRIP_NOT_FOUND`, 타인·삭제된 글 변경은 404 `NOT_FOUND`, 미리 확인한 지역·이름·순서와 실제 동선이 다르면 409 `PLACE_ORDER_CHANGED`를 반환합니다.
+- 마이그레이션과 빌드 후 `ALLOW_LOCAL_DB_TESTS=true node --test tests/integration/creators.test.mjs`로 두 임시 회원의 동선 공개 범위·팔로우·소유권을 검증합니다.

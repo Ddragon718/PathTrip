@@ -53,7 +53,12 @@ export async function withLocalClients(run) {
     await run({ baseUrl, owner, other, tripId, places, account });
   } finally {
     server.close();
-    await prisma.user.deleteMany({ where: { email: { in: emails } } });
+    // RoutePlace restricts deletion of its place until the route has gone.
+    const fixtures = { email: { in: emails } };
+    await prisma.$transaction([
+      prisma.route.deleteMany({ where: { trip: { user: fixtures } } }),
+      prisma.user.deleteMany({ where: fixtures }),
+    ]);
     await prisma.$disconnect();
   }
 }

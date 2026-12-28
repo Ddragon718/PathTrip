@@ -61,6 +61,10 @@ model User {
   nicknameKey            String                  @unique @default(dbgenerated()) @map("nickname_key")
   avatar                 String?
   profilePhoto           String?                 @map("profile_photo")
+  creatorBio             String?                 @map("creator_bio")
+  creatorPosts           CreatorPost[]
+  following              CreatorFollow[]         @relation("Following")
+  followers              CreatorFollow[]         @relation("Followers")
   accountEvents          AccountEvent[]
   loginSessions          LoginSession[]
   role                   UserRole                @default(USER)
@@ -141,6 +145,7 @@ model Trip {
   places          Place[]
   routes          Route[]
   travelEvents    TravelEvent[]
+  creatorPosts    CreatorPost[]
 
   @@index([userId, deletedAt])
   @@index([startDate])
@@ -255,4 +260,37 @@ model ApiUsage {
   updatedAt    DateTime @updatedAt @map("updated_at")
 
   @@map("api_usage")
+}
+
+model CreatorFollow {
+  id         Int      @id @default(autoincrement())
+  followerId Int      @map("follower_id")
+  creatorId  Int      @map("creator_id")
+  follower   User     @relation("Following", fields: [followerId], references: [id], onDelete: Cascade)
+  creator    User     @relation("Followers", fields: [creatorId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@unique([followerId, creatorId])
+  @@index([creatorId, id])
+  @@index([followerId, id])
+  @@map("creator_follows")
+}
+
+model CreatorPost {
+  id          Int      @id @default(autoincrement())
+  authorId    Int      @map("author_id")
+  tripId      Int      @map("trip_id")
+  title       String
+  description String
+  region      String
+  stops       String[]
+  author      User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  trip        Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@index([authorId, id])
+  @@index([tripId])
+  @@map("creator_posts")
 }

@@ -57,6 +57,34 @@ export interface User {
   role?: 'USER' | 'ADMIN';
 }
 
+export type CreatorIdentity = Pick<User, 'id' | 'nickname' | 'avatar'>;
+export interface CreatorProfile extends CreatorIdentity {
+  bio: string;
+  isFollowing: boolean;
+  postCount: number;
+  followerCount: number;
+  followingCount: number;
+}
+export type PeopleKind = 'followers' | 'following';
+export type CreatorFeed = 'all' | 'following' | number;
+export interface PostText {
+  title: string;
+  description: string;
+}
+export interface CreatorPost extends PostText {
+  id: number;
+  author: CreatorIdentity;
+  createdAt: string;
+  region: string;
+  stops: string[];
+}
+export interface PublishPost extends PostText {
+  tripId: number;
+  routeId?: number;
+  region: string;
+  stops: Array<{ placeId: number; name: string }>;
+}
+
 export interface Trip {
   id: number;
   title: string;
@@ -408,7 +436,50 @@ export const createPathTripClient = ({
   const request = async <T>(path: string, options: RequestInit = {}) =>
     (await protectedRequest<T>(path, options)).data;
 
+  const list = async <T>(path: string, signal?: AbortSignal) => {
+    const result = (await protectedRequest<T[]>(
+      path,
+      signal ? { signal } : {}
+    )) as ListResponse<T>;
+    return { items: result.data, meta: result.meta };
+  };
+  const creators = '/api/v1/creators';
   return {
+    creatorProfile: (id: number) =>
+      request<CreatorProfile>(creators + '/' + id),
+    updateCreatorBio: (bio: string) =>
+      request<CreatorProfile>(creators + '/me', {
+        method: 'PATCH',
+        body: JSON.stringify({ bio }),
+      }),
+    setFollowing: (id: number, enabled: boolean) =>
+      request<{ isFollowing: boolean }>(creators + '/' + id + '/follow', {
+        method: enabled ? 'PUT' : 'DELETE',
+      }),
+    creatorPeople: (id: number, kind: PeopleKind, page = 1) =>
+      list<CreatorIdentity>(
+        creators + '/' + id + '/people?kind=' + kind + '&page=' + page
+      ),
+    creatorPosts: (feed: CreatorFeed = 'all', page = 1) =>
+      list<CreatorPost>(
+        creators +
+          '/posts?page=' +
+          page +
+          '&' +
+          (typeof feed === 'number' ? 'authorId=' + feed : 'scope=' + feed)
+      ),
+    publishPost: (input: PublishPost) =>
+      request<{ id: number }>(creators + '/posts', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }),
+    editPost: (id: number, input: PostText) =>
+      request<{ id: number }>(creators + '/posts/' + id, {
+        method: 'PATCH',
+        body: JSON.stringify(input),
+      }),
+    deletePost: (id: number) =>
+      request<void>(creators + '/posts/' + id, { method: 'DELETE' }),
     restoreSession: async () =>
       session ? session.restore() : !!(await getAccessToken?.()),
     resumeSession: async () => session?.resume(),
@@ -477,13 +548,8 @@ export const createPathTripClient = ({
         `/api/v1/users/me/history/${kind}/${id}/restore`,
         { method: 'POST' }
       ),
-    listTrips: async (page = 1, limit = 20, signal?: AbortSignal) => {
-      const payload = (await protectedRequest<Trip[]>(
-        '/api/v1/trips?page=' + page + '&limit=' + limit,
-        signal ? { signal } : {}
-      )) as ListResponse<Trip>;
-      return { items: payload.data, meta: payload.meta };
-    },
+    listTrips: (page = 1, limit = 20, signal?: AbortSignal) =>
+      list<Trip>('/api/v1/trips?page=' + page + '&limit=' + limit, signal),
     createTrip: (input: CreateTripInput) =>
       request<{ tripId: number }>('/api/v1/trips', {
         method: 'POST',
