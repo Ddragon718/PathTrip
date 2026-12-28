@@ -15,11 +15,14 @@ import {
   avatarText,
   choices,
   historyTabs,
+  historyWarning,
+  trashHint,
   historyText,
   iconLabel,
   useMyPage,
   type MyPageProps,
 } from '../../shared/useMyPage';
+import { Alert } from '../lib/dialogs';
 import { chooseProfilePhoto } from '../lib/profile-photo';
 import { passwordHint } from '../../shared/useAuthForm';
 
@@ -244,9 +247,26 @@ export function MyPage(props: MyPageProps) {
           </View>
           {!isDemo && (
             <>
-              <Text style={s.title} accessibilityRole="header">
-                활동 기록
-              </Text>
+              <View style={s.sectionHeading}>
+                <Text style={s.title} accessibilityRole="header">
+                  {m.trash ? '휴지통' : '활동 기록'}
+                </Text>
+                <Pressable
+                  style={s.toggle}
+                  accessibilityRole="button"
+                  disabled={m.busy}
+                  onPress={m.toggleTrash}
+                >
+                  <Ionicons
+                    name={m.trash ? 'chevron-back' : 'trash-outline'}
+                    size={18}
+                    color="#173E35"
+                  />
+                  <Text style={s.buttonText}>
+                    {m.trash ? '활동 기록' : '휴지통'}
+                  </Text>
+                </Pressable>
+              </View>
               <View style={s.tabs}>
                 {(['travel', 'account'] as const).map((key) => (
                   <Pressable
@@ -255,15 +275,25 @@ export function MyPage(props: MyPageProps) {
                     style={[s.button, key === m.kind && s.active]}
                     accessibilityRole="tab"
                     accessibilityState={{ selected: key === m.kind }}
+                    disabled={m.busy}
                     onPress={() => m.select(key)}
                   >
                     <Text style={s.buttonText}>{historyTabs[key]}</Text>
                   </Pressable>
                 ))}
               </View>
-              {m.kind === 'account' && (
-                <Text style={s.hint}>
-                  기록 기능을 시작한 이후의 로그인과 변경 내역이에요.
+              {m.trash ? (
+                <Text style={s.hint}>{trashHint}</Text>
+              ) : (
+                m.kind === 'account' && (
+                  <Text style={s.hint}>
+                    기록 기능을 시작한 이후의 로그인과 변경 내역이에요.
+                  </Text>
+                )
+              )}
+              {!!m.historyNote && (
+                <Text accessibilityRole="alert" style={s.body}>
+                  {m.historyNote}
                 </Text>
               )}
               <View style={s.card}>
@@ -299,7 +329,43 @@ export function MyPage(props: MyPageProps) {
                         )}
                         <Text style={s.eventName}>{row.title}</Text>
                         <Text style={s.hint}>{row.date}</Text>
+                        {!!row.deadline && (
+                          <Text style={s.error}>{row.deadline}</Text>
+                        )}
                       </View>
+                      <Pressable
+                        hitSlop={0}
+                        disabled={m.busy || m.loading}
+                        style={s.move}
+                        accessibilityRole="button"
+                        accessibilityLabel={
+                          row.title +
+                          ' ' +
+                          row.date +
+                          (m.trash ? ' 복원' : ' 기록 삭제')
+                        }
+                        onPress={() => {
+                          if (m.trash) return void m.move(item);
+                          Alert.alert(row.title, historyWarning, [
+                            { text: '취소', style: 'cancel' },
+                            {
+                              text: '휴지통으로 이동',
+                              style: 'destructive',
+                              onPress: () => void m.move(item),
+                            },
+                          ]);
+                        }}
+                      >
+                        {m.trash ? (
+                          <Text style={s.buttonText}>복원</Text>
+                        ) : (
+                          <Ionicons
+                            name="trash-outline"
+                            size={20}
+                            color="#A43B27"
+                          />
+                        )}
+                      </Pressable>
                     </View>
                   );
                 })}
@@ -308,12 +374,17 @@ export function MyPage(props: MyPageProps) {
                 ) : m.historyError ? (
                   <Text style={s.error}>{m.historyError}</Text>
                 ) : !m.rows.length ? (
-                  <Text style={s.hint}>아직 기록이 없어요.</Text>
+                  <Text style={s.hint}>
+                    {m.trash
+                      ? '이 분류의 휴지통이 비어 있어요.'
+                      : '아직 기록이 없어요.'}
+                  </Text>
                 ) : null}
                 {!m.loading && (m.more || m.historyError) ? (
                   <Pressable
                     style={s.more}
                     accessibilityRole="button"
+                    disabled={m.busy}
                     onPress={m.historyError ? m.retry : m.next}
                   >
                     <Text style={s.buttonText}>
@@ -430,6 +501,26 @@ const s = StyleSheet.create({
     flexDirection: 'row',
   },
   active: { backgroundColor: '#fff' },
+  sectionHeading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  toggle: {
+    minHeight: 44,
+    paddingHorizontal: 13,
+    backgroundColor: '#E9EFE5',
+    borderRadius: 22,
+    flexDirection: 'row',
+    gap: 6,
+    alignItems: 'center',
+  },
+  move: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: 44,
+    minHeight: 44,
+  },
   event: {
     flexDirection: 'row',
     gap: 12,

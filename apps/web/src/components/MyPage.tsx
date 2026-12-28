@@ -4,6 +4,8 @@ import {
   avatarText,
   choices,
   historyTabs,
+  historyWarning,
+  trashHint,
   historyText,
   iconLabel,
   useMyPage,
@@ -198,11 +200,17 @@ export function MyPage(props: MyPageProps) {
           </section>
           {!isDemo && (
             <section className="account-card">
-              <h2>활동 기록</h2>
+              <div className="history-heading">
+                <h2>{m.trash ? '휴지통' : '활동 기록'}</h2>
+                <button type="button" disabled={m.busy} onClick={m.toggleTrash}>
+                  {m.trash ? '← 활동 기록' : '휴지통'}
+                </button>
+              </div>
               <div className="segmented-control">
                 {(['travel', 'account'] as const).map((key) => (
                   <button
                     key={key}
+                    disabled={m.busy}
                     onClick={() => m.select(key)}
                     className={key === m.kind ? 'active' : ''}
                     aria-pressed={key === m.kind}
@@ -211,9 +219,14 @@ export function MyPage(props: MyPageProps) {
                   </button>
                 ))}
               </div>
-              {m.kind === 'account' && (
-                <p>기록 기능을 시작한 이후의 로그인과 변경 내역이에요.</p>
+              {m.trash ? (
+                <p>{trashHint}</p>
+              ) : (
+                m.kind === 'account' && (
+                  <p>기록 기능을 시작한 이후의 로그인과 변경 내역이에요.</p>
+                )
               )}
+              {m.historyNote && <p role="status">{m.historyNote}</p>}
               {m.rows.map((item) => {
                 const r = historyText(item);
                 return (
@@ -226,8 +239,33 @@ export function MyPage(props: MyPageProps) {
                         </p>
                       )}
                       <strong>{r.title}</strong>
+                      <time dateTime={item.createdAt}>{r.date}</time>
+                      {r.deadline && (
+                        <time className="deadline" dateTime={item.purgeAt}>
+                          {r.deadline}
+                        </time>
+                      )}
                     </div>
-                    <time dateTime={item.createdAt}>{r.date}</time>
+                    <button
+                      type="button"
+                      disabled={m.busy || m.loading}
+                      className={m.trash ? 'restore' : 'remove'}
+                      aria-label={
+                        r.title +
+                        ' ' +
+                        r.date +
+                        (m.trash ? ' 복원' : ' 기록 삭제')
+                      }
+                      onClick={() => {
+                        if (
+                          m.trash ||
+                          window.confirm(r.title + '\n\n' + historyWarning)
+                        )
+                          void m.move(item);
+                      }}
+                    >
+                      {m.trash ? '복원' : '삭제'}
+                    </button>
                   </div>
                 );
               })}
@@ -238,11 +276,16 @@ export function MyPage(props: MyPageProps) {
                   {m.historyError}
                 </div>
               ) : !m.rows.length ? (
-                <p>아직 기록이 없어요.</p>
+                <p>
+                  {m.trash
+                    ? '이 분류의 휴지통이 비어 있어요.'
+                    : '아직 기록이 없어요.'}
+                </p>
               ) : null}
               {!m.loading && (m.historyError || m.more) && (
                 <button
                   className="back-link"
+                  disabled={m.busy}
                   onClick={m.historyError ? m.retry : m.next}
                 >
                   {m.historyError ? '다시 시도' : '이전 기록 더 보기'}

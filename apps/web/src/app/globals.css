@@ -1057,6 +1057,34 @@ svg {
   background: var(--lime);
   outline: 2px solid var(--forest);
 }
+.history-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.history-heading button,
+.history-row button {
+  background: #e9efe5;
+  color: var(--forest);
+  border: 0;
+  min-height: 44px;
+  padding: 0 15px;
+  border-radius: 22px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.history-row button.remove {
+  background: transparent;
+  color: #a43b27;
+}
+.history-row > div {
+  min-width: 0;
+  flex: 1;
+}
+.history-row .deadline {
+  display: block;
+  color: #a43b27;
+}
 .history-row {
   display: flex;
   justify-content: space-between;

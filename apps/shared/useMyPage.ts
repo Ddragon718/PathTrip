@@ -37,11 +37,24 @@ const labels = {
   PASSWORD_RESET: '비밀번호 재설정',
 };
 export const historyTabs = { travel: '여행·장소', account: '계정 활동' };
+export const historyWarning =
+  '이 활동 기록만 휴지통으로 옮길까요? 여행과 장소는 그대로 남아요. 30일 이내에 복원할 수 있고 이후에는 영구 삭제돼요.';
+export const trashHint =
+  '삭제한 기록은 30일 동안 복원할 수 있어요. 표시된 시각이 지나면 영구 삭제돼요.';
 export const historyText = (row: HistoryItem) => ({
   key: row.action + '-' + row.id,
   label: labels[row.action],
   title: 'title' in row ? row.title : labels[row.action],
   trip: 'tripTitle' in row && row.action !== 'TRIP' ? row.tripTitle : '',
+  deadline: row.purgeAt
+    ? new Date(row.purgeAt).toLocaleString('ko-KR', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      }) + ' 영구 삭제 예정'
+    : '',
   date: new Date(row.createdAt).toLocaleString('ko-KR', {
     year: 'numeric',
     month: 'short',
@@ -83,6 +96,9 @@ export function useMyPage({
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState('');
   const [kind, setKind] = useState<HistoryKind>('travel');
+  const [trash, setTrash] = useState(false);
+  const [moving, setMoving] = useState(false);
+  const [historyNote, setHistoryNote] = useState('');
   const [page, setPage] = useState(1);
   const [reload, setReload] = useState(0);
   const [rows, setRows] = useState<HistoryItem[]>([]);
@@ -95,7 +111,7 @@ export function useMyPage({
     setLoading(true);
     setHistoryError('');
     api
-      .history(kind, page)
+      .history(kind, page, trash)
       .then((result) => {
         if (ignore) return;
         setRows((previous) => {
@@ -117,14 +133,38 @@ export function useMyPage({
     return () => {
       ignore = true;
     };
-  }, [api, isDemo, kind, page, reload]);
-  function select(tab: HistoryKind) {
+  }, [api, isDemo, kind, page, reload, trash]);
+  function select(tab: HistoryKind, bin = trash) {
+    setTrash(bin);
+    setHistoryNote('');
     setKind(tab);
     setRows([]);
     setPage(1);
     setMore(false);
     setLoading(true);
     setReload((v) => v + 1);
+  }
+  async function move(row: HistoryItem) {
+    if (isDemo || loading || moving || busy || picking) return;
+    setMoving(true);
+    setHistoryNote('');
+    try {
+      if (trash) await api.restoreHistory(kind, row.id);
+      else await api.deleteHistory(kind, row.id);
+      setRows((prev) => prev.filter((r) => r.id !== row.id));
+      setHistoryNote(
+        trash
+          ? '기록을 복원했어요.'
+          : '휴지통으로 옮겼어요. 30일 이내에 복원할 수 있어요.'
+      );
+      // Refill the current page, since moving a row shifts the following pages.
+      if (more) setReload((v) => v + 1);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) select(kind);
+      setHistoryNote(message(err));
+    } finally {
+      setMoving(false);
+    }
   }
   function edit(next: typeof panel) {
     setPanel(next);
@@ -209,7 +249,11 @@ export function useMyPage({
     setPassword,
     confirm,
     setConfirm,
-    busy: busy || picking,
+    busy: busy || picking || moving,
+    trash,
+    toggleTrash: () => select(kind, !trash),
+    move,
+    historyNote,
     error,
     feedback,
     kind,

@@ -55,6 +55,14 @@ test('아이콘을 해제하면 닉네임의 첫 글자로 돌아간다', () => 
   for (const avatar of choices.filter(Boolean))
     assert.ok(avatarText('', avatar));
 });
+test('휴지통에만 서버가 지정한 영구 삭제 예정 시각을 표시한다', () => {
+  const event = { id: 1, action: 'LOGIN', createdAt: '2026-01-01T00:00:00Z' };
+  assert.equal(historyText(event).deadline, '');
+  const row = historyText({ ...event, purgeAt: '2026-12-12T03:00:00Z' });
+  assert.match(row.deadline, /2026.*12.*영구 삭제 예정/);
+  assert.notEqual(row.date, row.deadline);
+});
+
 test('여행과 장소의 번호가 같아도 구분하고 계정 기록에는 여행 정보를 붙이지 않는다', () => {
   const base = { id: 3, createdAt: '2026-12-01T06:30:00.000Z' };
   const trip = historyText({
