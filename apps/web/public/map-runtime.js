@@ -196,6 +196,14 @@
     fail();
   };
   if (config.provider === 'KAKAO') {
+    // A local HTTP page can make the SDK choose HTTP for its own scripts and
+    // tiles. Apply the policy after this local runtime loads, before the SDK.
+    if (window.location.protocol === 'http:') {
+      const policy = document.createElement('meta');
+      policy.httpEquiv = 'Content-Security-Policy';
+      policy.content = 'upgrade-insecure-requests';
+      document.head.appendChild(policy);
+    }
     script.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(config.key)}&autoload=false`;
     script.onload = () => {
       if (!window.kakao?.maps) {

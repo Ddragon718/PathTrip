@@ -9,8 +9,8 @@
 - JWT 회원가입·로그인·내 정보 조회
 - 사용자별 여행 일정 CRUD와 soft delete
 - 여행별 장소 CRUD와 소유권 검사
-- 국내 카카오맵 / 해외 Google Maps 자동 선택과 여행별 사용자 지도 선택
-- 카카오 Local·Google Places 장소 검색, 카카오 주소 좌표 변환
+- 국내 여행 카카오맵과 카카오 Local 장소 검색·주소 좌표 변환
+- 여러 장소를 담아 목록을 확인한 뒤 한 번에 여행에 추가
 - Haversine 거리와 교통수단별 예상 속도를 이용한 동선 추천
 - 추천 동선 저장·조회
 - Zod 요청 검증, 공통 응답/오류 형식, 보안 헤더와 인증 rate limit
@@ -114,7 +114,7 @@ ADMIN은 역할 구분이며 별도 관리자 화면이나 타인의 여행 접�
 1. `POST /api/v1/auth/signup` 또는 `POST /api/v1/auth/login`
 2. 반환된 `accessToken`을 `Authorization: Bearer <token>`으로 전달
 3. `POST /api/v1/trips`로 여행 생성
-4. `POST /api/v1/trips/:tripId/places`로 장소 두 개 이상 등록
+4. 장소를 골라 최종 승인하면 `POST /api/v1/trips/:tripId/places/batch`로 일괄 등록
 5. `POST /api/v1/trips/:tripId/routes/recommend`로 동선 추천
 6. `POST /api/v1/trips/:tripId/routes`로 추천 결과 저장
 
@@ -122,12 +122,12 @@ ADMIN은 역할 구분이며 별도 관리자 화면이나 타인의 여행 접�
 
 ## 지도 API
 
-국내 여행은 카카오맵, 해외 여행은 Google Maps를 자동 선택합니다. 여행별로
-자동/카카오/구글을 직접 선택할 수 있으며 지도와 장소 검색이 함께 전환됩니다.
-웹은 각 JavaScript SDK, iOS는 Google 네이티브 지도와 카카오 WebView를 사용합니다.
+현재 웹과 iOS에서는 국내 여행에 카카오맵을 사용합니다. iOS는 웹과 같은 지도를 WebView에 표시합니다.
+카카오맵을 불러오지 못한 경우 iPhone은 저장된 좌표를 Apple 지도에 임시로 표시하며 카카오맵을 다시 시도할 수 있습니다.
+해외 여행은 기존 장소를 보관하며 Google API는 비활성 상태로 유지합니다.
 
-지도 표시용 키와 서버 장소 검색용 키는 별개입니다. 키가 없으면 연결 안내를 표시하며,
-장소 수동 입력·목록과 자체 동선 추천은 계속 사용할 수 있습니다.
+지도 표시에 쓰는 JavaScript 키와 서버 장소 검색에 쓰는 REST API 키는 별개입니다.
+실제 iPhone에서 사용하는 지도 웹 주소도 카카오의 JavaScript SDK 도메인에 등록해야 합니다.
 설정과 출시 전 확인 사항은 [지도 연결 안내](docs/maps-setup.md)를 참고하세요.
 
 ## 추천 알고리즘의 MVP 범위

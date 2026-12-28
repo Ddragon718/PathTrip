@@ -13,7 +13,8 @@ function harness(
   provider,
   key = 'fake-test-key',
   disabledMessage = '',
-  native = false
+  native = false,
+  protocol = 'https:'
 ) {
   const status = {
     hidden: false,
@@ -85,7 +86,8 @@ function harness(
       ? { postMessage: (msg) => nativeMessages.push(JSON.parse(msg)) }
       : undefined,
     location: {
-      origin: 'https://pathtrip.test',
+      protocol,
+      origin: protocol + '//pathtrip.test',
       reload: () => {
         retried = true;
       },
@@ -124,7 +126,7 @@ function harness(
         : id === 'status'
           ? status
           : {},
-    createElement: () => ({}),
+    createElement: (tagName) => ({ tagName }),
     addEventListener: () => {},
     head: { appendChild: (script) => scripts.push(script) },
   };
@@ -145,7 +147,7 @@ function harness(
     ready: () =>
       provider === 'GOOGLE'
         ? window.pathtripGoogleReady()
-        : scripts[0].onload(),
+        : scripts.find((child) => child.tagName === 'script').onload(),
     receive: (points, extra = {}) =>
       listeners.message({
         source: parent,
@@ -155,6 +157,19 @@ function harness(
       }),
   };
 }
+
+test('로컬 HTTP 지도는 카카오 SDK 로드 전에 후속 리소스를 HTTPS로 요청한다', async () => {
+  const map = harness('KAKAO', 'demo', '', true, 'http:');
+  const [policy, sdk] = map.scripts;
+  assert.equal(policy.tagName, 'meta');
+  assert.equal(policy.httpEquiv, 'Content-Security-Policy');
+  assert.equal(policy.content, 'upgrade-insecure-requests');
+  assert.equal(new URL(sdk.src).origin, 'https://dapi.kakao.com');
+  await map.ready();
+  assert.equal(map.nativeMessages.at(-1).type, 'PATHTRIP_MAP_READY');
+  assert.equal(harness('KAKAO').scripts.length, 1);
+  assert.equal(harness('KAKAO', '', '', true, 'http:').scripts.length, 0);
+});
 
 test('카카오 SDK 로드 실패 시 웹은 재시도하고 앱에는 지도 전환 신호를 보낸다', () => {
   const browser = harness('KAKAO');
