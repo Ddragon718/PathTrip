@@ -57,6 +57,7 @@ model User {
   resetExpiresAt         DateTime?               @map("reset_expires_at")
   resetAttempts          Int                     @default(0) @map("reset_attempts")
   nickname               String
+  nicknameKey            String                  @unique @default(dbgenerated()) @map("nickname_key")
   avatar                 String?
   accountEvents          AccountEvent[]
   role                   UserRole                @default(USER)

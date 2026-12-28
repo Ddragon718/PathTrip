@@ -1,3 +1,4 @@
+import { checkNicknameConflict } from '../users/nickname.js';
 import { ERROR_CODE } from '../../constants/error-code.js';
 import { AppError } from '../../utils/AppError.js';
 import { userRepository } from './user.repository.js';
@@ -15,7 +16,12 @@ export const userService = {
     const current = await userService.getMe(userId);
     if (current.nickname === input.nickname && current.avatar === input.avatar)
       return current;
-    return userRepository.updateProfile(userId, input);
+    try {
+      return await userRepository.updateProfile(userId, input);
+    } catch (error) {
+      checkNicknameConflict(error);
+      throw error;
+    }
   },
   async changePassword(userId: number, input: ChangePasswordInput) {
     const user = await userRepository.credentials(userId);

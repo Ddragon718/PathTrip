@@ -50,9 +50,15 @@ test('로컬 계정 복구에서 발송 제한, 만료, 동시 소비와 기존 
     assert.equal(mail[count - 1].to, email);
     return mail[count - 1].body;
   };
-  assert.deepEqual(await api.findId({ nickname, emailPrefix: 'check-' }), {
-    delivery: 'local',
-  });
+  assert.deepEqual(
+    await api.findId({
+      nickname: nickname.toUpperCase(),
+      emailPrefix: 'check-',
+    }),
+    {
+      delivery: 'local',
+    }
+  );
   assert.ok((await received(1)).includes(email));
   const response = await api.requestPasswordReset(email);
   assert.deepEqual(response, { delivery: 'local' });

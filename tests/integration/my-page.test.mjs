@@ -29,10 +29,27 @@ test('마이페이지는 본인 기록만 표시하고 프로필 저장과 비�
     await prisma.$disconnect();
   });
   await assert.rejects(api.history('account'), { status: 401 });
-  const user = await api.signup({ email, nickname: '테스트 사용자', password });
-  await api.signup({ email: other, nickname: '타인', password });
+  const nickname = 'Path' + email.slice(0, 12);
+  const occupied = 'Trip' + other.slice(0, 12);
+  const user = await api.signup({ email, nickname, password });
+  assert.equal(user.nicknameKey, undefined);
+  const conflict = { status: 409, code: 'NICKNAME_ALREADY_EXISTS' };
+  await assert.rejects(
+    api.signup({
+      email: other,
+      nickname: ' Ｐ' + nickname.slice(1).toUpperCase() + ' ',
+      password,
+    }),
+    conflict
+  );
+  await api.signup({ email: other, nickname: occupied, password });
   token = (await api.login({ email, password })).accessToken;
-  const input = { nickname: '변경한 이름', avatar: 'camera' };
+  const input = { nickname: '여행' + nickname, avatar: 'camera' };
+  await assert.rejects(
+    api.updateProfile({ ...input, nickname: occupied.toLowerCase() }),
+    conflict
+  );
+  assert.equal((await api.me()).nickname, nickname);
   await assert.rejects(api.updateProfile({ ...input, role: 'ADMIN' }), {
     status: 400,
   });

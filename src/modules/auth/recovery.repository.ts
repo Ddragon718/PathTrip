@@ -8,20 +8,13 @@ export const MAX_ATTEMPTS = 5;
 
 export const recoveryRepository = {
   async reminderRecipient({ nickname, emailPrefix }: FindIdInput) {
-    const matches = await prisma.user.findMany({
-      where: {
-        deletedAt: null,
-        nickname,
-        // PostgreSQL LIKE pattern characters must match the literal email prefix.
-        ...(emailPrefix
-          ? { email: { startsWith: emailPrefix.replace(/[\\%_]/g, '\\$&') } }
-          : {}),
-      },
-      select: { id: true, email: true },
-      take: 2,
-    });
-    if (matches.length !== 1 || !matches[0]) return;
-    const { id, email } = matches[0];
+    // Use the same database normalization as the unique index.
+    const [member] = await prisma.$queryRaw<{ id: number; email: string }[]>`
+      SELECT id, email FROM users
+      WHERE deleted_at IS NULL AND nickname_key = lower(btrim(normalize(${nickname}, NFKC)))`;
+    if (!member || (emailPrefix && !member.email.startsWith(emailPrefix)))
+      return;
+    const { id, email } = member;
     const claimed = await prisma.user.updateMany({
       where: {
         id,

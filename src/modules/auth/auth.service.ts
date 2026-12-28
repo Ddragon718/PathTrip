@@ -1,3 +1,4 @@
+import { checkNicknameConflict } from '../users/nickname.js';
 import { Prisma, type UserRole } from '@prisma/client';
 import bcrypt from 'bcrypt';
 import jwt, { type SignOptions } from 'jsonwebtoken';
@@ -45,6 +46,7 @@ export const authService = {
       });
       return publicUser(user);
     } catch (error) {
+      checkNicknameConflict(error);
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'
