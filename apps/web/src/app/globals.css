@@ -683,6 +683,28 @@ svg {
   opacity: 0.7;
 }
 
+.session-retry {
+  display: grid;
+  gap: 16px;
+  width: min(90vw, 380px);
+  padding: 28px;
+  background: white;
+  border-radius: 22px;
+  text-align: center;
+}
+.session-retry h1 {
+  font-size: 1.3rem;
+  color: var(--forest);
+}
+.session-retry p {
+  color: #4c665f;
+  line-height: 1.6;
+  word-break: keep-all;
+}
+.session-retry .back-link {
+  justify-self: center;
+  min-height: 44px;
+}
 .boot-screen {
   height: 100vh;
   display: grid;

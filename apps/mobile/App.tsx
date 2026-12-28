@@ -32,6 +32,12 @@ import { SwipeBack } from './components/SwipeBack';
 import { MyPage, TravelBack } from './components/MyPage';
 import { archiveTitle, archiveDescription } from '../shared/travelArchive';
 import { avatarText } from '../shared/useMyPage';
+import {
+  useAppSession,
+  restoreTitle,
+  restoreHint,
+  offlineLogoutHint,
+} from '../shared/useAppSession';
 import { useAuthForm, passwordHint } from '../shared/useAuthForm';
 import DateTimePicker from './components/AppDatePicker';
 import { usePlaceBasket } from '../shared/usePlaceBasket';
@@ -52,6 +58,7 @@ import {
 } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   Image,
   KeyboardAvoidingView,
   Linking,
@@ -88,7 +95,12 @@ const TOKEN_KEY = 'pathtrip-access-token';
 
 const api = createPathTripClient({
   baseUrl: API_BASE_URL,
-  getAccessToken: () => SecureStore.getItemAsync(TOKEN_KEY),
+  sessionStore: {
+    client: 'mobile',
+    read: () => SecureStore.getItemAsync(TOKEN_KEY),
+    write: (value) => SecureStore.setItemAsync(TOKEN_KEY, value),
+    clear: () => SecureStore.deleteItemAsync(TOKEN_KEY),
+  },
 });
 
 const categories: Array<{ value: PlaceCategory; label: string; icon: string }> =
@@ -243,7 +255,7 @@ function AppContent({ preview = false }: { preview?: boolean }) {
   const [trips, setTrips] = useState<Trip[]>(preview ? demoTrips : []);
   const [selectedTrip, setSelectedTrip] = useState<TripDetail | null>(null);
   const [isDemo, setIsDemo] = useState(preview);
-  const [loading, setLoading] = useState(!preview);
+  const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
   const loadTrips = useCallback(async () => {
@@ -251,30 +263,27 @@ function AppContent({ preview = false }: { preview?: boolean }) {
     setTrips(result.items);
   }, []);
 
+  const resetAccount = useCallback(() => {
+    setUser(null);
+    setTrips([]);
+    setSelectedTrip(null);
+    setIsDemo(false);
+    setLoading(false);
+    setMessage(null);
+    setScreen('auth');
+  }, []);
+  const enter = useCallback((profile: User, items: Trip[]) => {
+    setUser(profile);
+    setTrips(items);
+    setScreen('home');
+  }, []);
+  const session = useAppSession(api, preview, enter, resetAccount);
   useEffect(() => {
-    if (preview) return;
-    const restore = async () => {
-      const token = await SecureStore.getItemAsync(TOKEN_KEY);
-      if (!token) {
-        setLoading(false);
-        return;
-      }
-      try {
-        const [profile, tripResult] = await Promise.all([
-          api.me(),
-          api.listTrips(),
-        ]);
-        setUser(profile);
-        setTrips(tripResult.items);
-        setScreen('home');
-      } catch {
-        await SecureStore.deleteItemAsync(TOKEN_KEY);
-      } finally {
-        setLoading(false);
-      }
-    };
-    void restore();
-  }, [preview]);
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') session.resume();
+    });
+    return () => subscription.remove();
+  }, [session.resume]);
 
   const showDemo = () => {
     successTap();
@@ -305,40 +314,49 @@ function AppContent({ preview = false }: { preview?: boolean }) {
     }
   };
 
-  const logout = async () => {
-    await SecureStore.deleteItemAsync(TOKEN_KEY);
-    setUser(null);
-    setTrips([]);
-    setSelectedTrip(null);
-    setIsDemo(false);
-    setMessage(null);
-    setScreen('auth');
+  const logout = () => {
+    resetAccount();
+    if (!isDemo)
+      void session
+        .logout()
+        .then((revoked) => {
+          if (revoked === false) Alert.alert('로그아웃', offlineLogoutHint);
+        })
+        .catch(() =>
+          Alert.alert(
+            '로그아웃 확인 필요',
+            '저장된 로그인 정보를 지우지 못했어요. 기기 잠금을 해제한 뒤 다시 시도해 주세요.'
+          )
+        );
   };
 
-  if (loading && !user) {
+  if (session.phase === 'checking' || (loading && !user))
     return <LoadingScreen />;
-  }
+  if (session.phase === 'retry')
+    return (
+      <SafeAreaView style={styles.loadingScreen}>
+        <Brand />
+        <View style={{ padding: 24, width: '100%' }}>
+          <EmptyState
+            icon="↻"
+            title={restoreTitle}
+            text={restoreHint}
+            action="다시 시도"
+            onPress={session.check}
+          />
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          style={styles.smallButton}
+          onPress={logout}
+        >
+          <Text style={styles.turnLabel}>로그아웃</Text>
+        </Pressable>
+      </SafeAreaView>
+    );
 
   if (screen === 'auth') {
-    return (
-      <AuthScreen
-        onDemo={showDemo}
-        onAuthenticated={async (nextUser, token) => {
-          await SecureStore.setItemAsync(TOKEN_KEY, token);
-          setUser(nextUser);
-          setLoading(true);
-          try {
-            await loadTrips();
-            setScreen('home');
-          } catch (error) {
-            setMessage(apiErrorText(error));
-            setScreen('home');
-          } finally {
-            setLoading(false);
-          }
-        }}
-      />
-    );
+    return <AuthScreen onDemo={showDemo} onAuthenticated={session.check} />;
   }
 
   const detail =
@@ -470,7 +488,7 @@ function AuthScreen({
   onAuthenticated,
   onDemo,
 }: {
-  onAuthenticated: (user: User, token: string) => void | Promise<void>;
+  onAuthenticated: () => void;
   onDemo: () => void;
 }) {
   const form = useAuthForm(api, onAuthenticated);

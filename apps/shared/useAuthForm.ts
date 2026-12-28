@@ -1,9 +1,5 @@
 import { useState } from 'react';
-import {
-  ApiError,
-  type createPathTripClient,
-  type User,
-} from '@pathtrip/api-client';
+import { ApiError, type createPathTripClient } from '@pathtrip/api-client';
 
 type Mode = 'login' | 'signup' | 'id' | 'password' | 'reset';
 type Client = ReturnType<typeof createPathTripClient>;
@@ -34,7 +30,7 @@ const help = {
 
 export function useAuthForm(
   api: Client,
-  onAuthenticated: (user: User, token: string) => void | Promise<void>
+  onAuthenticated: () => void | Promise<void>
 ) {
   const [mode, setMode] = useState<Mode>('login');
   const [email, setEmail] = useState('');
@@ -94,8 +90,8 @@ export function useAuthForm(
         return;
       }
       if (mode === 'signup') await api.signup({ email, password, nickname });
-      const result = await api.login({ email, password });
-      await onAuthenticated(result.user, result.accessToken);
+      await api.login({ email, password });
+      await onAuthenticated();
     } catch (err) {
       if (err instanceof ApiError && err.code === 'EMAIL_ALREADY_EXISTS') {
         change('login');

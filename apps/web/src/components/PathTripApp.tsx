@@ -9,6 +9,12 @@ import {
   routePayload,
   visitTime,
 } from '../../../shared/routeDisplay';
+import {
+  useAppSession,
+  restoreTitle,
+  restoreHint,
+  offlineLogoutHint,
+} from '../../../shared/useAppSession';
 import { useAuthForm, passwordHint } from '../../../shared/useAuthForm';
 import {
   archiveTitle,
@@ -63,14 +69,37 @@ import { TravelMap } from './TravelMap';
 
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:3113';
-const TOKEN_KEY = 'pathtrip-access-token';
+const SESSION_KEY = 'pathtrip-session';
+const OLD_TOKEN_KEY = 'pathtrip-access-token';
+
+function sameSiteApi() {
+  if (typeof window === 'undefined') return API_BASE_URL;
+  const url = new URL(API_BASE_URL, window.location.origin);
+  const loopback = ['localhost', '127.0.0.1'];
+  if (
+    loopback.includes(window.location.hostname) &&
+    loopback.includes(url.hostname)
+  )
+    url.hostname = window.location.hostname;
+  return url.toString();
+}
 
 const api = createPathTripClient({
-  baseUrl: API_BASE_URL,
-  getAccessToken: () =>
-    typeof window === 'undefined'
-      ? null
-      : window.localStorage.getItem(TOKEN_KEY),
+  baseUrl: sameSiteApi(),
+  sessionStore: {
+    client: 'web',
+    read: async () =>
+      window.localStorage.getItem(SESSION_KEY) ??
+      window.localStorage.getItem(OLD_TOKEN_KEY),
+    write: async (value) => {
+      window.localStorage.setItem(SESSION_KEY, value);
+      window.localStorage.removeItem(OLD_TOKEN_KEY);
+    },
+    clear: async () => {
+      window.localStorage.removeItem(SESSION_KEY);
+      window.localStorage.removeItem(OLD_TOKEN_KEY);
+    },
+  },
 });
 
 const demoPlaces: Place[] = [
@@ -207,7 +236,6 @@ export function PathTripApp() {
   const [trips, setTrips] = useState<Trip[]>([]);
   const [selectedTrip, setSelectedTrip] = useState<TripDetail | null>(null);
   const [isDemo, setIsDemo] = useState(false);
-  const [isBooting, setIsBooting] = useState(true);
   const [isBusy, setIsBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -216,29 +244,42 @@ export function PathTripApp() {
     setTrips(result.items);
   }, []);
 
-  useEffect(() => {
-    const restore = async () => {
-      const token = window.localStorage.getItem(TOKEN_KEY);
-      if (!token) {
-        setIsBooting(false);
-        return;
-      }
-      try {
-        const [profile, tripResult] = await Promise.all([
-          api.me(),
-          api.listTrips(),
-        ]);
-        setUser(profile);
-        setTrips(tripResult.items);
-        setScreen('dashboard');
-      } catch {
-        window.localStorage.removeItem(TOKEN_KEY);
-      } finally {
-        setIsBooting(false);
-      }
-    };
-    void restore();
+  const resetAccount = useCallback(() => {
+    setMyPage(false);
+    setUser(null);
+    setTrips([]);
+    setSelectedTrip(null);
+    setIsDemo(false);
+    setNotice(null);
+    setScreen('auth');
   }, []);
+  const enter = useCallback((profile: User, items: Trip[]) => {
+    setUser(profile);
+    setTrips(items);
+    setScreen('dashboard');
+  }, []);
+  const session = useAppSession(api, false, enter, resetAccount);
+  useEffect(() => {
+    const visible = () => {
+      if (!document.hidden) session.resume();
+    };
+    const accountChanged = (event: StorageEvent) => {
+      if (
+        event.key === SESSION_KEY ||
+        event.key === OLD_TOKEN_KEY ||
+        event.key === null
+      )
+        window.location.reload();
+    };
+    window.addEventListener('storage', accountChanged);
+    window.addEventListener('online', visible);
+    document.addEventListener('visibilitychange', visible);
+    return () => {
+      window.removeEventListener('storage', accountChanged);
+      window.removeEventListener('online', visible);
+      document.removeEventListener('visibilitychange', visible);
+    };
+  }, [session.resume]);
 
   const openDemo = () => {
     setIsDemo(true);
@@ -270,21 +311,39 @@ export function PathTripApp() {
   };
 
   const logOut = () => {
-    setMyPage(false);
-    window.localStorage.removeItem(TOKEN_KEY);
-    setUser(null);
-    setTrips([]);
-    setSelectedTrip(null);
-    setIsDemo(false);
-    setNotice(null);
+    resetAccount();
     setScreen('landing');
+    if (!isDemo)
+      void session
+        .logout()
+        .then((revoked) => {
+          if (revoked === false) window.alert(offlineLogoutHint);
+        })
+        .catch(() =>
+          window.alert(
+            '저장된 로그인 정보를 지우지 못했어요. 브라우저의 사이트 데이터 설정을 확인하세요.'
+          )
+        );
   };
 
-  if (isBooting) {
+  if (session.phase !== 'ready') {
     return (
       <main className="boot-screen">
         <Logo />
-        <span className="loader" />
+        {session.phase === 'checking' ? (
+          <span className="loader" />
+        ) : (
+          <section className="session-retry">
+            <h1>{restoreTitle}</h1>
+            <p role="status">{restoreHint}</p>
+            <button className="button button-primary" onClick={session.check}>
+              다시 시도
+            </button>
+            <button className="back-link" onClick={logOut}>
+              로그아웃
+            </button>
+          </section>
+        )}
       </main>
     );
   }
@@ -297,20 +356,7 @@ export function PathTripApp() {
     return (
       <AuthScreen
         onBack={() => setScreen('landing')}
-        onAuthenticated={async (nextUser, token) => {
-          window.localStorage.setItem(TOKEN_KEY, token);
-          setUser(nextUser);
-          setIsBusy(true);
-          try {
-            await loadTrips();
-            setScreen('dashboard');
-          } catch (error) {
-            setNotice(errorMessage(error));
-            setScreen('dashboard');
-          } finally {
-            setIsBusy(false);
-          }
-        }}
+        onAuthenticated={session.check}
       />
     );
   }
@@ -615,7 +661,7 @@ function AuthScreen({
   onAuthenticated,
 }: {
   onBack: () => void;
-  onAuthenticated: (user: User, token: string) => void;
+  onAuthenticated: () => void;
 }) {
   const form = useAuthForm(api, onAuthenticated);
   const {
