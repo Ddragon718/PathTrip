@@ -5,6 +5,7 @@ import { asyncHandler } from '../../utils/asyncHandler.js';
 import { routeController } from './route.controller.js';
 import {
   navigationSchema,
+  transitSchema,
   recommendRouteSchema,
   saveRouteSchema,
   tripIdParamsSchema,
@@ -18,6 +19,12 @@ routeRouter.post(
   validate(tripIdParamsSchema, 'params'),
   validate(navigationSchema),
   asyncHandler(routeController.navigate)
+);
+routeRouter.post(
+  '/transit',
+  validate(tripIdParamsSchema, 'params'),
+  validate(transitSchema),
+  asyncHandler(routeController.transit)
 );
 routeRouter.post(
   '/recommend',

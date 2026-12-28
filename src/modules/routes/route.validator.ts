@@ -24,6 +24,11 @@ export const navigationSchema = z
   .strict();
 export type NavigationInput = z.infer<typeof navigationSchema>;
 
+export const transitSchema = navigationSchema.extend({
+  transportType: z.enum(['BUS', 'SUBWAY', 'MIXED']),
+});
+export type TransitInput = z.infer<typeof transitSchema>;
+
 export const recommendRouteSchema = z
   .object({
     startTime: z.string().datetime({ offset: true }),

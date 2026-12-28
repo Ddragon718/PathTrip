@@ -14,25 +14,39 @@ import { routeRepository } from './route.repository.js';
 import type { RecommendRouteInput, SaveRouteInput } from './route.validator.js';
 import { planRoadTrip } from './road.plan.js';
 import { leg, roadRequest, noPath } from './road.client.js';
-import type { NavigationInput } from './route.validator.js';
+import { transitPlan } from './transit.js';
+import type { NavigationInput, TransitInput } from './route.validator.js';
 import { resolvePlaceData } from '../places/place-data.js';
 
 async function assertTripOwner(tripId: number, userId: number) {
   return tripService.assertOwner(await tripRepository.findById(tripId), userId);
 }
 
+async function domesticTarget(
+  userId: number,
+  tripId: number,
+  input: NavigationInput | TransitInput
+) {
+  const trip = await assertTripOwner(tripId, userId);
+  const target = await placeRepository.findById(input.placeId);
+  if (!target || target.tripId !== tripId)
+    throw new AppError(
+      404,
+      ERROR_CODE.PLACE_NOT_FOUND,
+      '여행에 포함된 장소를 선택해 주세요.'
+    );
+  if (trip.destinationType !== 'DOMESTIC' || target.googlePlaceId)
+    throw noPath();
+  return target;
+}
+
 export const routeService = {
+  async transit(userId: number, tripId: number, input: TransitInput) {
+    const target = await domesticTarget(userId, tripId, input);
+    return transitPlan(input, target);
+  },
   async navigate(userId: number, tripId: number, input: NavigationInput) {
-    const trip = await assertTripOwner(tripId, userId);
-    const target = await placeRepository.findById(input.placeId);
-    if (!target || target.tripId !== tripId)
-      throw new AppError(
-        404,
-        ERROR_CODE.PLACE_NOT_FOUND,
-        '여행에 포함된 장소를 선택해 주세요.'
-      );
-    if (trip.destinationType !== 'DOMESTIC' || target.googlePlaceId)
-      throw noPath();
+    const target = await domesticTarget(userId, tripId, input);
     const route = await leg(
       roadRequest(input.transportType, AbortSignal.timeout(6000)),
       input.origin,

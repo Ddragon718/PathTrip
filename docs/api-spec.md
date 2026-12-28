@@ -1166,6 +1166,15 @@ Body
 
 `POST /api/v1/trips/:tripId/routes/navigate`는 로그인한 여행 소유자만 호출한다. 본문에 `placeId`, `transportType`(CAR, WALK, BICYCLE), `origin`(latitude, longitude)을 담는다. 최초 안내와 재탐색에 같은 요청을 사용한다. 응답은 위의 구간 한 개이며 현재 위치를 DB에 쓰지 않는다.
 
+### 대중교통 구간 검색
+
+`POST /api/v1/trips/:tripId/routes/transit`는 국내 여행 소유자만 호출한다. `placeId`와 `origin`은 길안내와 동일하고, `transportType`은 `BUS`, `SUBWAY`, `MIXED` 중 하나다. 혼합은 두 종류를 모두 이용하며 탑승 순서는 경로에 따라 달라진다. 출발 위치는 저장하지 않는다.
+
+- `rides`는 승차 순서로 수단, 노선, 방향, 승차·하차 지점을 제공한다. `walks[i]`는 i번째 탑승 전의 보행 경로, 마지막 항목은 하차 후 목적지까지의 보행 경로다. 같은 지점에서 갈아타거나 같은 이름의 인접 전철역에서 환승할 때는 내부 통로와 거리 계산을 생략하고 해당 보행 구간은 `null`이다.
+- [OpenStreetMap 기여자](https://www.openstreetmap.org/copyright)의 국내 정류장 순서와 운행 방향을 사용한다. 최대 3회 탑승까지 탐색하며 상위 후보의 도보 연결은 GraphHopper로 확인한다. 시간표와 실시간 배차가 없어 대중교통 소요 시간과 도착 시각은 제공하지 않는다.
+- 노선 파일이 없으면 503, 적절한 도보 연결이나 노선 조합을 찾지 못하면 422를 반환한다. 서비스 지역과 노선 정보에 누락이 있을 수 있으며 현장 운행 여부를 확인해야 한다.
+- 로컬 준비는 `npm run routes:prepare` 후 별도 Python 3 환경에 `python3 -m pip install osmium==4.4.0`을 실행하고 같은 환경에서 `npm run routes:transit`을 실행한다. 생성한 `temp/routing/transit.json`은 Git에 올리지 않는다. 자료를 갱신한 뒤 서버를 재시작한다. 도로 엔진이 실행 중일 때 `npm test` 후 `node --test tests/integration/road-routing.test.mjs`로 확인한다.
+
 ## 7.2 추천 동선 저장
 
 기존 분 단위 요청을 지원한다. 도로 동선은 `transportType`, `totalMoveTimeSeconds`, 각 장소의 `moveTimeFromPreviousSeconds`를 함께 전송한다. 첫 이동은 0이고 전체 초는 구간별 초의 합이어야 한다. 좌표, 현재 위치, 안내 문구는 저장 요청에서 제외한다.

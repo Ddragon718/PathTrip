@@ -99,6 +99,17 @@ export interface TripDetail extends Trip {
   places: Place[];
 }
 
+export type TransitMode = 'BUS' | 'SUBWAY' | 'MIXED';
+export interface TransitPlan {
+  rides: Array<{
+    mode: Exclude<TransitMode, 'MIXED'>;
+    line: string;
+    direction: string;
+    from: GeoPoint & { name: string };
+    to: GeoPoint & { name: string };
+  }>;
+  walks: (RoadLeg | null)[];
+}
 export type RoadMode = Exclude<TransportType, 'PUBLIC_TRANSIT'>;
 export type GeoPoint = { latitude: number; longitude: number };
 export type RoutePoint = [longitude: number, latitude: number];
@@ -541,6 +552,16 @@ export const createPathTripClient = ({
       signal?: AbortSignal
     ) =>
       request<RoadLeg>(`/api/v1/trips/${tripId}/routes/navigate`, {
+        method: 'POST',
+        body: JSON.stringify(input),
+        ...(signal ? { signal } : {}),
+      }),
+    transit: (
+      tripId: number,
+      input: { placeId: number; transportType: TransitMode; origin: GeoPoint },
+      signal?: AbortSignal
+    ) =>
+      request<TransitPlan>(`/api/v1/trips/${tripId}/routes/transit`, {
         method: 'POST',
         body: JSON.stringify(input),
         ...(signal ? { signal } : {}),

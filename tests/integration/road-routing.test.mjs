@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import test from 'node:test';
@@ -75,6 +76,39 @@ test('인천 실도로의 차량·도보 경로, 재탐색, 소유권과 초 단
     owner.navigate(trip.id, { ...target, placeId: 2147483647 }),
     { status: 404 }
   );
+  const bus = { ...target, transportType: 'BUS' };
+  await assert.rejects(other.transit(trip.id, bus), { status: 403 });
+  await assert.rejects(guest.transit(trip.id, bus), { status: 401 });
+  await assert.rejects(owner.transit(trip.id, target), { status: 400 });
+  if (existsSync('temp/routing/transit.json')) {
+    const transitOrigin = { latitude: 37.4562, longitude: 126.7531 };
+    const { places: extra } = await owner.addPlaces(trip.id, [
+      {
+        ...transitOrigin,
+        name: '인천대공원',
+        category: 'TOURIST_SPOT',
+        stayTimeMinutes: 10,
+      },
+    ]);
+    for (const mode of ['BUS', 'SUBWAY', 'MIXED']) {
+      const plan = await owner.transit(trip.id, {
+        origin,
+        placeId: extra[0].id,
+        transportType: mode,
+      });
+      assert.deepEqual(
+        [...new Set(plan.rides.map((r) => r.mode))].sort(),
+        mode === 'MIXED' ? ['BUS', 'SUBWAY'] : [mode]
+      );
+      assert.equal(plan.walks.length, plan.rides.length + 1);
+      assert.ok(plan.walks[0].points.length > 1);
+      assert.ok(plan.walks.at(-1).points.length > 1);
+      assert.ok(
+        plan.rides.every((r) => r.from.name && r.to.name && r.direction)
+      );
+    }
+    await owner.deletePlace(extra[0].id);
+  }
   const car = await owner.navigate(trip.id, target);
   const walk = await owner.navigate(trip.id, {
     ...target,

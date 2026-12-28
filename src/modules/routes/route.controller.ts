@@ -22,6 +22,15 @@ export const routeController = {
     return sendSuccess(response, result);
   },
 
+  async transit(request: Request, response: Response) {
+    const result = await routeService.transit(
+      userIdFrom(request),
+      Number(request.params.tripId),
+      request.body
+    );
+    return sendSuccess(response, result);
+  },
+
   async recommend(request: Request, response: Response) {
     const result = await routeService.recommend(
       userIdFrom(request),

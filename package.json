@@ -40,6 +40,7 @@
     "test:integration:api-usage": "npm run build && node --test tests/integration/api-usage.test.mjs",
     "maps:setup": "node scripts/map-setup.mjs --prepare",
     "maps:status": "node scripts/map-setup.mjs",
+    "routes:transit": "python3 scripts/prepare-transit.py",
     "routes:prepare": "node scripts/road-engine.mjs --prepare",
     "routes:start": "node scripts/road-engine.mjs",
     "maps:iphone": "node scripts/iphone-map.mjs",
