@@ -3,13 +3,38 @@ import { ERROR_CODE } from '../../constants/error-code.js';
 import { AppError } from '../../utils/AppError.js';
 import { sendSuccess } from '../../utils/response.js';
 import { userService } from './user.service.js';
+import type { HistoryQuery } from './user.validator.js';
+
+function id(request: Request) {
+  if (!request.user)
+    throw new AppError(401, ERROR_CODE.UNAUTHORIZED, '인증이 필요합니다.');
+  return request.user.id;
+}
 
 export const userController = {
   async getMe(request: Request, response: Response) {
-    if (!request.user) {
-      throw new AppError(401, ERROR_CODE.UNAUTHORIZED, '인증이 필요합니다.');
-    }
-    const user = await userService.getMe(request.user.id);
+    const user = await userService.getMe(id(request));
     return sendSuccess(response, user);
+  },
+  async updateProfile(request: Request, response: Response) {
+    return sendSuccess(
+      response,
+      await userService.updateProfile(id(request), request.body)
+    );
+  },
+  async changePassword(request: Request, response: Response) {
+    return sendSuccess(
+      response,
+      await userService.changePassword(id(request), request.body)
+    );
+  },
+  async history(request: Request, response: Response) {
+    return sendSuccess(
+      response,
+      await userService.history(
+        id(request),
+        request.query as unknown as HistoryQuery
+      )
+    );
   },
 };

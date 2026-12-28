@@ -7,6 +7,7 @@ import { authRepository } from '../../dist/modules/auth/auth.repository.js';
 test('로그인은 DB의 역할을 반환하고 비밀번호 해시를 노출하지 않는다', async (t) => {
   const passwordHash = await bcrypt.hash('test-password-only', 4);
   const lookup = t.mock.method(authRepository, 'findUserByEmail');
+  const logs = t.mock.method(authRepository, 'recordLogin', async () => {});
   for (const role of ['USER', 'ADMIN']) {
     lookup.mock.mockImplementation(async () => ({
       id: 1,
@@ -23,6 +24,7 @@ test('로그인은 DB의 역할을 반환하고 비밀번호 해시를 노출하
     assert.equal(result.user.passwordHash, undefined);
     assert.equal(typeof result.accessToken, 'string');
   }
+  assert.equal(logs.mock.callCount(), 2);
 });
 
 test('회원가입은 클라이언트가 보낸 관리자 역할을 DB 생성에 전달하지 않는다', async (t) => {

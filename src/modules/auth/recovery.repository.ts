@@ -1,4 +1,5 @@
 import { prisma } from '../../lib/prisma.js';
+import { authRepository } from './auth.repository.js';
 import type { FindIdInput } from './auth.validator.js';
 
 export const CODE_LIFETIME = 10 * 60_000;
@@ -80,22 +81,15 @@ export const recoveryRepository = {
 
   async consume(id: number, resetDigest: string, passwordHash: string) {
     // Recheck after bcrypt. Two concurrent submissions can only change the password once.
-    const result = await prisma.user.updateMany({
-      where: {
-        id,
-        deletedAt: null,
+    return authRepository.replacePassword(
+      id,
+      {
         resetDigest,
         resetAttempts: { lt: MAX_ATTEMPTS },
         resetExpiresAt: { gt: new Date() },
       },
-      data: {
-        passwordHash,
-        sessionVersion: { increment: 1 },
-        resetDigest: null,
-        resetExpiresAt: null,
-        resetAttempts: 0,
-      },
-    });
-    return result.count === 1;
+      passwordHash,
+      'PASSWORD_RESET'
+    );
   },
 };

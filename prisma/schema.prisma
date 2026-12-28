@@ -57,6 +57,8 @@ model User {
   resetExpiresAt         DateTime?               @map("reset_expires_at")
   resetAttempts          Int                     @default(0) @map("reset_attempts")
   nickname               String
+  avatar                 String?
+  accountEvents          AccountEvent[]
   role                   UserRole                @default(USER)
   createdAt              DateTime                @default(now()) @map("created_at")
   updatedAt              DateTime                @updatedAt @map("updated_at")
@@ -66,6 +68,24 @@ model User {
   visitorRecommendations VisitorRecommendation[]
 
   @@map("users")
+}
+
+enum AccountAction {
+  LOGIN
+  PROFILE_UPDATED
+  PASSWORD_CHANGED
+  PASSWORD_RESET
+}
+
+model AccountEvent {
+  id        Int           @id @default(autoincrement())
+  userId    Int           @map("user_id")
+  action    AccountAction
+  createdAt DateTime      @default(now()) @map("created_at")
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt, id])
+  @@map("account_events")
 }
 
 model Trip {

@@ -11,11 +11,13 @@ const publicUser = (user: {
   id: number;
   email: string;
   nickname: string;
+  avatar: string | null;
   role: UserRole;
 }) => ({
   id: user.id,
   email: user.email,
   nickname: user.nickname,
+  avatar: user.avatar,
   role: user.role,
 });
 
@@ -83,6 +85,7 @@ export const authService = {
       }
     );
 
+    await authRepository.recordLogin(user.id);
     return { accessToken, user: publicUser(user) };
   },
 };

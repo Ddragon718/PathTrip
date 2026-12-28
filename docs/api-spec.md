@@ -248,6 +248,16 @@ Body
 
 # 3. Users API
 
+본인 토큰으로만 접근한다. 회원가입, 로그인 및 내 정보의 `avatar` 값은 기본 `null` 또는 여행 아이콘 식별자다.
+
+| 요청 | 입력과 결과 |
+| --- | --- |
+| `PATCH /api/v1/users/me` | `nickname`(2~30자)과 `avatar`(null, plane, camera, island, mountain, compass, tent)를 받아 변경된 공개 프로필을 반환한다. |
+| `PATCH /api/v1/users/me/password` | `currentPassword`와 다른 새 `password`를 검증한다. 성공 시 `changed: true`와 함께 기존 세션과 재설정 번호를 만료한다. 15분당 계정별 10회로 제한한다. |
+| `GET /api/v1/users/me/history?kind=travel&page=1` | `kind`는 travel 또는 account이며, 생성일 역순으로 최대 20건의 `items`와 `hasMore`를 반환한다. |
+
+기록에는 `id`, `action`, `createdAt`이 있다. 여행 기록(TRIP, PLACE, ROUTE)은 `title`, `tripId`, `tripTitle`을 포함한다. 계정 기록(LOGIN, PROFILE_UPDATED, PASSWORD_CHANGED, PASSWORD_RESET)은 비밀번호, IP, 토큰, 과거 프로필 값을 담지 않는다.
+
 ---
 
 ## 3.1 내 정보 조회

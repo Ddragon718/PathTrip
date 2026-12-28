@@ -98,6 +98,7 @@ User
 | resetExpiresAt | Date | N | N | 재설정 만료 시각 |
 | resetAttempts | number | Y | N | 현재 인증번호 오류 횟수 |
 | nickname  | string      | Y        | N      | 사용자 닉네임     |
+| avatar | string | N | N | 선택한 여행 아이콘. 기본값은 닉네임 첫 글자 |
 | role      | UserRole    | Y        | N      | USER / ADMIN, 기본 USER |
 | createdAt | Date        | Y        | N      | 생성 시간       |
 | updatedAt | Date        | Y        | N      | 수정 시간       |
@@ -108,6 +109,9 @@ User
 | 관계              | 설명                      |
 | --------------- | ----------------------- |
 | User 1 : N Trip | 한 사용자는 여러 여행을 생성할 수 있다. |
+| User 1 : N AccountEvent | 계정 활동은 본인에게만 보이며 사용자 행을 삭제하면 함께 삭제한다. |
+
+`account_events`는 `id`, `user_id`, `action`, `created_at`만 저장한다. 여행·장소·동선 기록은 별도 복제 없이 기존 생성 시각과 삭제 여부를 조회한다.
 
 ### 제약 조건
 

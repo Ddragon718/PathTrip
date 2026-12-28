@@ -16,10 +16,35 @@ export type OptimizationType =
   | 'TOUR'
   | 'PHOTO';
 
+export type Avatar =
+  | 'plane'
+  | 'camera'
+  | 'island'
+  | 'mountain'
+  | 'compass'
+  | 'tent';
+export type HistoryKind = 'travel' | 'account';
+export type HistoryItem = { id: number; createdAt: string } & (
+  | {
+      action: 'TRIP' | 'PLACE' | 'ROUTE';
+      tripId: number;
+      title: string;
+      tripTitle: string;
+    }
+  | {
+      action:
+        | 'LOGIN'
+        | 'PROFILE_UPDATED'
+        | 'PASSWORD_CHANGED'
+        | 'PASSWORD_RESET';
+    }
+);
+
 export interface User {
   id: number;
   email: string;
   nickname: string;
+  avatar?: Avatar | null;
   role?: 'USER' | 'ADMIN';
 }
 
@@ -282,9 +307,17 @@ export const createPathTripClient = ({
     if (!response.ok || !payload || payload.success === false) {
       const error = payload && payload.success === false ? payload : null;
       const validation =
-        path.startsWith('/api/v1/auth/') && Array.isArray(error?.details)
+        (path.startsWith('/api/v1/auth/') ||
+          path.startsWith('/api/v1/users/me')) &&
+        Array.isArray(error?.details)
           ? error.details.find((issue) =>
-              ['email', 'password', 'nickname', 'code'].includes(issue?.path)
+              [
+                'email',
+                'password',
+                'currentPassword',
+                'nickname',
+                'code',
+              ].includes(issue?.path)
             )?.message
           : undefined;
       throw new ApiError(
@@ -325,6 +358,20 @@ export const createPathTripClient = ({
         body: JSON.stringify(input),
       }),
     me: () => request<User>('/api/v1/users/me'),
+    updateProfile: (input: { nickname: string; avatar: Avatar | null }) =>
+      request<User>('/api/v1/users/me', {
+        method: 'PATCH',
+        body: JSON.stringify(input),
+      }),
+    changePassword: (input: { currentPassword: string; password: string }) =>
+      request<{ changed: true }>('/api/v1/users/me/password', {
+        method: 'PATCH',
+        body: JSON.stringify(input),
+      }),
+    history: (kind: HistoryKind, page = 1) =>
+      request<{ items: HistoryItem[]; hasMore: boolean }>(
+        `/api/v1/users/me/history?kind=${kind}&page=${page}`
+      ),
     listTrips: async (page = 1, limit = 20) => {
       const token = await getAccessToken?.();
       const response = await fetch(

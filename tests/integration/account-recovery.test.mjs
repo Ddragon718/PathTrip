@@ -90,4 +90,8 @@ test('로컬 계정 복구에서 발송 제한, 만료, 동시 소비와 기존 
   await assert.rejects(api.login({ email, password }), { status: 401 });
   token = (await api.login({ email, password: nextPassword })).accessToken;
   assert.equal((await api.me()).email, email);
+  assert.deepEqual(
+    (await api.history('account')).items.map((item) => item.action),
+    ['LOGIN', 'PASSWORD_RESET', 'LOGIN']
+  );
 });
