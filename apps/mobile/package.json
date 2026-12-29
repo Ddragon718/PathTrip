@@ -18,6 +18,7 @@
     "@pathtrip/api-client": "1.0.0",
     "@react-native-community/datetimepicker": "9.1.0",
     "expo": "~57.0.32",
+    "expo-blur": "57.0.3",
     "expo-haptics": "~57.0.3",
     "expo-image-manipulator": "~57.0.22",
     "expo-image-picker": "~57.0.21",
@@ -32,9 +33,12 @@
     "react-native": "0.86.3",
     "react-native-gesture-handler": "~2.32.0",
     "react-native-maps": "1.27.2",
+    "react-native-reanimated": "4.5.1",
     "react-native-safe-area-context": "~5.7.0",
+    "react-native-svg": "15.15.4",
     "react-native-web": "^0.21.2",
-    "react-native-webview": "13.16.1"
+    "react-native-webview": "13.16.1",
+    "react-native-worklets": "0.10.1"
   },
   "devDependencies": {
     "@types/react": "~19.2.4",

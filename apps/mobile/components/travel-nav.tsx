@@ -1,10 +1,13 @@
 import { Platform, StyleSheet, Text, View } from 'react-native';
+import { BlurView } from 'expo-blur';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { navLabels, type TravelNavProps } from '../../shared/travel-nav';
-import { AppPressable as Pressable } from './AppPressable';
+import { SpringButton as Pressable } from './spring-button';
 
 const forest = '#173E35';
+export const dockSpace = 90;
+
 export function TravelNav({
   current,
   onHome,
@@ -18,29 +21,28 @@ export function TravelNav({
   }
   const home = current === 'home';
   return (
-    <View style={s.bar}>
-      <View style={s.row}>
+    <View style={s.bar} pointerEvents="box-none">
+      <BlurView tint="systemMaterialLight" intensity={86} style={s.row}>
         <Pressable
           accessibilityRole="tab"
           accessibilityLabel={navLabels.home}
           accessibilityState={{ selected: home }}
-          style={s.tab}
+          style={[s.tab, home && s.selected]}
           hitSlop={0}
           disabled={busy}
           onPress={() => tap(onHome)}
         >
           <Ionicons
             name={home ? 'home' : 'home-outline'}
-            size={26}
+            size={23}
             color={forest}
           />
-          {home && <View style={s.dot} />}
         </Pressable>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={navLabels.create}
           style={s.add}
-          hitSlop={2}
+          hitSlop={0}
           disabled={busy}
           onPress={() => tap(onCreate)}
         >
@@ -53,66 +55,67 @@ export function TravelNav({
           accessibilityRole="tab"
           accessibilityLabel={navLabels.creator}
           accessibilityState={{ selected: !home }}
-          style={s.tab}
+          style={[s.tab, !home && s.selected]}
           hitSlop={0}
           disabled={busy}
           onPress={() => tap(onCreator)}
         >
           <Ionicons
             name={home ? 'people-outline' : 'people'}
-            size={29}
+            size={26}
             color={forest}
           />
-          {!home && <View style={s.dot} />}
         </Pressable>
-      </View>
+      </BlurView>
     </View>
   );
 }
 
 const s = StyleSheet.create({
   bar: {
-    backgroundColor: '#FFFDF9',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#D5DCD3',
-    paddingVertical: 6,
+    position: 'absolute',
+    bottom: 9,
+    width: '90%',
+    maxWidth: 368,
+    alignSelf: 'center',
+    borderRadius: 36,
+    backgroundColor: '#FFFDF982',
+    shadowColor: '#07261C',
+    shadowOpacity: 0.17,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 7,
   },
   row: {
-    width: '100%',
-    maxWidth: 520,
-    alignSelf: 'center',
+    overflow: 'hidden',
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 10,
-    gap: 4,
+    padding: 7,
+    gap: 6,
+    borderRadius: 36,
+    borderColor: '#FFFFFFEA',
+    borderWidth: 1,
+    backgroundColor: Platform.OS === 'ios' ? '#FFFDF959' : '#FFFDF9F2',
   },
   tab: {
     flex: 1,
     minWidth: 48,
-    minHeight: 54,
+    height: 48,
+    borderRadius: 25,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dot: {
-    position: 'absolute',
-    bottom: 2,
-    width: 5,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: '#ED734B',
-  },
+  selected: { backgroundColor: '#DDEBCB' },
   add: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    minHeight: 46,
-    paddingVertical: 8,
-    paddingLeft: 16,
-    paddingRight: 21,
-    borderRadius: 32,
+    gap: 5,
+    height: 48,
+    paddingHorizontal: 16,
+    borderRadius: 25,
     backgroundColor: forest,
-    maxWidth: '60%',
+    maxWidth: '57%',
   },
   label: {
     flexShrink: 1,

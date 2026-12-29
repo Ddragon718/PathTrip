@@ -18,6 +18,7 @@ export function shouldGoBack(
   dy: number,
   velocity: number
 ) {
+  'worklet';
   if (width <= 0 || dx < 28 || Math.abs(dy) >= dx || velocity < -180)
     return false;
   return dx >= width * 0.33 || velocity >= 650;

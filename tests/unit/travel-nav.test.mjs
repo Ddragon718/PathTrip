@@ -30,8 +30,9 @@ const mobile = load('apps/mobile/components/travel-nav.tsx', {
     View: 'view',
     Text: 'text',
   },
-  './AppPressable': { AppPressable: 'pressable' },
+  './spring-button': { SpringButton: 'pressable' },
   '@expo/vector-icons/Ionicons': { default: 'icon' },
+  'expo-blur': { BlurView: 'blur' },
   'expo-haptics': { selectionAsync: async () => {} },
 });
 const web = load('apps/web/src/components/travel-nav.tsx', {

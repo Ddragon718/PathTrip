@@ -34,7 +34,7 @@ import {
 } from '../../shared/creator';
 import { Alert } from '../lib/dialogs';
 import { SwipeScreen } from './SwipeScreen';
-import { TravelNav } from './travel-nav';
+import { TravelNav, dockSpace } from './travel-nav';
 import { MyPage } from './MyPage';
 import { AppPressable as Pressable } from './AppPressable';
 
@@ -587,7 +587,10 @@ export function CreatorScreen(props: CreatorProps) {
               />
             ) : undefined
           }
-          contentContainerStyle={s.content}
+          contentContainerStyle={[
+            s.content,
+            c.root && { paddingBottom: dockSpace },
+          ]}
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
         >

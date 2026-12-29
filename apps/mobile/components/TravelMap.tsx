@@ -28,6 +28,7 @@ type Point = {
   googlePlaceId?: string;
   locationUnavailable?: boolean;
 };
+const emptyPaths: RoutePoint[][] = [];
 const webBase =
   process.env.EXPO_PUBLIC_MAP_WEB_BASE_URL ?? 'http://localhost:3000';
 
@@ -37,12 +38,14 @@ function NativeMap({
   initialCamera,
   onExpand,
   onCamera,
+  nativeTopPadding = 45,
   google = false,
   points,
   paths,
   position,
   destination,
 }: PickProps & {
+  nativeTopPadding?: number | undefined;
   initialCamera?: MapCamera | undefined;
   onExpand?: (() => void) | undefined;
   onCamera?: ((camera: MapCamera) => void) | undefined;
@@ -83,7 +86,7 @@ function NativeMap({
     }
     if (points.length > 1 || lines.length)
       ref.current?.fitToCoordinates([...points, ...lines.flat()], {
-        edgePadding: { top: 45, right: 35, bottom: 45, left: 35 },
+        edgePadding: { top: nativeTopPadding, right: 35, bottom: 45, left: 35 },
         animated: false,
       });
     else if (points[0])
@@ -92,7 +95,7 @@ function NativeMap({
         200
       );
   };
-  useEffect(fit, [points, lines, position]);
+  useEffect(fit, [points, lines, position, initialCamera, nativeTopPadding]);
   return (
     <MapView
       ref={ref}
@@ -162,9 +165,10 @@ export function TravelMap({
   provider,
   destination,
   points,
-  paths = [],
+  paths = emptyPaths,
   position,
   fill,
+  nativeTopPadding,
   onCamera,
   onExpand,
   initialCamera,
@@ -176,6 +180,7 @@ export function TravelMap({
   fill?: boolean;
   onCamera?: (view: MapCamera) => void;
   onExpand?: (camera?: MapCamera) => void;
+  nativeTopPadding?: number | undefined;
   initialCamera?: MapCamera | undefined;
   position?: GeoPoint | undefined;
 }) {
@@ -276,6 +281,7 @@ export function TravelMap({
         Platform.OS === 'ios' ? (
           <>
             <NativeMap
+              nativeTopPadding={nativeTopPadding}
               initialCamera={initialCamera}
               onPick={onPick}
               initialPin={initialPin}
