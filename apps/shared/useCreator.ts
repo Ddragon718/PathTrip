@@ -11,6 +11,7 @@ import {
 } from '@pathtrip/api-client';
 import {
   getSources,
+  postDescription,
   publicPost,
   type CreatorApi,
   type Source,
@@ -246,6 +247,7 @@ export function usePostEditor(
   const [trips, setTrips] = useState<Trip[]>([]);
   const [tripId, selectTrip] = useState<number | null>(null);
   const [sources, setSources] = useState<Source[]>([]);
+  const [selected, setSelected] = useState<number[]>([]);
   const [index, setIndex] = useState(0);
   const [loading, setLoading] = useState(!post);
   const [error, setError] = useState('');
@@ -258,6 +260,7 @@ export function usePostEditor(
       setLoading(true);
       setSources([]);
       setIndex(0);
+      setSelected([]);
       if (tripId === null) {
         const all: Trip[] = [];
         for (let page = 1; current; page++) {
@@ -291,9 +294,12 @@ export function usePostEditor(
     };
   }, [api, tripId, post, revision]);
   const source = sources[index];
+  const text = postDescription(source, description, selected);
+  const tooLong = text.length > 1500;
   const ready = !!(
     title.trim() &&
-    description.trim() &&
+    text &&
+    !tooLong &&
     (post || source) &&
     !loading
   );
@@ -307,7 +313,7 @@ export function usePostEditor(
         })
       );
     else if (source)
-      void write(() => api.publishPost(publicPost(source, title, description)));
+      void write(() => api.publishPost(publicPost(source, title, text)));
   }
   return {
     title,
@@ -324,7 +330,24 @@ export function usePostEditor(
     },
     sources,
     index,
-    setIndex,
+    setIndex: (next: number) => {
+      if (next !== index) {
+        setIndex(next);
+        setSelected([]);
+      }
+    },
+    pinNotes: source?.pinNotes ?? [],
+    selected,
+    togglePin: (id: number) =>
+      setSelected((ids) =>
+        ids.includes(id) ? ids.filter((value) => value !== id) : [...ids, id]
+      ),
+    lengthHint: tooLong
+      ? '글이 ' +
+        (text.length - 1500) +
+        '자 초과됐어요. 설명을 줄이거나 선택을 해제해 주세요.'
+      : '공개 글 ' + text.length + ' / 1,500자',
+    tooLong,
     ready,
     save,
     error,

@@ -14,6 +14,7 @@ import {
 import {
   deleteQuestion,
   postNotice,
+  pinNotice,
   visibility,
   type CreatorApi,
 } from '../../../shared/creator';
@@ -230,6 +231,29 @@ function Editor({
           onChange={(event) => e.setDescription(event.target.value)}
         />
       </label>
+      {e.pinNotes.length > 0 && (
+        <section className={s.stops}>
+          <strong>핀 설명 함께 올리기</strong>
+          <p>
+            <small>{pinNotice}</small>
+          </p>
+          {e.pinNotes.map((p) => (
+            <label key={p.placeId} className={s.pinChoice}>
+              <input
+                type="checkbox"
+                checked={e.selected.includes(p.placeId)}
+                disabled={c.busy}
+                onChange={() => e.togglePin(p.placeId)}
+              />
+              <span>
+                {p.name}
+                <small>{p.note}</small>
+              </span>
+            </label>
+          ))}
+          <small role={e.tooLong ? 'alert' : 'status'}>{e.lengthHint}</small>
+        </section>
+      )}
       <small>
         {postNotice} {visibility}
       </small>

@@ -273,6 +273,25 @@
   font-size: 16px;
   resize: vertical;
 }
+.card .pinChoice {
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: center;
+  cursor: pointer;
+  min-height: 52px;
+  padding: 10px 0;
+}
+.card .pinChoice input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--forest);
+  padding: 0;
+}
+.pinChoice small {
+  display: block;
+  white-space: pre-wrap;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
 .page [role='alert'] {
   color: #993a26;
 }

@@ -111,3 +111,35 @@ test('미리보기 안에서 팔로우·목록·피드와 내 게시물 작성�
   await api.deletePost(id);
   assert.equal((await api.creatorProfile(user.id)).postCount, 0);
 });
+
+test('현재 동선에서 고른 핀 설명만 공개 글에 순서대로 붙이고 좌표와 주소는 제외한다', () => {
+  const { postDescription } = ctx.exports;
+  const [source, route] = getSources(
+    {
+      ...trip,
+      places: places.map((p) => ({
+        ...p,
+        isMapPin: true,
+        accessNote: '입구' + p.id + '\n우천 시 통제',
+      })),
+    },
+    routes
+  );
+  assert.equal(postDescription(source, ' 산책 ', []), '산책');
+  assert.equal(postDescription(undefined, '산책', [2]), '산책');
+  const text = postDescription(route, '산책', [1, 2, 3]);
+  assert.equal(
+    text,
+    '산책\n\n장소3 · 입구3\n우천 시 통제\n\n장소1 · 입구1\n우천 시 통제'
+  );
+  const published = publicPost(route, '제목', text);
+  assert.equal(published.description, text);
+  assert.doesNotMatch(
+    JSON.stringify(published),
+    /latitude|longitude|주소|accessNote|pinNotes|입구2/
+  );
+  assert.doesNotMatch(
+    JSON.stringify(publicPost(source, '제목', '산책')),
+    /입구/
+  );
+});

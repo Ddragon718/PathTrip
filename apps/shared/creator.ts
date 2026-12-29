@@ -28,17 +28,22 @@ export type CreatorApi = Pick<
 export type Source = Pick<
   PublishPost,
   'tripId' | 'routeId' | 'region' | 'stops'
-> & { label: string };
+> & {
+  label: string;
+  pinNotes: { placeId: number; name: string; note: string }[];
+};
 
 export const visibility = '회원에게 닉네임·아이콘·소개와 팔로우 관계가 보여요.';
 export const postNotice =
   '제목·설명과 아래 지역·장소 순서를 공개해요. 날짜와 상세 주소는 포함하지 않아요.';
+export const pinNotice =
+  '선택한 설명만 글 끝에 붙어요. 좌표와 주소는 자동으로 공개되지 않아요. 설명에 적은 개인정보는 확인해 주세요.';
 export const deleteQuestion =
   '이 게시물을 삭제할까요? 내 여행과 저장한 동선은 그대로 남아요.';
 export function getSources(trip: TripDetail, routes: SavedRoute[]): Source[] {
   if (trip.destinationType === 'INTERNATIONAL') return [];
   const places = new Map(
-    trip.places.filter((p) => !p.googlePlaceId).map((p) => [p.id, p.name])
+    trip.places.filter((p) => !p.googlePlaceId).map((p) => [p.id, p])
   );
   const sources: Source[] = [];
   function add(label: string, ids: number[], routeId?: number) {
@@ -49,7 +54,16 @@ export function getSources(trip: TripDetail, routes: SavedRoute[]): Source[] {
       tripId: trip.id,
       region: trip.region,
       ...(routeId ? { routeId } : {}),
-      stops: ids.map((placeId) => ({ placeId, name: places.get(placeId)! })),
+      stops: ids.map((placeId) => ({
+        placeId,
+        name: places.get(placeId)!.name,
+      })),
+      pinNotes: ids.flatMap((placeId) => {
+        const place = places.get(placeId)!;
+        return place.isMapPin && place.accessNote
+          ? [{ placeId, name: place.name, note: place.accessNote }]
+          : [];
+      }),
     });
   }
   add(
@@ -69,6 +83,17 @@ export function getSources(trip: TripDetail, routes: SavedRoute[]): Source[] {
     );
   }
   return sources;
+}
+export function postDescription(
+  source: Source | undefined,
+  body: string,
+  selected: number[]
+) {
+  const notes =
+    source?.pinNotes
+      .filter((p) => selected.includes(p.placeId))
+      .map((p) => p.name + ' · ' + p.note) ?? [];
+  return [body.trim(), ...notes].filter(Boolean).join('\n\n');
 }
 export function publicPost(
   source: Source,

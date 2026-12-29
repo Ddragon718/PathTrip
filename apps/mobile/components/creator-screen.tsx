@@ -29,6 +29,7 @@ import {
   deleteQuestion,
   visibility,
   postNotice,
+  pinNotice,
   type CreatorApi,
 } from '../../shared/creator';
 import { Alert } from '../lib/dialogs';
@@ -401,6 +402,42 @@ function PostEditor({
         limit={1500}
         hint="이 순서로 다녀온 이유와 장소마다 기억에 남은 순간을 적어 보세요."
       />
+      {e.pinNotes.length > 0 && (
+        <View style={s.stops}>
+          <Text style={s.strong}>핀 설명 함께 올리기</Text>
+          <Text style={s.note}>{pinNotice}</Text>
+          {e.pinNotes.map((p) => {
+            const checked = e.selected.includes(p.placeId);
+            return (
+              <Pressable
+                key={p.placeId}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked }}
+                disabled={c.busy}
+                style={[s.row, { minHeight: 52, paddingVertical: 6 }]}
+                hitSlop={0}
+                onPress={() => e.togglePin(p.placeId)}
+              >
+                <Ionicons
+                  name={checked ? 'checkbox' : 'square-outline'}
+                  color={ink}
+                  size={23}
+                />
+                <View style={s.flex}>
+                  <Text style={s.strong}>{p.name}</Text>
+                  <Text style={s.note}>{p.note}</Text>
+                </View>
+              </Pressable>
+            );
+          })}
+          <Text
+            accessibilityLiveRegion="polite"
+            style={e.tooLong ? s.error : s.note}
+          >
+            {e.lengthHint}
+          </Text>
+        </View>
+      )}
       <Text style={s.note}>
         {postNotice} {visibility}
       </Text>
