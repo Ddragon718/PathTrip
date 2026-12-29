@@ -1,3 +1,4 @@
+import { colors, textStyle, field } from '../lib/appearance';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   Image,
@@ -45,7 +46,7 @@ export function TravelBack({
       disabled={disabled}
       style={s.back}
     >
-      <Ionicons name="chevron-back" size={23} color="#173E35" />
+      <Ionicons name="chevron-back" size={23} color={colors.ink} />
       <Text style={s.buttonText}>{label}</Text>
     </Pressable>
   );
@@ -77,9 +78,10 @@ export function MyPage(props: MyPageProps) {
             label={m.panel || m.trash ? '뒤로' : '설정'}
             disabled={m.busy}
           />
-          <Text accessibilityRole="header" style={s.title}>
+          <Text accessibilityRole="header" style={s.pageTitle}>
             마이페이지
           </Text>
+          <View style={{ width: 72 }} />
         </View>
         <ScrollView
           keyboardShouldPersistTaps="handled"
@@ -142,7 +144,7 @@ export function MyPage(props: MyPageProps) {
                         <Ionicons
                           name="images-outline"
                           size={19}
-                          color="#173E35"
+                          color={colors.ink}
                         />
                         <Text style={s.buttonText}>
                           {m.picking ? '사진 준비 중…' : '앨범에서 선택'}
@@ -273,7 +275,7 @@ export function MyPage(props: MyPageProps) {
                   <Ionicons
                     name={m.trash ? 'chevron-back' : 'trash-outline'}
                     size={18}
-                    color="#173E35"
+                    color={colors.ink}
                   />
                   <Text style={s.buttonText}>
                     {m.trash ? '활동 기록' : '휴지통'}
@@ -329,7 +331,7 @@ export function MyPage(props: MyPageProps) {
                                       ? 'person-outline'
                                       : 'lock-closed-outline'
                           }
-                          color="#28584C"
+                          color={colors.ink}
                           size={19}
                         />
                       </View>
@@ -375,7 +377,7 @@ export function MyPage(props: MyPageProps) {
                           <Ionicons
                             name="trash-outline"
                             size={20}
-                            color="#A43B27"
+                            color={colors.danger}
                           />
                         )}
                       </Pressable>
@@ -414,7 +416,7 @@ export function MyPage(props: MyPageProps) {
             disabled={m.busy}
             onPress={props.onLogout}
           >
-            <Text style={s.buttonText}>
+            <Text style={[s.buttonText, !isDemo && { color: colors.danger }]}>
               {isDemo ? '로그인으로 이동' : '로그아웃'}
             </Text>
           </Pressable>
@@ -425,50 +427,49 @@ export function MyPage(props: MyPageProps) {
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#F5F1E8' },
+  screen: { flex: 1, backgroundColor: colors.paper },
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingVertical: 10,
+    paddingHorizontal: 10,
+    minHeight: 61,
   },
+  pageTitle: { ...textStyle.heading, textAlign: 'center', flex: 1 },
   back: {
-    flexDirection: 'row',
-    alignSelf: 'flex-start',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
     minHeight: 48,
-    paddingLeft: 10,
-    paddingRight: 17,
-    borderRadius: 25,
-    backgroundColor: '#FFFDF9',
-    borderColor: '#D3DAD0',
-    borderWidth: 1,
+    minWidth: 72,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
   },
-  scroll: { paddingHorizontal: 18, paddingTop: 5, paddingBottom: 32, gap: 16 },
-  card: { backgroundColor: '#FFFDF9', borderRadius: 22, padding: 18, gap: 14 },
+  scroll: { paddingHorizontal: 22, paddingTop: 8, paddingBottom: 35, gap: 15 },
+  card: {
+    gap: 16,
+    paddingVertical: 16,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.line,
+  },
   identity: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   avatar: {
     fontSize: 28,
-    fontWeight: '800',
-    color: '#FFFDF9',
-    backgroundColor: '#173E35',
+    fontWeight: '700',
+    color: colors.paper,
+    backgroundColor: colors.ink,
     width: 62,
     lineHeight: 62,
     textAlign: 'center',
     borderRadius: 31,
     overflow: 'hidden',
   },
-  title: { color: '#17302A', fontWeight: '800', fontSize: 20 },
-  body: { color: '#28584C', fontSize: 15, lineHeight: 22 },
-  hint: { color: '#52665C', fontSize: 13, lineHeight: 19 },
+  title: textStyle.heading,
+  body: { color: colors.ink, fontSize: 15, lineHeight: 22 },
+  hint: { color: colors.text, fontSize: 13, lineHeight: 19 },
   row: { flexDirection: 'row', gap: 10 },
   button: {
     flex: 1,
-    backgroundColor: '#E9EFE5',
-    borderRadius: 14,
+    backgroundColor: colors.subtle,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 48,
@@ -476,7 +477,7 @@ const s = StyleSheet.create({
   },
   buttonText: {
     fontSize: 15,
-    color: '#173E35',
+    color: colors.ink,
     fontWeight: '700',
     textAlign: 'center',
   },
@@ -486,31 +487,22 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     width: 48,
     height: 48,
-    backgroundColor: '#F5F1E8',
+    backgroundColor: colors.subtle,
     borderRadius: 24,
   },
   selected: {
-    backgroundColor: '#D7EA8A',
+    backgroundColor: colors.selected,
     borderWidth: 2,
-    borderColor: '#173E35',
+    borderColor: colors.ink,
   },
-  symbol: { fontSize: 23, color: '#173E35' },
-  field: {
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#D3DAD0',
-    backgroundColor: 'white',
-    color: '#17302A',
-    fontSize: 16,
-    paddingHorizontal: 13,
-    minHeight: 48,
-  },
-  error: { fontSize: 14, lineHeight: 20, color: '#A43B27' },
-  save: { backgroundColor: '#173E35', flex: 1.6 },
+  symbol: { fontSize: 23, color: colors.ink },
+  field,
+  error: { fontSize: 14, lineHeight: 20, color: colors.danger },
+  save: { backgroundColor: colors.ink, flex: 1.6 },
   tabs: {
-    backgroundColor: '#E9EFE5',
+    backgroundColor: colors.subtle,
     padding: 4,
-    borderRadius: 18,
+    borderRadius: 12,
     flexDirection: 'row',
   },
   active: { backgroundColor: '#fff' },
@@ -522,8 +514,8 @@ const s = StyleSheet.create({
   toggle: {
     minHeight: 44,
     paddingHorizontal: 13,
-    backgroundColor: '#E9EFE5',
-    borderRadius: 22,
+    backgroundColor: colors.subtle,
+    borderRadius: 10,
     flexDirection: 'row',
     gap: 6,
     alignItems: 'center',
@@ -539,7 +531,7 @@ const s = StyleSheet.create({
     gap: 12,
     alignItems: 'center',
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#D3DAD0',
+    borderBottomColor: colors.line,
     paddingBottom: 13,
   },
   eventIcon: {
@@ -548,8 +540,8 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 19,
-    backgroundColor: '#E9EFE5',
+    backgroundColor: colors.subtle,
   },
-  eventName: { fontSize: 16, color: '#17302A', fontWeight: '700' },
+  eventName: { fontSize: 16, color: colors.ink, fontWeight: '700' },
   more: { minHeight: 48, justifyContent: 'center', alignItems: 'center' },
 });

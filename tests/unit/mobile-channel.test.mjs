@@ -18,7 +18,7 @@ async function load(name) {
   );
 }
 const { channelPage } = await load('channel-paging');
-const { coverIndex, covers } = await load('travel-art');
+const { routeMark, endpoints } = await load('travel-art');
 
 test('좌우 스와이프는 거리와 속도에 따라 한 탭씩 이동하고 양 끝에서 멈춘다', () => {
   for (const width of [320, 393, 430, 852]) {
@@ -37,18 +37,21 @@ test('세로 스크롤, 가벼운 터치, 되돌리는 동작과 다른 채널�
   assert.equal(channelPage(1, 3, 390, 150, 0, -450), 1);
   assert.equal(channelPage(-1, 3, 390, -110, 0, -100), -1);
 });
-test('커버 선택은 지역과 공개 ID만 사용하고 외부 사진을 요청하지 않는다', () => {
-  assert.equal(coverIndex('제주도', 1), coverIndex('제주도', 999));
-  assert.notEqual(coverIndex('경주', 1), coverIndex('서울', 1));
-  const regions = ['제주도', '경주', '평창', '서울', '부산', '보성'];
-  assert.equal(
-    new Set(regions.map((name, i) => coverIndex(name, i + 1))).size,
-    6
-  );
-  assert.ok(covers[coverIndex('울산', 398)]);
-  assert.equal(covers.length, 6);
-  for (const svg of covers) {
-    assert.match(svg, /^<svg/);
-    assert.doesNotMatch(svg, /<image|href=|<script|<foreignObject/i);
-  }
+test('채널은 공개한 장소의 출발지와 도착지를 순서대로 표시한다', () => {
+  assert.equal(endpoints(['함덕', '우도', '성산']), '함덕 → 성산');
+  assert.equal(endpoints(['제주']), '제주');
+  assert.equal(endpoints([]), '');
+  assert.equal(endpoints(['공원', '해변', '공원']), '공원 → 공원');
+});
+test('격자 동선 그림은 시작과 끝을 구분하고 긴 글에도 표시 개수를 제한한다', () => {
+  assert.deepEqual(routeMark(0), []);
+  assert.deepEqual(routeMark(3), [
+    { x: 5, end: true },
+    { x: 50, end: false },
+    { x: 95, end: true },
+  ]);
+  const markers = routeMark(500);
+  assert.equal(markers.length, 6);
+  assert.equal(markers.filter((m) => m.end).length, 2);
+  assert.ok(markers.every((m, i) => !i || markers[i - 1].x < m.x));
 });

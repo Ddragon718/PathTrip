@@ -1,3 +1,4 @@
+import { colors } from '../lib/appearance';
 import {
   useCallback,
   useEffect,
@@ -86,7 +87,7 @@ export function ChannelPager({
   const body = useAnimatedStyle(() => ({
     transform: [{ translateX: drag.value }],
   }));
-  const slot = (track - 8) / count;
+  const slot = track / count;
   const selection = useSharedValue(0);
   useEffect(() => {
     selection.value = withSpring(
@@ -140,33 +141,24 @@ export function ChannelPager({
 const s = StyleSheet.create({
   flex: { flex: 1 },
   tabs: {
-    marginHorizontal: 16,
-    marginBottom: 4,
-    padding: 4,
-    backgroundColor: '#EBF0E8',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.line,
     flexDirection: 'row',
-    borderRadius: 26,
   },
   indicator: {
     position: 'absolute',
-    left: 4,
-    top: 4,
-    bottom: 4,
-    backgroundColor: '#FFFDF9',
-    borderRadius: 23,
-    shadowColor: '#153B33',
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.13,
-    elevation: 1,
+    left: 0,
+    bottom: 0,
+    height: 2,
+    backgroundColor: colors.ink,
   },
   tab: {
     flex: 1,
-    minHeight: 44,
+    minHeight: 48,
     justifyContent: 'center',
     alignItems: 'center',
     zIndex: 1,
   },
-  label: { color: '#566D64', fontSize: 14, fontWeight: '600' },
-  selected: { color: '#173E35', fontWeight: '800' },
+  label: { color: colors.muted, fontSize: 15, fontWeight: '500' },
+  selected: { color: colors.ink, fontWeight: '700' },
 });

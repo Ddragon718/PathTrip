@@ -1,6 +1,8 @@
+import { colors, textStyle, field } from '../lib/appearance';
 import { useEffect, useState, type ComponentProps } from 'react';
 import {
   ActivityIndicator,
+  Image,
   AppState,
   KeyboardAvoidingView,
   Platform,
@@ -12,7 +14,6 @@ import {
   View,
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { LinearGradient } from 'expo-linear-gradient';
 import type {
   CreatorIdentity,
   CreatorPost,
@@ -41,9 +42,8 @@ import { ChannelPager } from './channel-pager';
 import { PostGallery } from './post-gallery';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-const ink = '#173E35',
-  lime = '#D7EA8A',
-  paper = '#FFFDF9';
+const { ink, paper } = colors;
+
 function Action({
   title,
   onPress,
@@ -67,7 +67,7 @@ function Action({
       onPress={onPress}
     >
       {icon && <Ionicons name={icon} size={17} color={soft ? ink : paper} />}
-      <Text style={[s.actionText, soft && s.green]}>{title}</Text>
+      <Text style={[s.actionText, soft && s.softLabel]}>{title}</Text>
     </Pressable>
   );
 }
@@ -89,25 +89,36 @@ function Avatar({
 
 function Channel({
   profile: p,
+  photo,
   c,
 }: {
   profile: CreatorProfile;
+  photo: string | null;
   c: CreatorState;
 }) {
   return (
     <View style={s.channel}>
-      <View style={s.stats}>
-        <LinearGradient
-          colors={['#ED734B', '#F9C467', '#8FBF70']}
-          style={s.ring}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-        >
+      <View style={s.identity}>
+        <View style={s.flex}>
+          <Text accessibilityRole="header" style={s.name}>
+            {p.nickname}
+          </Text>
+          {!!p.bio && <Text style={s.bio}>{p.bio}</Text>}
+        </View>
+        {photo ? (
+          <Image
+            source={{ uri: photo }}
+            style={s.bigAvatar}
+            accessibilityLabel="내 프로필 사진"
+          />
+        ) : (
           <Avatar person={p} big />
-        </LinearGradient>
+        )}
+      </View>
+      <View style={s.stats}>
         <View style={s.stat}>
-          <Text style={s.value}>{p.postCount}</Text>
           <Text style={s.label}>게시물</Text>
+          <Text style={s.value}>{p.postCount}</Text>
         </View>
         {(['followers', 'following'] as const).map((kind) => {
           const name = kind === 'followers' ? '팔로워' : '팔로잉';
@@ -122,16 +133,12 @@ function Channel({
               style={s.stat}
               onPress={() => c.open({ feed: p.id, people: kind })}
             >
-              <Text style={s.value}>{count}</Text>
               <Text style={s.label}>{name}</Text>
+              <Text style={s.value}>{count}</Text>
             </Pressable>
           );
         })}
       </View>
-      <Text accessibilityRole="header" style={s.name}>
-        {p.nickname}
-      </Text>
-      {!!p.bio && <Text style={s.bio}>{p.bio}</Text>}
       {c.mine ? (
         <View style={s.toolbar}>
           <View style={s.flex}>
@@ -200,8 +207,10 @@ function Stops({
         <View style={s.stop} key={i}>
           <View style={s.rail}>
             {i < visible.length - 1 && <View style={s.line} />}
-            <View style={[s.dot, i === 0 && { backgroundColor: lime }]}>
-              <Text style={s.digit}>{i + 1}</Text>
+            <View style={[s.dot, i === 0 && { backgroundColor: ink }]}>
+              <Text style={[s.digit, i === 0 && { color: paper }]}>
+                {i + 1}
+              </Text>
             </View>
           </View>
           <Text style={s.stopName}>{name}</Text>
@@ -314,7 +323,7 @@ function Field({
         value={value}
         onChangeText={set}
         placeholder={hint}
-        placeholderTextColor="#77837B"
+        placeholderTextColor={colors.muted}
         multiline={large}
         maxLength={limit}
         style={[s.input, large && s.large]}
@@ -513,7 +522,7 @@ export function CreatorScreen(
   ].join('-');
   const channel = (
     <SwipeScreen
-      style={c.root ? s.tabsPage : s.page}
+      style={s.page}
       enabled={!c.busy && !accountOpen}
       onBack={c.back}
       inline={!c.root}
@@ -573,7 +582,7 @@ export function CreatorScreen(
             }
             contentContainerStyle={[
               s.content,
-              c.root && { paddingBottom: dockSpace },
+              c.root && { paddingBottom: dockSpace + 22 },
             ]}
             keyboardDismissMode="on-drag"
             keyboardShouldPersistTaps="handled"
@@ -618,7 +627,13 @@ export function CreatorScreen(
                   </View>
                 )}
                 {c.profile && !c.panel.people && (
-                  <Channel profile={c.profile} c={c} />
+                  <Channel
+                    profile={c.profile}
+                    photo={
+                      c.mine ? (props.account.user.profilePhoto ?? null) : null
+                    }
+                    c={c}
+                  />
                 )}
                 {c.panel.people ? (
                   c.users.map((person) => (
@@ -732,41 +747,42 @@ export function CreatorScreen(
   );
 }
 const s = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#F9FAF6' },
-  tabsPage: { flex: 1, backgroundColor: paper },
+  page: { flex: 1, backgroundColor: colors.paper },
   flex: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  setting: { minHeight: 60, gap: 14 },
+  setting: {
+    minHeight: 68,
+    gap: 14,
+    borderBottomColor: colors.line,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
   header: {
-    backgroundColor: paper,
-    paddingHorizontal: 16,
-    paddingVertical: 9,
+    paddingHorizontal: 10,
+    minHeight: 61,
     flexDirection: 'row',
     alignItems: 'center',
   },
   back: {
-    minHeight: 44,
-    width: 44,
+    height: 46,
+    width: 46,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#F5F1E8',
-    borderRadius: 22,
   },
-  heading: {
-    fontSize: 19,
-    color: ink,
-    fontWeight: '800',
-    textAlign: 'center',
-    flex: 1,
-  },
+  heading: { ...textStyle.heading, textAlign: 'center', flex: 1 },
   content: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    gap: 12,
-    paddingBottom: 55,
+    paddingHorizontal: 21,
+    paddingTop: 14,
+    gap: 14,
+    paddingBottom: 50,
   },
-  channel: { paddingHorizontal: 3, paddingTop: 4, gap: 7 },
-  ring: { padding: 3, borderRadius: 45 },
+  channel: {
+    gap: 8,
+    paddingTop: 8,
+    paddingBottom: 17,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.line,
+  },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: 18 },
   toolbar: { paddingVertical: 6, gap: 9, flexDirection: 'row' },
   avatar: {
     height: 38,
@@ -774,71 +790,67 @@ const s = StyleSheet.create({
     borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: lime,
+    backgroundColor: colors.subtle,
   },
   bigAvatar: {
-    height: 78,
-    width: 78,
-    borderRadius: 39,
-    borderWidth: 3,
-    borderColor: paper,
-    backgroundColor: '#E5EFD4',
+    height: 60,
+    width: 60,
+    borderRadius: 30,
+    backgroundColor: colors.subtle,
   },
-  initial: { fontSize: 16, fontWeight: '800', color: ink },
-  name: { fontSize: 20, color: ink, fontWeight: '800', letterSpacing: -0.5 },
-  bio: { fontSize: 14, color: '#38594B', lineHeight: 21 },
+  initial: { fontSize: 16, fontWeight: '600', color: ink },
+  name: textStyle.title,
+  bio: { fontSize: 15, color: colors.text, lineHeight: 22, marginTop: 6 },
   stats: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    marginBottom: 3,
+    gap: 17,
+    flexWrap: 'wrap',
   },
   stat: {
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
-    flex: 1,
-    minHeight: 54,
+    minHeight: 44,
   },
   value: {
-    fontSize: 22,
-    fontWeight: '800',
+    fontSize: 15,
+    fontWeight: '600',
     color: ink,
     fontVariant: ['tabular-nums'],
   },
-  label: { fontSize: 13, color: '#49675D', fontWeight: '600' },
+  label: { fontSize: 14, color: colors.muted },
   action: {
     minHeight: 46,
     paddingHorizontal: 15,
     paddingVertical: 9,
-    borderRadius: 15,
+    borderRadius: 10,
     backgroundColor: ink,
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
     gap: 5,
   },
-  soft: { backgroundColor: '#EAF0EA' },
+  soft: { backgroundColor: colors.subtle },
   disabled: { opacity: 0.5 },
-  actionText: { fontWeight: '800', color: paper, fontSize: 14, flexShrink: 1 },
-  green: { color: ink },
+  actionText: { fontWeight: '600', color: paper, fontSize: 14, flexShrink: 1 },
+  softLabel: { color: ink },
   strong: { fontSize: 15, fontWeight: '700', color: ink },
-  body: { fontSize: 15, color: '#364E44', lineHeight: 24 },
-  note: { fontSize: 13, color: '#52695E', lineHeight: 20 },
-  card: { padding: 18, backgroundColor: paper, borderRadius: 21, gap: 13 },
+  body: { fontSize: 15, color: colors.text, lineHeight: 24 },
+  note: { fontSize: 13, color: colors.text, lineHeight: 20 },
+  card: { paddingVertical: 6, gap: 16 },
   empty: {
     alignItems: 'center',
     paddingHorizontal: 24,
-    paddingVertical: 24,
-    backgroundColor: '#EEF3E8',
+    paddingVertical: 38,
   },
-  title: { fontSize: 21, fontWeight: '800', lineHeight: 29, color: ink },
+  title: { ...textStyle.title, lineHeight: 31 },
   stops: {
-    borderRadius: 16,
-    padding: 16,
-    paddingBottom: 11,
-    backgroundColor: '#F1F4ED',
-    gap: 8,
+    paddingVertical: 16,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.line,
+    gap: 9,
   },
   stop: { flexDirection: 'row', gap: 10 },
   rail: { width: 28, alignItems: 'center' },
@@ -847,17 +859,17 @@ const s = StyleSheet.create({
     width: 1.5,
     top: 15,
     bottom: -15,
-    backgroundColor: '#ADBFAD',
+    backgroundColor: colors.line,
   },
   dot: {
     minWidth: 26,
     height: 26,
     borderRadius: 13,
-    backgroundColor: paper,
+    backgroundColor: colors.subtle,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  digit: { fontSize: 12, fontWeight: '800', color: ink },
+  digit: { fontSize: 12, fontWeight: '700', color: ink },
   stopName: {
     fontSize: 14,
     color: ink,
@@ -866,16 +878,7 @@ const s = StyleSheet.create({
     flex: 1,
     paddingVertical: 3,
   },
-  input: {
-    backgroundColor: '#FFFFFF',
-    minHeight: 48,
-    padding: 12,
-    fontSize: 16,
-    borderWidth: 1,
-    borderColor: '#D2D8CE',
-    borderRadius: 14,
-    color: ink,
-  },
+  input: { ...field, paddingVertical: 12 },
   large: { minHeight: 124, textAlignVertical: 'top', lineHeight: 23 },
-  error: { fontSize: 14, lineHeight: 22, color: '#A53417' },
+  error: { fontSize: 14, lineHeight: 22, color: colors.danger },
 });
