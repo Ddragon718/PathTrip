@@ -1,3 +1,4 @@
+import { colors } from '../lib/appearance';
 import { StyleSheet, Text, View } from 'react-native';
 import type { PickProps } from '../../shared/mapPin';
 import { AppPressable } from './AppPressable';
@@ -34,7 +35,7 @@ export function TravelMap({
       accessibilityLabel={`${mapProviderLabel[provider]} 앱 미리보기`}
     >
       <View style={styles.icon}>
-        <Ionicons name="map-outline" size={28} color="#173E35" />
+        <Ionicons name="map-outline" size={28} color={colors.ink} />
       </View>
       <Text style={styles.title}>{mapProviderLabel[provider]}</Text>
       <Text style={styles.subtitle}>지도는 실제 iPhone에서 확인해 주세요.</Text>
@@ -65,8 +66,8 @@ export function TravelMap({
 const styles = StyleSheet.create({
   map: {
     height: 240,
-    borderRadius: 20,
-    backgroundColor: '#ECEEE4',
+    borderRadius: 9,
+    backgroundColor: colors.subtle,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 18,
@@ -78,18 +79,23 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#D7EA8A',
+    backgroundColor: colors.selected,
     marginBottom: 12,
   },
-  title: { fontSize: 17, fontWeight: '700', color: '#173E35', marginBottom: 8 },
-  subtitle: { fontSize: 12, color: '#53685E' },
-  caption: { fontSize: 11, color: '#718078', marginTop: 5 },
+  title: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: colors.ink,
+    marginBottom: 8,
+  },
+  subtitle: { fontSize: 12, color: colors.text },
+  caption: { fontSize: 11, color: colors.muted, marginTop: 5 },
   badge: {
     marginTop: 16,
-    backgroundColor: '#FFFDF9',
+    backgroundColor: colors.paper,
     borderRadius: 14,
     paddingVertical: 7,
     paddingHorizontal: 12,
   },
-  badgeText: { fontSize: 11, fontWeight: '600', color: '#173E35' },
+  badgeText: { fontSize: 11, fontWeight: '600', color: colors.ink },
 });

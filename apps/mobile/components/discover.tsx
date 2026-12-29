@@ -1,3 +1,4 @@
+import { colors, textStyle, field } from '../lib/appearance';
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -113,7 +114,7 @@ export function Discover({
           <Ionicons
             name={marked ? 'bookmark' : 'bookmark-outline'}
             size={22}
-            color="#121313"
+            color={colors.ink}
           />
         </Button>
       </View>
@@ -248,7 +249,11 @@ export function Discover({
                   <Text style={s.secondary}>
                     {reverse ? '오래된순' : '최신순'}
                   </Text>
-                  <Ionicons name="chevron-down" size={14} color="#6A6F70" />
+                  <Ionicons
+                    name="chevron-down"
+                    size={14}
+                    color={colors.muted}
+                  />
                 </Button>
               </View>
             )}
@@ -332,14 +337,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 10,
     gap: 2,
   },
-  logo: {
-    flex: 1,
-    color: '#121313',
-    fontWeight: '800',
-    fontSize: 23,
-    letterSpacing: -1.1,
-    paddingLeft: 11,
-  },
+  logo: { ...textStyle.wordmark, flex: 1, paddingLeft: 11 },
   icon: {
     width: 46,
     minHeight: 46,
@@ -351,40 +349,22 @@ const s = StyleSheet.create({
     fontSize: 17,
     fontWeight: '600',
     letterSpacing: -0.45,
-    color: '#121313',
+    color: colors.ink,
     textAlign: 'center',
   },
-  input: {
-    flex: 1,
-    height: 44,
-    fontSize: 16,
-    color: '#121313',
-    paddingHorizontal: 10,
-    backgroundColor: '#F4F5F5',
-    borderRadius: 9,
-  },
+  input: { ...field, flex: 1, minHeight: 44, paddingHorizontal: 10 },
   target: { minHeight: 44, justifyContent: 'center' },
   info: { paddingTop: 19, paddingLeft: 22, paddingRight: 12 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  title: {
-    fontWeight: '700',
-    fontSize: 23.5,
-    color: '#121313',
-    letterSpacing: -0.91,
-  },
+  title: textStyle.title,
   author: {
     flexDirection: 'row',
     gap: 6,
     alignItems: 'center',
     paddingVertical: 4,
   },
-  signature: {
-    fontWeight: '600',
-    color: '#121313',
-    fontSize: 14,
-    letterSpacing: -0.28,
-  },
-  byline: { fontSize: 14, letterSpacing: -0.25, color: '#6A6F70', flex: 1 },
+  signature: textStyle.label,
+  byline: { fontSize: 14, letterSpacing: -0.25, color: colors.muted, flex: 1 },
   order: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -395,10 +375,10 @@ const s = StyleSheet.create({
   section: {
     fontWeight: '700',
     fontSize: 25,
-    color: '#121313',
+    color: colors.ink,
     letterSpacing: -0.8,
   },
-  secondary: { fontSize: 14, color: '#686D6E' },
+  secondary: { fontSize: 14, color: colors.muted },
   empty: {
     minHeight: 155,
     justifyContent: 'center',

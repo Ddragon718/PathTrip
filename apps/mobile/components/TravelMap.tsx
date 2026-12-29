@@ -1,3 +1,4 @@
+import { colors } from '../lib/appearance';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -326,7 +327,7 @@ export function TravelMap({
           startInLoadingState
           renderLoading={() => (
             <View style={[StyleSheet.absoluteFill, styles.status]}>
-              <ActivityIndicator color="#ED734B" />
+              <ActivityIndicator color={colors.ink} />
             </View>
           )}
           onLoadEnd={send}
@@ -410,9 +411,9 @@ export function TravelMap({
 const styles = StyleSheet.create({
   container: {
     height: 260,
-    borderRadius: 20,
+    borderRadius: 9,
     overflow: 'hidden',
-    backgroundColor: '#F5F1E8',
+    backgroundColor: colors.paper,
     marginBottom: 18,
   },
   fill: { flex: 1 },
@@ -421,12 +422,12 @@ const styles = StyleSheet.create({
     top: 10,
     left: 10,
     minHeight: 44,
-    borderRadius: 24,
+    borderRadius: 12,
     paddingHorizontal: 15,
     justifyContent: 'center',
-    backgroundColor: '#173E35',
+    backgroundColor: colors.ink,
   },
-  addPinText: { fontSize: 14, color: '#fff', fontWeight: '800' },
+  addPinText: { fontSize: 14, color: '#fff', fontWeight: '700' },
   expand: {
     position: 'absolute',
     top: 10,
@@ -435,15 +436,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     minHeight: 44,
     paddingHorizontal: 14,
-    borderRadius: 25,
-    backgroundColor: '#FFFDF9',
-    shadowColor: '#173E35',
+    borderRadius: 12,
+    backgroundColor: colors.paper,
+    shadowColor: colors.ink,
     shadowOpacity: 0.2,
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },
     elevation: 4,
   },
-  expandText: { fontSize: 14, fontWeight: '700', color: '#173E35' },
+  expandText: { fontSize: 14, fontWeight: '700', color: colors.ink },
   status: {
     flex: 1,
     alignItems: 'center',
@@ -451,7 +452,7 @@ const styles = StyleSheet.create({
     padding: 24,
   },
   statusText: {
-    color: '#718078',
+    color: colors.muted,
     fontSize: 13,
     lineHeight: 21,
     textAlign: 'center',
@@ -460,21 +461,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#FFFDF9',
+    backgroundColor: colors.paper,
     paddingLeft: 14,
     flexWrap: 'wrap',
   },
-  fallbackText: { color: '#52665C', fontSize: 13, fontWeight: '600' },
-  retry: { color: '#173E35', fontWeight: '700', padding: 14 },
+  fallbackText: { color: colors.text, fontSize: 13, fontWeight: '600' },
+  retry: { color: colors.ink, fontWeight: '700', padding: 14 },
   pin: {
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: '#173E35',
+    backgroundColor: colors.ink,
     borderWidth: 3,
-    borderColor: '#FFFDF9',
+    borderColor: colors.paper,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pinText: { color: '#fff', fontSize: 12, fontWeight: '800' },
+  pinText: { color: '#fff', fontSize: 12, fontWeight: '700' },
 });

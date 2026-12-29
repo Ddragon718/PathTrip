@@ -21,7 +21,24 @@ const compiled = ts.transpileModule(source, {
 test('iPhone 카카오 SDK 오류 시 저장한 좌표를 기본 지도에 표시하고 카카오맵으로 재시도한다', () => {
   const state = [];
   let i = 0;
+  const theme = { exports: {} };
+  vm.runInNewContext(
+    ts.transpileModule(
+      readFileSync(
+        new URL('../../apps/mobile/lib/appearance.ts', import.meta.url),
+        'utf8'
+      ),
+      {
+        compilerOptions: {
+          module: ts.ModuleKind.CommonJS,
+          target: ts.ScriptTarget.ES2022,
+        },
+      }
+    ).outputText,
+    theme
+  );
   const mocks = {
+    '../lib/appearance': theme.exports,
     react: {
       useRef: () => ({ current: null }),
       useState: (initial) => {

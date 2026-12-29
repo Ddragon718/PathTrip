@@ -1,3 +1,4 @@
+import { colors } from '../lib/appearance';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -169,7 +170,7 @@ export function VisitorRecommendations({
               </Pressable>
             ))}
           </ScrollView>
-          {busy && <ActivityIndicator color="#173E35" />}
+          {busy && <ActivityIndicator color={colors.ink} />}
           {error ? (
             <Text accessibilityRole="alert" style={s.error}>
               {error}

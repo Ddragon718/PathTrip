@@ -1,3 +1,4 @@
+import { colors } from '../lib/appearance';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   type Place,
@@ -23,20 +24,18 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { mapStops } from '../lib/home-map';
 import { TravelMap } from './TravelMap';
 import { SpringButton } from './spring-button';
-import { TravelCover } from './travel-cover';
 
 type Category = {
   title: string;
   icon: ComponentProps<typeof Ionicons>['name'];
-  color: string;
 };
 const kinds: Record<PlaceCategory, Category> = {
-  TOURIST_SPOT: { title: '관광', icon: 'flag', color: '#008369' },
-  RESTAURANT: { title: '맛집', icon: 'restaurant', color: '#C04C25' },
-  CAFE: { title: '카페', icon: 'cafe', color: '#945224' },
-  PHOTO_SPOT: { title: '사진', icon: 'camera', color: '#7055A3' },
-  HOTEL: { title: '숙소', icon: 'bed', color: '#3566A5' },
-  ETC: { title: '기타', icon: 'pin', color: '#52695E' },
+  TOURIST_SPOT: { title: '관광', icon: 'flag' },
+  RESTAURANT: { title: '맛집', icon: 'restaurant' },
+  CAFE: { title: '카페', icon: 'cafe' },
+  PHOTO_SPOT: { title: '사진', icon: 'camera' },
+  HOTEL: { title: '숙소', icon: 'bed' },
+  ETC: { title: '기타', icon: 'pin' },
 };
 
 type Preview = { trip: Trip; places?: Place[]; failed?: boolean };
@@ -124,7 +123,7 @@ export function MapBackdrop({
       style={[s.map, { height }]}
     >
       {visible ? (
-        <View style={[s.surface, { top: top + 58 }]}>
+        <View style={[s.surface, { top: top + 68 }]}>
           {/* The SDK reserves the height of a marker above the points. Keep
           the search bar outside its viewport so chips cannot cover a pin. */}
           <TravelMap
@@ -136,22 +135,15 @@ export function MapBackdrop({
             initialCamera={map.camera}
           />
         </View>
-      ) : (
-        <View style={StyleSheet.absoluteFill} pointerEvents="none">
-          <TravelCover
-            region={map.trip?.region ?? '제주'}
-            id={map.trip?.id ?? 0}
-          />
-        </View>
-      )}
+      ) : null}
       <LinearGradient
         pointerEvents="none"
-        colors={['#F4F7F2', '#F4F7F2B8', '#F4F7F200']}
+        colors={[colors.paper, '#FFFFFFA0', '#FFFFFF00']}
         style={[s.wash, { height: top + 115 }]}
       />
       {visible && !expanded && (
         <>
-          <View style={[s.filters, { top: top + 62 }]}>
+          <View style={[s.filters, { top: top + 76 }]}>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -173,7 +165,7 @@ export function MapBackdrop({
                     <Ionicons
                       name={item?.icon ?? 'layers'}
                       size={15}
-                      color={active ? '#D7EA8A' : (item?.color ?? ink)}
+                      color={active ? colors.selected : ink}
                     />
                     <Text style={[s.chipText, active && s.inverse]}>
                       {item?.title ?? '전체'}
@@ -268,10 +260,10 @@ export function StopStrip({
             }}
           >
             <View style={s.row}>
-              <View style={[s.num, active && s.sun]}>
+              <View style={s.num}>
                 <Text style={s.number}>{i + 1}</Text>
               </View>
-              <Ionicons name={kind.icon} size={14} color={kind.color} />
+              <Ionicons name={kind.icon} size={14} color={ink} />
               <Text style={s.category}>
                 {kind.title} · {p.stayTimeMinutes}분
               </Text>
@@ -286,7 +278,7 @@ export function StopStrip({
   );
 }
 
-const ink = '#173E35';
+const ink = colors.ink;
 const s = StyleSheet.create({
   map: {
     position: 'absolute',
@@ -294,7 +286,7 @@ const s = StyleSheet.create({
     left: 0,
     right: 0,
     overflow: 'hidden',
-    backgroundColor: '#F4F7F2',
+    backgroundColor: colors.subtle,
   },
   surface: { ...StyleSheet.absoluteFill },
   wash: { position: 'absolute', left: 0, right: 0, top: 0 },
@@ -303,13 +295,13 @@ const s = StyleSheet.create({
   chip: {
     height: 44,
     paddingHorizontal: 14,
-    borderRadius: 25,
+    borderRadius: 11,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#FFFDF9F7',
+    backgroundColor: '#FFFFFFF7',
     shadowColor: ink,
-    shadowOpacity: 0.14,
+    shadowOpacity: 0.09,
     shadowRadius: 5,
     shadowOffset: { width: 0, height: 2 },
     elevation: 3,
@@ -321,20 +313,24 @@ const s = StyleSheet.create({
   },
   chipText: { color: ink, fontSize: 14, fontWeight: '700' },
   active: { backgroundColor: ink },
-  inverse: { color: '#FFFDF9' },
+  inverse: { color: colors.paper },
   strip: { flexGrow: 0, height: 86 },
   stops: { paddingHorizontal: 20, gap: 10 },
   stop: {
     width: 154,
     height: 82,
-    borderWidth: 1,
-    borderColor: '#DDE5DA',
-    backgroundColor: '#F7F8F3',
-    borderRadius: 19,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.line,
+    backgroundColor: colors.paper,
+    borderRadius: 9,
     padding: 12,
     justifyContent: 'space-between',
   },
-  stopOn: { backgroundColor: '#EAF3D7', borderColor: '#38765D' },
+  stopOn: {
+    backgroundColor: colors.subtle,
+    borderColor: colors.ink,
+    borderWidth: 1,
+  },
   row: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   num: {
     width: 23,
@@ -345,19 +341,18 @@ const s = StyleSheet.create({
     backgroundColor: ink,
     marginRight: 2,
   },
-  sun: { backgroundColor: '#C44920' },
-  number: { fontSize: 12, color: 'white', fontWeight: '800' },
-  place: { fontSize: 16, fontWeight: '800', letterSpacing: -0.4, color: ink },
+  number: { fontSize: 12, color: 'white', fontWeight: '700' },
+  place: { fontSize: 16, fontWeight: '700', letterSpacing: -0.4, color: ink },
   category: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#51685D',
+    color: colors.text,
     flexShrink: 1,
   },
   blank: {
     marginHorizontal: 20,
-    backgroundColor: '#EDF2E8',
-    borderRadius: 17,
+    backgroundColor: colors.subtle,
+    borderRadius: 10,
     height: 74,
     flexDirection: 'row',
     alignItems: 'center',

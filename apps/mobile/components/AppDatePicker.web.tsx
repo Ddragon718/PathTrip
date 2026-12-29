@@ -1,3 +1,4 @@
+import { colors } from '../lib/appearance';
 import type { ComponentProps } from 'react';
 import type NativePicker from '@react-native-community/datetimepicker';
 
@@ -20,11 +21,12 @@ export default function AppDatePicker({
         maxWidth: 145,
         minWidth: 0,
         padding: '9px 6px',
-        border: '1px solid #DFDED7',
+        border: '1px solid ' + colors.line,
         borderRadius: 10,
-        color: '#173E35',
-        background: '#FFFDF9',
-        fontSize: 12,
+        color: colors.ink,
+        background: colors.paper,
+        fontSize: 14,
+        minHeight: 44,
         fontFamily: 'inherit',
       }}
       onChange={(event) => {

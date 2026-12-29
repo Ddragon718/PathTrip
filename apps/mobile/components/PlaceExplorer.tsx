@@ -11,25 +11,29 @@ export function PlaceExplorer(props: ComponentProps<typeof PlaceDiscovery>) {
     useState<ComponentProps<typeof PlaceDiscovery>['initialSearch']>(null);
   return (
     <View style={s.root}>
-      <View style={s.row}>
+      <View style={s.tabs}>
         <Pressable
           accessibilityRole="tab"
           accessibilityState={{ selected: tab === 'places' }}
-          style={[s.chip, tab === 'places' && s.active]}
+          style={[s.tab, tab === 'places' && s.selected]}
           onPress={() => {
             setSearch(null);
             setTab('places');
           }}
         >
-          <Text style={s.chipText}>장소 추천</Text>
+          <Text style={[s.tabLabel, tab === 'places' && s.chipText]}>
+            장소 추천
+          </Text>
         </Pressable>
         <Pressable
           accessibilityRole="tab"
           accessibilityState={{ selected: tab === 'visitors' }}
-          style={[s.chip, tab === 'visitors' && s.active]}
+          style={[s.tab, tab === 'visitors' && s.selected]}
           onPress={() => setTab('visitors')}
         >
-          <Text style={s.chipText}>방문자 추천</Text>
+          <Text style={[s.tabLabel, tab === 'visitors' && s.chipText]}>
+            방문자 추천
+          </Text>
         </Pressable>
       </View>
       {tab === 'places' ? (

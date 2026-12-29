@@ -1,3 +1,4 @@
+import { colors, textStyle, field } from './lib/appearance';
 import {
   ApiError,
   canRetryRead,
@@ -8,7 +9,7 @@ import {
   type MapProvider,
   type OptimizationType,
   type Place,
-  type PlaceCategory,
+  discoveryCategories,
   type RouteRecommendation,
   type TransportType,
   type Trip,
@@ -94,21 +95,6 @@ import {
 import { ExpandableMap } from './components/ExpandableMap';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
-const palette = {
-  forest: '#173E35',
-  forestSoft: '#28584C',
-  ink: '#17302A',
-  cream: '#F5F1E8',
-  paper: '#FFFDF9',
-  orange: '#ED734B',
-  orangeSoft: '#FBE3D9',
-  lime: '#D7EA8A',
-  muted: '#718078',
-  line: '#DFDED7',
-  white: '#FFFFFF',
-  danger: '#B34B31',
-};
-
 const API_BASE_URL =
   process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://localhost:3113';
 const TOKEN_KEY = 'pathtrip-access-token';
@@ -122,16 +108,6 @@ const api = createPathTripClient({
     clear: () => SecureStore.deleteItemAsync(TOKEN_KEY),
   },
 });
-
-const categories: Array<{ value: PlaceCategory; label: string; icon: string }> =
-  [
-    { value: 'TOURIST_SPOT', label: '관광', icon: '◒' },
-    { value: 'RESTAURANT', label: '맛집', icon: '◇' },
-    { value: 'CAFE', label: '카페', icon: '○' },
-    { value: 'PHOTO_SPOT', label: '사진', icon: '✦' },
-    { value: 'HOTEL', label: '숙소', icon: '⌂' },
-    { value: 'ETC', label: '기타', icon: '·' },
-  ];
 
 const transports: Array<{ value: TransportType; label: string }> = [
   { value: 'CAR', label: '자동차' },
@@ -515,29 +491,13 @@ function LoadingScreen() {
     <SafeAreaView style={styles.loadingScreen}>
       <StatusBar barStyle="dark-content" />
       <Brand />
-      <ActivityIndicator
-        color={palette.orange}
-        style={styles.loadingIndicator}
-      />
+      <ActivityIndicator color={colors.ink} style={styles.loadingIndicator} />
     </SafeAreaView>
   );
 }
 
-function Brand({ light = false }: { light?: boolean }) {
-  return (
-    <View style={styles.brandRow}>
-      <View style={[styles.brandMark, light && styles.brandMarkLight]}>
-        <Text
-          style={[styles.brandMarkText, light && styles.brandMarkTextLight]}
-        >
-          ↝
-        </Text>
-      </View>
-      <Text style={[styles.brandText, light && styles.textWhite]}>
-        PathTrip
-      </Text>
-    </View>
-  );
+function Brand() {
+  return <Text style={textStyle.wordmark}>PathTrip</Text>;
 }
 
 function AuthScreen({
@@ -569,7 +529,7 @@ function AuthScreen({
       enabled={!busy && mode !== 'login'}
       onBack={() => change(mode === 'reset' ? 'password' : 'login')}
     >
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -579,26 +539,13 @@ function AuthScreen({
           keyboardShouldPersistTaps="handled"
         >
           {form.account && (
-            <View style={styles.authHero}>
-              <Brand light />
-              <View style={styles.authSun} />
-              <View style={styles.authPath}>
-                <View style={styles.authPathDot} />
-                <View style={[styles.authPathDot, styles.authPathDotTwo]} />
-                <View style={[styles.authPathDot, styles.authPathDotThree]} />
-              </View>
-              <View style={styles.authHeadlineWrap}>
-                <Text style={styles.kickerLight}>PLAN LESS · TRAVEL MORE</Text>
-                <Text style={styles.authHeadline}>
-                  헤매지 말고,{`\n`}여행하세요.
-                </Text>
-                <Text style={styles.authSubtitle}>
-                  가고 싶은 곳을 담으면 가장 자연스러운 하루를 만들어 드려요.
-                </Text>
-              </View>
+            <View style={styles.authIntro}>
+              <Brand />
+              <Text accessibilityRole="header" style={styles.authTitle}>
+                {mode === 'login' ? '여행을 이어가세요' : '첫 여행을 준비해요'}
+              </Text>
             </View>
           )}
-
           <View style={styles.authFormCard}>
             {form.account ? (
               <View style={styles.segmented}>
@@ -634,11 +581,7 @@ function AuthScreen({
                   onPress={() => change('login')}
                   style={styles.authBack}
                 >
-                  <Ionicons
-                    name="chevron-back"
-                    color={palette.forest}
-                    size={20}
-                  />
+                  <Ionicons name="chevron-back" color={colors.ink} size={20} />
                   <Text style={styles.authLinkText}>로그인으로</Text>
                 </Pressable>
                 <Text accessibilityRole="header" style={styles.recoveryTitle}>
@@ -772,11 +715,16 @@ function AuthScreen({
             {form.account && (
               <Pressable
                 onPress={onDemo}
+                accessibilityLabel="미리 둘러보기"
+                accessibilityHint="미리보기에서는 변경 사항이 저장되지 않아요."
                 disabled={busy}
                 style={styles.demoLink}
                 accessibilityRole="button"
               >
-                <Text style={styles.demoLinkText}>먼저 미리 둘러보기 →</Text>
+                <Text style={styles.demoLinkText}>미리 둘러보기</Text>
+                <Text style={styles.previewHint}>
+                  미리보기에서는 변경 사항이 저장되지 않아요.
+                </Text>
               </Pressable>
             )}
           </View>
@@ -858,7 +806,7 @@ function HomeScreen({
       )}
       {loading && (
         <View style={styles.busyOverlay}>
-          <ActivityIndicator color={palette.orange} />
+          <ActivityIndicator color={colors.ink} />
         </View>
       )}
     </View>
@@ -956,7 +904,7 @@ function TripScreen({
     return (
       <SwipeScreen
         onBack={onBack}
-        style={{ flex: 1, backgroundColor: palette.cream }}
+        style={{ flex: 1, backgroundColor: colors.paper }}
       >
         <View style={styles.archiveHeader}>
           <TravelBack onPress={onBack} />
@@ -967,7 +915,7 @@ function TripScreen({
             {trip.title}
           </Text>
           <View style={styles.archiveNotice}>
-            <Ionicons name="bookmark" size={21} color={palette.forest} />
+            <Ionicons name="bookmark" size={21} color={colors.ink} />
             <View style={{ flex: 1, gap: 7 }}>
               <Text style={styles.archiveStrong}>
                 {archiveTitle(trip.places.length)}
@@ -1069,13 +1017,15 @@ function TripScreen({
           accessibilityRole="button"
           accessibilityLabel="여행 목록으로 돌아가기"
         >
-          <Ionicons name="chevron-back" size={22} color={palette.forest} />
+          <Ionicons name="chevron-back" size={22} color={colors.ink} />
         </Pressable>
         <View style={styles.tripHeaderCopy}>
-          <Text style={styles.tripHeaderRegion}>
+          <Text style={styles.tripHeaderRegion} numberOfLines={1}>
             {trip.region} · {tripLength(trip)}
           </Text>
-          <Text style={styles.tripHeaderTitle}>{trip.title}</Text>
+          <Text style={styles.tripHeaderTitle} numberOfLines={2}>
+            {trip.title}
+          </Text>
         </View>
         <Pressable
           style={styles.circleButton}
@@ -1084,12 +1034,8 @@ function TripScreen({
           accessibilityRole="button"
           accessibilityLabel="장소 추가"
         >
-          <Ionicons name="add" size={24} color={palette.forest} />
+          <Ionicons name="add" size={24} color={colors.ink} />
         </Pressable>
-      </View>
-      <View style={styles.mapSettingsButton}>
-        <Ionicons name="map-outline" size={17} color={palette.forest} />
-        <Text style={styles.mapSettingsText}>카카오맵 · 국내 여행</Text>
       </View>
       <View style={styles.tabs}>
         <Pressable
@@ -1113,9 +1059,10 @@ function TripScreen({
           <Text
             style={[styles.tabText, tab === 'route' && styles.tabTextActive]}
           >
-            추천 동선{recommendation ? '  ●' : ''}
+            추천 동선
           </Text>
         </Pressable>
+        <Text style={styles.mapCredit}>카카오맵</Text>
       </View>
 
       {tab === 'places' ? (
@@ -1178,7 +1125,6 @@ function TripScreen({
             />
           )}
           <View style={styles.routeBuilder}>
-            <Text style={styles.routeBuilderSpark}>✦</Text>
             <Text style={styles.routeBuilderTitle}>
               {optimization === 'MANUAL'
                 ? '이 순서로 이동할까요?'
@@ -1208,11 +1154,7 @@ function TripScreen({
               ))}
             </View>
             <Text style={styles.inputLabel}>여행 스타일</Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.chipRow}
-            >
+            <View style={styles.chipRow}>
               {optimizations.map((item) => (
                 <ChoiceChip
                   key={item.value}
@@ -1226,7 +1168,7 @@ function TripScreen({
                   }}
                 />
               ))}
-            </ScrollView>
+            </View>
             <PrimaryButton
               label={
                 busy
@@ -1258,7 +1200,7 @@ function TripScreen({
       )}
       {busy && (
         <View style={styles.busyOverlay}>
-          <ActivityIndicator color={palette.orange} />
+          <ActivityIndicator color={colors.ink} />
         </View>
       )}
       {showPlace && (
@@ -1291,13 +1233,12 @@ function PlaceCard({
   onEditPin: () => void;
   onDelete: () => void;
 }) {
-  const category = categories.find((item) => item.value === place.category);
+  const category = discoveryCategories.find(
+    (item) => item.value === place.category
+  );
   return (
     <View style={styles.placeCard}>
       {handle}
-      <View style={styles.placeIcon}>
-        <Text style={styles.placeIconText}>{category?.icon ?? '·'}</Text>
-      </View>
       <View style={styles.placeCopy}>
         <Text style={styles.placeCategory}>
           {category?.label ?? '장소'} ·{' '}
@@ -1332,11 +1273,7 @@ function PlaceCard({
               onPress={onEditPin}
               style={styles.turnToggle}
             >
-              <Ionicons
-                name="location-outline"
-                color={palette.forest}
-                size={17}
-              />
+              <Ionicons name="location-outline" color={colors.ink} size={17} />
               <Text style={styles.turnLabel}>핀 보기 · 수정</Text>
             </Pressable>
           </>
@@ -1354,7 +1291,7 @@ function PlaceCard({
         accessibilityRole="button"
         accessibilityLabel={`${place.name} 삭제`}
       >
-        <Ionicons name="close" size={20} color="#9AA39E" />
+        <Ionicons name="close" size={20} color={colors.muted} />
       </Pressable>
     </View>
   );
@@ -1450,7 +1387,6 @@ function RouteResult({
           {routeNote(recommendation, isDemo)}
         </Text>
         <Text style={styles.kicker}>
-          ✦{' '}
           {recommendationLabel === '담은 순서대로'
             ? recommendationLabel
             : recommendationLabel + ' 추천'}
@@ -1514,11 +1450,7 @@ function RouteResult({
                     style={styles.turnToggle}
                     onPress={() => setGuiding(index)}
                   >
-                    <Ionicons
-                      name="navigate"
-                      size={16}
-                      color={palette.forest}
-                    />
+                    <Ionicons name="navigate" size={16} color={colors.ink} />
                     <Text style={styles.turnLabel}>이곳으로 안내</Text>
                   </Pressable>
                 )}
@@ -1535,7 +1467,7 @@ function RouteResult({
                       <Ionicons
                         name="trail-sign-outline"
                         size={17}
-                        color={palette.forest}
+                        color={colors.ink}
                       />
                       <Text style={styles.turnLabel}>
                         다음 장소까지 길 보기
@@ -1543,7 +1475,7 @@ function RouteResult({
                       <Ionicons
                         name={openLeg === index ? 'chevron-up' : 'chevron-down'}
                         size={16}
-                        color={palette.forest}
+                        color={colors.ink}
                       />
                     </Pressable>
                     {!!gapNote(recommendation.legs[index]) && (
@@ -1633,14 +1565,14 @@ function CreateTripModal({
         label="여행 이름"
         value={title}
         onChangeText={setTitle}
-        placeholder="예: 느리게 걷는 제주"
+        placeholder="느리게 걷는 제주"
         returnKeyType="next"
       />
       <Input
         label="여행 지역"
         value={region}
         onChangeText={setRegion}
-        placeholder="예: 제주도"
+        placeholder="제주도"
         returnKeyType="done"
       />
       <DateField
@@ -1691,24 +1623,15 @@ function DateField({
 }) {
   return (
     <View style={styles.dateField}>
-      <View>
-        <Text style={styles.inputLabel}>{label}</Text>
-        <Text style={styles.dateValue}>
-          {new Intl.DateTimeFormat('ko-KR', {
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric',
-            weekday: 'short',
-          }).format(value)}
-        </Text>
-      </View>
+      <Text style={textStyle.label}>{label}</Text>
       <DateTimePicker
+        locale="ko-KR"
         accessibilityLabel={label}
         value={value}
         mode="date"
         display={Platform.OS === 'ios' ? 'compact' : 'default'}
         minimumDate={minimumDate}
-        accentColor={palette.orange}
+        accentColor={colors.ink}
         onChange={(_, date) => {
           if (date) onChange(date);
         }}
@@ -1856,7 +1779,7 @@ function Sheet({
                 <Ionicons
                   name={receipt ? 'chevron-back' : 'close'}
                   size={20}
-                  color={palette.muted}
+                  color={colors.muted}
                 />
               </Pressable>
             </View>
@@ -1895,7 +1818,7 @@ function Input(
       <Text style={styles.inputLabel}>{label}</Text>
       <TextInput
         accessibilityLabel={label}
-        placeholderTextColor="#818E86"
+        placeholderTextColor={colors.muted}
         style={[styles.input, style]}
         {...inputProps}
       />
@@ -1925,7 +1848,7 @@ function PrimaryButton({
       accessibilityState={{ disabled }}
     >
       <Text style={styles.primaryButtonText}>{label}</Text>
-      <Ionicons name="arrow-forward" size={18} color={palette.white} />
+      <Ionicons name="arrow-forward" size={18} color={colors.paper} />
     </SpringButton>
   );
 }
@@ -2010,34 +1933,8 @@ function Notice({ text, onClose }: { text: string; onClose: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  mapSettingsButton: {
-    minHeight: 46,
-    paddingHorizontal: 22,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: palette.paper,
-  },
-  mapSettingsText: {
-    flex: 1,
-    color: palette.forest,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  mapOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    padding: 15,
-    borderRadius: 15,
-    borderWidth: 1,
-    borderColor: palette.line,
-    marginBottom: 10,
-  },
-  mapOptionActive: { backgroundColor: '#EEF5F1', borderColor: palette.forest },
-  mapOptionTitle: { color: palette.ink, fontWeight: '800', fontSize: 15 },
   mapHelpText: {
-    color: palette.muted,
+    color: colors.muted,
     fontSize: 12,
     lineHeight: 19,
     marginVertical: 8,
@@ -2049,113 +1946,32 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  screen: { flex: 1, backgroundColor: palette.cream },
+  screen: { flex: 1, backgroundColor: colors.paper },
   loadingScreen: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: palette.cream,
+    backgroundColor: colors.paper,
   },
   loadingIndicator: { marginTop: 26 },
-  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-  brandMark: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: palette.forest,
+  authScreen: { flex: 1, backgroundColor: colors.paper },
+  authScroll: {
+    flexGrow: 1,
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
   },
-  brandMarkLight: { backgroundColor: palette.lime },
-  brandMarkText: {
-    color: palette.lime,
-    fontSize: 19,
-    fontWeight: '800',
-    lineHeight: 21,
-  },
-  brandMarkTextLight: { color: palette.forest },
-  brandText: {
-    color: palette.forest,
-    fontSize: 22,
-    fontWeight: '800',
-    letterSpacing: -0.8,
-  },
-  textWhite: { color: palette.white },
-  authScreen: { flex: 1, backgroundColor: palette.forest },
-  authScroll: { flexGrow: 1, backgroundColor: palette.paper },
-  authHero: {
-    height: 390,
-    paddingHorizontal: 25,
-    paddingTop: 18,
-    paddingBottom: 32,
-    backgroundColor: palette.forest,
-    overflow: 'hidden',
-  },
-  authSun: {
-    position: 'absolute',
-    width: 210,
-    height: 210,
-    borderRadius: 105,
-    backgroundColor: palette.orange,
-    opacity: 0.78,
-    right: -65,
-    top: 55,
-  },
-  authPath: {
-    position: 'absolute',
-    height: 1,
-    borderTopWidth: 2,
-    borderStyle: 'dashed',
-    borderColor: 'rgba(215,234,138,.4)',
-    width: 330,
-    right: -15,
-    top: 210,
-    transform: [{ rotate: '-24deg' }],
-  },
-  authPathDot: {
-    position: 'absolute',
-    width: 13,
-    height: 13,
-    borderRadius: 7,
-    borderWidth: 3,
-    borderColor: palette.lime,
-    backgroundColor: palette.forest,
-    left: 0,
-    top: -8,
-  },
-  authPathDotTwo: { left: 155 },
-  authPathDotThree: { left: 310 },
-  authHeadlineWrap: { marginTop: 'auto', zIndex: 2 },
-  kickerLight: {
-    color: palette.lime,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1.6,
-  },
-  authHeadline: {
-    color: palette.white,
-    fontSize: 43,
-    lineHeight: 48,
-    fontWeight: '800',
-    letterSpacing: -2,
-    marginTop: 10,
-  },
-  authSubtitle: {
-    color: 'rgba(255,255,255,.62)',
-    fontSize: 13,
-    lineHeight: 21,
-    width: 270,
-    marginTop: 12,
-  },
+  authIntro: { paddingHorizontal: 22, paddingTop: 17, gap: 62 },
+  authTitle: { ...textStyle.title, fontSize: 27 },
   recoveryTitle: {
     fontSize: 26,
-    fontWeight: '800',
-    color: palette.ink,
+    fontWeight: '700',
+    color: colors.ink,
     marginVertical: 16,
   },
   accountNotice: {
-    backgroundColor: '#E6F0E9',
-    color: palette.forest,
+    backgroundColor: colors.selected,
+    color: colors.ink,
     fontSize: 14,
     lineHeight: 21,
     padding: 14,
@@ -2163,7 +1979,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   accountHint: {
-    color: palette.forestSoft,
+    color: colors.text,
     fontSize: 13,
     lineHeight: 20,
     marginBottom: 16,
@@ -2187,57 +2003,32 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 17,
   },
-  authLinkText: { color: palette.forest, fontSize: 14, fontWeight: '700' },
-  authSeparator: { height: 13, width: 1, backgroundColor: palette.line },
-  authFormCard: {
-    paddingHorizontal: 24,
-    paddingTop: 24,
-    paddingBottom: 45,
-    backgroundColor: palette.paper,
-  },
+  authLinkText: { color: colors.ink, fontSize: 14, fontWeight: '700' },
+  authSeparator: { height: 13, width: 1, backgroundColor: colors.line },
+  authFormCard: { paddingHorizontal: 22, paddingTop: 26, paddingBottom: 32 },
   segmented: {
     flexDirection: 'row',
-    padding: 4,
-    borderRadius: 13,
-    backgroundColor: palette.cream,
-    marginBottom: 20,
+    borderBottomColor: colors.line,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 26,
+    marginBottom: 30,
   },
   segment: {
-    flex: 1,
-    height: 44,
+    minHeight: 46,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 10,
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
   },
-  segmentActive: {
-    backgroundColor: palette.white,
-    shadowColor: palette.forest,
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 3 },
-  },
-  segmentText: { color: palette.muted, fontSize: 13, fontWeight: '700' },
-  segmentTextActive: { color: palette.forest },
-  inputGroup: { marginBottom: 15 },
-  inputLabel: {
-    color: palette.ink,
-    fontSize: 11,
-    fontWeight: '700',
-    marginBottom: 7,
-  },
-  input: {
-    height: 50,
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderRadius: 11,
-    paddingHorizontal: 14,
-    color: palette.ink,
-    fontSize: 14,
-    backgroundColor: palette.white,
-  },
+  segmentActive: { borderBottomColor: colors.ink },
+  segmentText: { fontSize: 16, color: colors.muted, fontWeight: '500' },
+  segmentTextActive: { fontWeight: '600', color: colors.ink },
+  inputGroup: { marginBottom: 20 },
+  inputLabel: { ...textStyle.label, marginBottom: 9 },
+  input: field,
   errorText: {
-    color: palette.danger,
-    backgroundColor: '#FFF0EA',
+    color: colors.danger,
+    backgroundColor: colors.dangerSurface,
     borderRadius: 9,
     padding: 11,
     marginBottom: 15,
@@ -2246,54 +2037,55 @@ const styles = StyleSheet.create({
   },
   primaryButton: {
     minHeight: 54,
-    borderRadius: 27,
-    paddingHorizontal: 20,
+    borderRadius: 12,
+    paddingHorizontal: 18,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    backgroundColor: palette.orange,
-    shadowColor: palette.orange,
-    shadowOpacity: 0.22,
-    shadowRadius: 13,
-    shadowOffset: { width: 0, height: 7 },
+    gap: 9,
+    backgroundColor: colors.ink,
   },
-  primaryButtonText: { color: palette.white, fontSize: 14, fontWeight: '800' },
-  primaryButtonArrow: { color: palette.white, fontSize: 18 },
-  buttonDisabled: { opacity: 0.45 },
+  primaryButtonText: {
+    fontWeight: '600',
+    fontSize: 16,
+    color: colors.paper,
+    flexShrink: 1,
+  },
+  buttonDisabled: { opacity: 0.44 },
   demoLink: { alignItems: 'center', paddingVertical: 18 },
-  demoLinkText: { color: palette.muted, fontSize: 12, fontWeight: '700' },
-  manageTripsLabel: { color: palette.forest, fontSize: 15, fontWeight: '700' },
+  demoLinkText: textStyle.label,
+  previewHint: { color: colors.muted, fontSize: 13, marginTop: 7 },
+  manageTripsLabel: { color: colors.ink, fontSize: 15, fontWeight: '700' },
   removeBackdrop: {
     flex: 1,
     justifyContent: 'flex-end',
-    backgroundColor: 'rgba(10,32,26,0.45)',
+    backgroundColor: 'rgba(0,0,0,.38)',
   },
   removeSheet: {
     maxHeight: '90%',
-    backgroundColor: palette.paper,
+    backgroundColor: colors.paper,
     padding: 24,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopLeftRadius: 21,
+    borderTopRightRadius: 21,
   },
   removeName: {
     marginTop: 20,
     fontSize: 18,
-    fontWeight: '800',
-    color: palette.ink,
+    fontWeight: '700',
+    color: colors.ink,
   },
-  removeMeta: { marginTop: 5, fontSize: 13, color: '#546760' },
+  removeMeta: { marginTop: 5, fontSize: 13, color: colors.muted },
   removeWarning: {
     marginTop: 18,
     fontSize: 15,
     lineHeight: 23,
-    color: palette.ink,
+    color: colors.ink,
   },
   removeError: {
     marginTop: 12,
     fontSize: 14,
     lineHeight: 20,
-    color: palette.danger,
+    color: colors.danger,
   },
   removeButtons: { marginTop: 22, gap: 10, flexDirection: 'row' },
   removeAction: {
@@ -2302,20 +2094,15 @@ const styles = StyleSheet.create({
     padding: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 18,
-    backgroundColor: '#EAF0EB',
+    borderRadius: 12,
+    backgroundColor: colors.subtle,
   },
-  removeConfirm: { flex: 1.5, backgroundColor: palette.danger },
-  kicker: {
-    color: palette.orange,
-    fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: 1.4,
-  },
+  removeConfirm: { flex: 1.5, backgroundColor: colors.danger },
+  kicker: { ...textStyle.meta, marginTop: 10 },
   sectionTitle: {
-    color: palette.ink,
+    color: colors.ink,
     fontSize: 20,
-    fontWeight: '800',
+    fontWeight: '700',
     letterSpacing: -0.7,
   },
   bottomSpace: { height: 35 },
@@ -2332,14 +2119,10 @@ const styles = StyleSheet.create({
   noticeText: { color: '#785627', flex: 1, fontSize: 13, fontWeight: '700' },
   noticeClose: { color: '#785627', fontSize: 20 },
   empty: {
-    minHeight: 260,
+    minHeight: 238,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 30,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: '#C8CDC8',
-    borderRadius: 19,
   },
   emptyIcon: {
     width: 55,
@@ -2347,84 +2130,81 @@ const styles = StyleSheet.create({
     borderRadius: 28,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: palette.paper,
+    backgroundColor: colors.paper,
   },
-  emptyIconText: { color: palette.orange, fontSize: 25, fontWeight: '700' },
+  emptyIconText: { color: colors.ink, fontSize: 25, fontWeight: '700' },
   emptyTitle: {
-    color: palette.ink,
+    color: colors.ink,
     fontSize: 18,
-    fontWeight: '800',
+    fontWeight: '700',
     marginTop: 16,
   },
   emptyText: {
-    color: palette.muted,
-    fontSize: 11,
+    color: colors.muted,
+    fontSize: 14,
     lineHeight: 18,
     textAlign: 'center',
     marginTop: 7,
     marginBottom: 17,
   },
   emptyButton: {
-    height: 40,
+    minHeight: 46,
     paddingHorizontal: 18,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 20,
-    backgroundColor: palette.white,
+    backgroundColor: colors.paper,
     borderWidth: 1,
-    borderColor: palette.line,
+    borderColor: colors.line,
   },
-  emptyButtonText: { color: palette.forest, fontSize: 11, fontWeight: '800' },
+  emptyButtonText: { color: colors.ink, fontSize: 14, fontWeight: '700' },
   busyOverlay: {
     ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255,253,249,.54)',
+    backgroundColor: 'rgba(255,255,255,.54)',
     zIndex: 50,
   },
   tripHeader: {
-    minHeight: 90,
-    paddingHorizontal: 18,
-    paddingVertical: 13,
-    backgroundColor: palette.paper,
+    minHeight: 65,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 8,
   },
   circleButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: palette.cream,
+    width: 46,
+    height: 46,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  circleButtonText: { color: palette.forest, fontSize: 25, lineHeight: 28 },
-  tripHeaderCopy: { alignItems: 'center', flex: 1, paddingHorizontal: 8 },
-  tripHeaderRegion: { color: palette.orange, fontSize: 9, fontWeight: '800' },
-  tripHeaderTitle: {
-    color: palette.ink,
-    fontSize: 20,
-    fontWeight: '800',
-    marginTop: 3,
-  },
+  tripHeaderCopy: { alignItems: 'center', flex: 1, gap: 3 },
+  tripHeaderRegion: { color: colors.muted, fontSize: 13 },
+  tripHeaderTitle: { ...textStyle.heading, textAlign: 'center' },
   tabs: {
-    height: 52,
+    minHeight: 50,
     paddingHorizontal: 20,
     flexDirection: 'row',
-    gap: 25,
-    backgroundColor: palette.paper,
+    gap: 22,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: palette.line,
+    borderBottomColor: colors.line,
   },
   tab: {
     justifyContent: 'center',
     borderBottomWidth: 2,
     borderBottomColor: 'transparent',
   },
-  tabActive: { borderBottomColor: palette.orange },
-  tabText: { color: palette.muted, fontSize: 12, fontWeight: '700' },
-  tabTextActive: { color: palette.ink },
+  tabActive: { borderBottomColor: colors.ink },
+  tabText: { color: colors.muted, fontSize: 15, fontWeight: '500' },
+  tabTextActive: { color: colors.ink, fontWeight: '600' },
+  mapCredit: {
+    alignSelf: 'center',
+    marginLeft: 'auto',
+    color: colors.muted,
+    fontSize: 12,
+    flexShrink: 1,
+  },
   archiveHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -2432,47 +2212,49 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingVertical: 10,
   },
-  archiveBadge: { color: palette.forestSoft, fontWeight: '700', fontSize: 14 },
+  archiveBadge: { color: colors.text, fontWeight: '700', fontSize: 14 },
   archiveContent: { padding: 20, paddingBottom: 48, gap: 12 },
   archiveTitle: {
-    color: palette.ink,
+    color: colors.ink,
     fontSize: 25,
-    fontWeight: '800',
+    fontWeight: '700',
     marginBottom: 6,
   },
   archiveNotice: {
     flexDirection: 'row',
     gap: 11,
-    backgroundColor: '#E4ECD8',
-    borderRadius: 18,
+    backgroundColor: colors.subtle,
+    borderRadius: 12,
     padding: 17,
   },
   archiveStrong: {
-    color: palette.ink,
+    color: colors.ink,
     fontSize: 16,
     fontWeight: '700',
     lineHeight: 23,
   },
-  archiveBody: { color: '#395449', fontSize: 14, lineHeight: 22 },
+  archiveBody: { color: colors.text, fontSize: 14, lineHeight: 22 },
   archiveSubhead: {
     fontSize: 17,
-    fontWeight: '800',
-    color: palette.ink,
+    fontWeight: '700',
+    color: colors.ink,
     marginTop: 16,
     marginBottom: 2,
   },
   archiveLocation: {
-    padding: 16,
-    backgroundColor: palette.paper,
+    paddingVertical: 16,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.line,
+    backgroundColor: colors.paper,
     borderRadius: 16,
     flexDirection: 'row',
     gap: 13,
   },
   archiveIndex: {
     fontSize: 14,
-    fontWeight: '800',
-    color: palette.forest,
-    backgroundColor: palette.cream,
+    fontWeight: '700',
+    color: colors.ink,
+    backgroundColor: colors.paper,
     textAlign: 'center',
     lineHeight: 32,
     minWidth: 32,
@@ -2481,143 +2263,63 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   placeCard: {
-    minHeight: 95,
-    marginBottom: 9,
-    paddingLeft: 11,
-    paddingRight: 7,
-    paddingVertical: 13,
-    borderRadius: 16,
-    backgroundColor: palette.paper,
+    minHeight: 94,
+    paddingVertical: 15,
+    backgroundColor: colors.paper,
+    borderBottomColor: colors.line,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 11,
   },
-  placeIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#EEF3F0',
-  },
-  placeIconText: { color: palette.forestSoft, fontSize: 19, fontWeight: '700' },
-  placeCopy: { flex: 1 },
-  placeCategory: { color: palette.orange, fontSize: 8, fontWeight: '800' },
-  placeName: {
-    color: palette.ink,
-    fontSize: 16,
-    fontWeight: '800',
-    marginTop: 3,
-  },
+  placeCopy: { flex: 1, gap: 4 },
+  placeCategory: { color: colors.muted, fontSize: 12 },
+  placeName: { ...textStyle.heading, fontSize: 17 },
   pinNote: {
     fontSize: 13,
     lineHeight: 19,
-    color: palette.forest,
+    color: colors.ink,
     marginTop: 7,
   },
-  placeAddress: { color: palette.muted, fontSize: 9, marginTop: 5 },
-  deleteText: { color: '#9AA39E', fontSize: 23, paddingHorizontal: 4 },
-  routeBuilder: {
-    marginTop: 18,
-    padding: 22,
-    borderRadius: 20,
-    backgroundColor: palette.forest,
-  },
-  routeBuilderSpark: { color: palette.lime, fontSize: 26 },
-  routeBuilderTitle: {
-    color: palette.white,
-    fontSize: 22,
-    fontWeight: '800',
-    letterSpacing: -0.8,
-    marginTop: 11,
-  },
+  placeAddress: { color: colors.muted, fontSize: 13, lineHeight: 19 },
+  routeBuilder: { paddingVertical: 28, paddingHorizontal: 4 },
+  routeBuilderTitle: textStyle.title,
   routeBuilderDescription: {
-    color: 'rgba(255,255,255,.6)',
-    fontSize: 10,
-    lineHeight: 17,
-    marginTop: 7,
-    marginBottom: 20,
+    ...textStyle.meta,
+    marginTop: 9,
+    marginBottom: 24,
   },
-  chipRow: { flexDirection: 'row', gap: 7, paddingBottom: 13 },
+  chipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 7,
+    paddingBottom: 20,
+  },
   choiceChip: {
     minHeight: 44,
     minWidth: 44,
-    borderRadius: 22,
+    borderRadius: 10,
     paddingHorizontal: 13,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: palette.line,
-    backgroundColor: palette.paper,
+    backgroundColor: colors.subtle,
   },
-  choiceChipActive: {
-    backgroundColor: palette.lime,
-    borderColor: palette.lime,
-  },
-  choiceChipText: { color: palette.muted, fontSize: 10, fontWeight: '700' },
-  choiceChipTextActive: { color: palette.forest, fontWeight: '900' },
+  choiceChipActive: { backgroundColor: colors.ink },
+  choiceChipText: { ...textStyle.label },
+  choiceChipTextActive: { color: colors.paper },
   routeEmptyWrap: { flexGrow: 1, padding: 18, justifyContent: 'center' },
-  routeResultContent: { padding: 17 },
-  routeMap: {
-    height: 260,
-    overflow: 'hidden',
-    borderRadius: 21,
-    backgroundColor: '#E3E4D6',
-    marginBottom: 26,
-  },
-  nativeMap: { ...StyleSheet.absoluteFill },
-  mapMarker: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: palette.forest,
-    borderWidth: 3,
-    borderColor: palette.paper,
-    shadowColor: '#000',
-    shadowOpacity: 0.2,
-    shadowRadius: 5,
-    shadowOffset: { width: 0, height: 3 },
-  },
-  mapMarkerText: { color: palette.white, fontSize: 11, fontWeight: '900' },
-  mapBadge: {
-    position: 'absolute',
-    left: 12,
-    bottom: 12,
+  routeResultContent: { paddingHorizontal: 20, paddingVertical: 16 },
+  routeTitle: { ...textStyle.title, marginTop: 5, marginBottom: 18 },
+  metrics: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 9,
-    paddingVertical: 6,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255,253,249,.94)',
+    gap: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.line,
+    paddingVertical: 18,
   },
-  mapBadgeText: { color: palette.forest, fontSize: 9, fontWeight: '800' },
-  mapFallback: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  mapFallbackText: { color: palette.muted, fontSize: 11 },
-  routeTitle: {
-    color: palette.ink,
-    fontSize: 30,
-    fontWeight: '800',
-    letterSpacing: -1.1,
-    marginTop: 5,
-    marginBottom: 17,
-  },
-  metrics: { flexDirection: 'row', gap: 9, marginBottom: 23 },
-  metric: {
-    flex: 1,
-    padding: 14,
-    borderRadius: 13,
-    backgroundColor: palette.paper,
-  },
-  metricValue: { color: palette.ink, fontSize: 18, fontWeight: '800' },
-  metricLabel: { color: palette.muted, fontSize: 12, marginTop: 4 },
+  metric: { flex: 1, gap: 5 },
+  metricValue: { ...textStyle.heading, fontVariant: ['tabular-nums'] },
+  metricLabel: textStyle.meta,
   timeline: { paddingVertical: 4, marginBottom: 20 },
   timelineRow: { minHeight: 69, flexDirection: 'row' },
   timelineRail: { width: 36, alignItems: 'center' },
@@ -2625,35 +2327,29 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: palette.forest,
+    backgroundColor: colors.ink,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 2,
   },
-  timelineDotText: { color: palette.white, fontSize: 9, fontWeight: '900' },
-  timelineLine: {
-    width: 1,
-    flex: 1,
-    borderLeftWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: '#ACB5B0',
-  },
+  timelineDotText: { color: colors.paper, fontSize: 13, fontWeight: '600' },
+  timelineLine: { width: 1, flex: 1, backgroundColor: colors.line },
   timelineCopy: { flex: 1, paddingLeft: 8, paddingTop: 1 },
   timelineTime: {
-    color: '#4C665F',
+    color: colors.text,
     fontSize: 13,
     lineHeight: 19,
     fontVariant: ['tabular-nums'],
   },
   sourceLink: {
-    color: palette.forest,
+    color: colors.ink,
     fontSize: 12,
     alignSelf: 'flex-end',
     textDecorationLine: 'underline',
     paddingVertical: 8,
   },
   turnDetails: { marginBottom: 18 },
-  turnLabel: { color: palette.forest, fontSize: 14, fontWeight: '700' },
+  turnLabel: { color: colors.ink, fontSize: 14, fontWeight: '700' },
   turnToggle: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2663,40 +2359,40 @@ const styles = StyleSheet.create({
   stepText: {
     fontSize: 15,
     lineHeight: 21,
-    color: palette.ink,
+    color: colors.ink,
     fontWeight: '600',
   },
   stepRow: {
-    backgroundColor: palette.paper,
+    backgroundColor: colors.paper,
     padding: 12,
     borderRadius: 12,
     marginTop: 5,
     gap: 4,
   },
   timelineName: {
-    color: palette.ink,
+    color: colors.ink,
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '600',
     marginTop: 4,
   },
   modalOverlay: {
     flex: 1,
     justifyContent: 'flex-end',
-    backgroundColor: 'rgba(12,33,28,.54)',
+    backgroundColor: 'rgba(0,0,0,.38)',
   },
   modalDismissArea: { flex: 1 },
   sheet: {
     maxHeight: '88%',
-    backgroundColor: palette.paper,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    backgroundColor: colors.paper,
+    borderTopLeftRadius: 21,
+    borderTopRightRadius: 21,
     paddingTop: 10,
   },
   sheetHandle: {
     width: 40,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#CDD1CE',
+    backgroundColor: colors.line,
     alignSelf: 'center',
     marginBottom: 15,
   },
@@ -2708,123 +2404,24 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 12,
   },
-  sheetTitle: {
-    color: palette.ink,
-    fontSize: 25,
-    fontWeight: '800',
-    letterSpacing: -0.8,
-  },
-  sheetSubtitle: {
-    color: palette.forestSoft,
-    fontSize: 13,
-    lineHeight: 16,
-    marginTop: 6,
-  },
+  sheetTitle: textStyle.title,
+  sheetSubtitle: { ...textStyle.meta, marginTop: 6 },
   sheetClose: {
     width: 44,
     height: 44,
-    borderRadius: 22,
-    backgroundColor: palette.cream,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sheetCloseText: { color: palette.muted, fontSize: 23, lineHeight: 25 },
   sheetContent: { paddingHorizontal: 22, paddingBottom: 28 },
-  modalFieldRow: { flexDirection: 'row', gap: 10 },
   dateField: {
-    minHeight: 72,
-    marginBottom: 13,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderRadius: 13,
-    backgroundColor: palette.white,
+    minHeight: 62,
+    marginBottom: 12,
+    paddingHorizontal: 2,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.line,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
   },
-  dateValue: { color: palette.ink, fontSize: 13, fontWeight: '700' },
-  searchRow: { flexDirection: 'row', gap: 8, marginBottom: 9 },
-  searchInputWrap: {
-    flex: 1,
-    height: 50,
-    paddingHorizontal: 13,
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderRadius: 12,
-    backgroundColor: palette.white,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  searchInput: {
-    flex: 1,
-    color: palette.ink,
-    fontSize: 14,
-    paddingVertical: 0,
-  },
-  searchButton: {
-    width: 58,
-    height: 50,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: palette.forest,
-  },
-  searchButtonText: { color: palette.white, fontSize: 12, fontWeight: '800' },
-  searchError: {
-    color: palette.danger,
-    fontSize: 10,
-    lineHeight: 15,
-    marginBottom: 10,
-  },
-  searchResults: {
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderRadius: 14,
-    overflow: 'hidden',
-    backgroundColor: palette.white,
-  },
-  searchResult: {
-    minHeight: 62,
-    paddingHorizontal: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: palette.line,
-  },
-  searchResultIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: palette.orangeSoft,
-  },
-  searchResultCopy: { flex: 1 },
-  searchResultName: { color: palette.ink, fontSize: 13, fontWeight: '800' },
-  searchResultAddress: { color: palette.muted, fontSize: 9, marginTop: 4 },
-  selectedPlace: {
-    minHeight: 60,
-    marginBottom: 16,
-    paddingHorizontal: 13,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    borderRadius: 13,
-    backgroundColor: '#EEF5F1',
-  },
-  selectedPlaceName: { color: palette.ink, fontSize: 13, fontWeight: '800' },
-  selectedPlaceAddress: { color: palette.muted, fontSize: 9, marginTop: 3 },
-  coordinateNote: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 17,
-  },
-  coordinateNoteText: { color: palette.muted, fontSize: 10, flex: 1 },
 });

@@ -1,3 +1,4 @@
+import { colors } from '../lib/appearance';
 import { useEffect, useMemo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -82,13 +83,13 @@ export function TripDrawer({
 const s = StyleSheet.create({
   drawer: {
     flex: 1,
-    backgroundColor: '#FFFDF9',
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
+    backgroundColor: colors.paper,
+    borderTopLeftRadius: 21,
+    borderTopRightRadius: 21,
     borderCurve: 'continuous',
-    shadowColor: '#103B35',
+    shadowColor: colors.ink,
     shadowRadius: 18,
-    shadowOpacity: 0.13,
+    shadowOpacity: 0.08,
     shadowOffset: { width: 0, height: -3 },
   },
 });

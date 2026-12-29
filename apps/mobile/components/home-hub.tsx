@@ -1,7 +1,7 @@
+import { colors, textStyle } from '../lib/appearance';
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import {
   Keyboard,
-  Platform,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -25,7 +25,6 @@ import { MapBackdrop, StopStrip, useHomeMap } from './home-map';
 import { TravelNav, dockSpace } from './travel-nav';
 import { TripDrawer } from './trip-drawer';
 import { SpringButton as Button } from './spring-button';
-import { TravelCover } from './travel-cover';
 
 type Props = {
   trips: Trip[];
@@ -69,7 +68,7 @@ export function HomeHub({
   const groups =
     managing || searching ? homeFeed(filtered, today, true).sections : sections;
   const travel = panelTravel(height, inset.top, inset.bottom, fontScale);
-  const fixed = !travel || (!featured && trips.length > 0);
+  const fixed = !travel || !featured || (!map.pending && !map.all.length);
   const expanded = fixed || showList || managing;
   const reset = useCallback(() => {
     Keyboard.dismiss();
@@ -172,8 +171,8 @@ export function HomeHub({
                 <Ionicons name="search" size={22} color={ink} />
                 <TextInput
                   accessibilityLabel="내 여행 검색"
-                  placeholder="여행 이름이나 지역 검색"
-                  placeholderTextColor="#53665F"
+                  placeholder="내 여행 검색"
+                  placeholderTextColor={colors.muted}
                   style={s.input}
                   value={query}
                   returnKeyType="search"
@@ -194,7 +193,11 @@ export function HomeHub({
                     accessibilityLabel="검색어 지우기"
                     onPress={() => setQuery('')}
                   >
-                    <Ionicons name="close-circle" size={19} color="#70837C" />
+                    <Ionicons
+                      name="close-circle"
+                      size={19}
+                      color={colors.muted}
+                    />
                   </Button>
                 )}
               </BlurView>
@@ -276,7 +279,7 @@ export function HomeHub({
                       </Text>
                     </View>
                     <View style={s.next}>
-                      <Ionicons name="arrow-forward" color={ink} size={23} />
+                      <Ionicons name="chevron-forward" color={ink} size={21} />
                     </View>
                   </Button>
                   {travel > 0 ? (
@@ -324,9 +327,6 @@ export function HomeHub({
                     {group.trips.map((t) => {
                       const body = (
                         <>
-                          <View style={s.thumb}>
-                            <TravelCover region={t.region} id={t.id} />
-                          </View>
                           <View style={s.flex}>
                             <Text style={s.region} numberOfLines={1}>
                               {t.region} · {tripLength(t)}
@@ -384,7 +384,7 @@ export function HomeHub({
                     <Text style={[s.strong, s.flex]}>
                       여행자들의 동선 둘러보기
                     </Text>
-                    <Ionicons name="arrow-forward" size={19} color={ink} />
+                    <Ionicons name="chevron-forward" size={19} color={ink} />
                   </Button>
                 )}
               </Animated.View>
@@ -418,43 +418,29 @@ export function HomeHub({
   );
 }
 
-const ink = '#173E35';
-const softShadow = {
-  shadowColor: '#0F3A2F',
-  shadowOpacity: 0.16,
-  shadowRadius: 10,
-  shadowOffset: { width: 0, height: 4 },
-  elevation: 4,
-};
+const ink = colors.ink;
 const s = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#F0F5EF', overflow: 'hidden' },
+  page: { flex: 1, backgroundColor: colors.paper, overflow: 'hidden' },
   layout: { flex: 1 },
   flex: { flex: 1 },
   top: {
     height: 68,
+    backgroundColor: colors.paper,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    gap: 10,
+    gap: 4,
   },
-  searchShell: {
-    ...softShadow,
-    flex: 1,
-    borderRadius: 26,
-    backgroundColor: '#FFFFFFAD',
-  },
+  searchShell: { flex: 1, backgroundColor: colors.subtle, borderRadius: 10 },
   search: {
-    borderRadius: 26,
-    height: 50,
+    height: 46,
+    borderRadius: 10,
     overflow: 'hidden',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 9,
-    paddingLeft: 16,
-    paddingRight: 5,
-    borderWidth: 1,
-    borderColor: '#FFFFFFDF',
-    backgroundColor: Platform.OS === 'ios' ? '#FFFFFF55' : '#FFFDF9',
+    paddingLeft: 13,
+    backgroundColor: colors.subtle,
   },
   input: {
     flex: 1,
@@ -470,21 +456,12 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  logo: {
-    flex: 1,
-    fontSize: 26,
-    fontWeight: '900',
-    color: ink,
-    letterSpacing: -1,
-  },
+  logo: { ...textStyle.wordmark, flex: 1 },
   discover: {
-    ...softShadow,
     width: 44,
     height: 44,
-    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'white',
   },
   header: {
     paddingTop: 14,
@@ -503,7 +480,7 @@ const s = StyleSheet.create({
     width: 40,
     height: 5,
     borderRadius: 4,
-    backgroundColor: '#C9D2CC',
+    backgroundColor: colors.line,
   },
   switcher: {
     flex: 1,
@@ -513,22 +490,14 @@ const s = StyleSheet.create({
     alignItems: 'center',
   },
   heading: { fontWeight: '700', color: ink, fontSize: 15, flexShrink: 1 },
-  badge: {
-    fontSize: 11,
-    color: '#426355',
-    fontWeight: '600',
-    backgroundColor: '#EBF2E4',
-    padding: 5,
-    borderRadius: 8,
-    overflow: 'hidden',
-  },
+  badge: { color: colors.muted, fontSize: 12 },
   manage: {
     minHeight: 44,
     minWidth: 48,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  manageText: { color: '#49675D', fontWeight: '600', fontSize: 14 },
+  manageText: { color: colors.text, fontWeight: '600', fontSize: 14 },
   lead: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -540,36 +509,19 @@ const s = StyleSheet.create({
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   title: {
-    fontWeight: '800',
-    fontSize: 26,
+    fontWeight: '700',
+    fontSize: 24,
     lineHeight: 34,
     letterSpacing: -1,
-    color: '#122F28',
+    color: colors.ink,
     flexShrink: 1,
   },
-  day: {
-    color: '#84381E',
-    backgroundColor: '#FCE3D6',
-    fontSize: 12,
-    fontWeight: '800',
-    paddingVertical: 5,
-    paddingHorizontal: 9,
-    borderRadius: 14,
-    overflow: 'hidden',
-  },
-  meta: {
-    fontSize: 14,
-    fontWeight: '500',
-    marginTop: 5,
-    lineHeight: 21,
-    color: '#4F675F',
-  },
+  day: { color: colors.muted, fontSize: 14, fontWeight: '500' },
+  meta: { ...textStyle.meta, marginTop: 5 },
   next: {
-    height: 46,
-    width: 46,
-    borderRadius: 24,
-    backgroundColor: '#D7EA8A',
-    alignItems: 'center',
+    height: 44,
+    width: 44,
+    alignItems: 'flex-end',
     justifyContent: 'center',
   },
   goMap: {
@@ -578,15 +530,15 @@ const s = StyleSheet.create({
     alignItems: 'center',
     gap: 9,
     justifyContent: 'center',
-    backgroundColor: '#EEF3E6',
+    backgroundColor: colors.subtle,
     padding: 15,
-    borderRadius: 18,
+    borderRadius: 10,
   },
   empty: { alignItems: 'center', padding: 15, gap: 8 },
   list: { paddingHorizontal: 20, paddingTop: 8 },
   group: {
     fontSize: 18,
-    fontWeight: '800',
+    fontWeight: '700',
     color: ink,
     paddingVertical: 15,
     letterSpacing: -0.6,
@@ -594,30 +546,29 @@ const s = StyleSheet.create({
   trip: {
     minHeight: 96,
     paddingVertical: 11,
-    borderBottomColor: '#DFE7DC',
+    borderBottomColor: colors.line,
     borderBottomWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     flexDirection: 'row',
     gap: 13,
   },
-  thumb: { borderRadius: 15, overflow: 'hidden', width: 62, height: 72 },
   strong: { fontSize: 16, fontWeight: '700', letterSpacing: -0.5, color: ink },
   region: {
     fontSize: 12,
-    color: '#426D59',
+    color: colors.text,
     fontWeight: '600',
     marginBottom: 4,
   },
-  date: { fontSize: 12, color: '#52675F', marginTop: 4 },
-  remove: { fontSize: 15, color: '#B63524', fontWeight: '700' },
+  date: { fontSize: 12, color: colors.muted, marginTop: 4 },
+  remove: { fontSize: 15, color: colors.danger, fontWeight: '700' },
   explore: {
     marginTop: 20,
     padding: 18,
     flexDirection: 'row',
     gap: 9,
     alignItems: 'center',
-    backgroundColor: '#E5EFE3',
-    borderRadius: 18,
+    backgroundColor: colors.subtle,
+    borderRadius: 10,
   },
   notice: { position: 'absolute', left: 18, right: 18 },
 });

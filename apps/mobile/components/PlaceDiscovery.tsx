@@ -1,3 +1,4 @@
+import { colors } from '../lib/appearance';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -77,10 +78,6 @@ export function PlaceDiscovery({
 
   return (
     <View style={s.root}>
-      <Text style={s.heading}>{region}, 어디부터 가볼까요?</Text>
-      <Text style={s.muted}>
-        장소 이름을 몰라도 괜찮아요. 관심 있는 분류를 골라보세요.
-      </Text>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -97,9 +94,11 @@ export function PlaceDiscovery({
               setKeyword('');
               setQuery('');
             }}
-            style={[s.chip, category === item.value && s.active]}
+            style={[s.chip, category === item.value && s.filled]}
           >
-            <Text style={s.chipText}>{item.label}</Text>
+            <Text style={category === item.value ? s.white : s.chipText}>
+              {item.label}
+            </Text>
           </Pressable>
         ))}
       </ScrollView>
@@ -147,7 +146,7 @@ export function PlaceDiscovery({
       {data && <Text style={s.note}>{data.note}</Text>}
       {busy && (
         <View style={s.empty}>
-          <ActivityIndicator color="#173E35" />
+          <ActivityIndicator color={colors.ink} />
           <Text style={s.muted}>{region}의 추천 장소를 찾고 있어요…</Text>
         </View>
       )}
@@ -196,13 +195,11 @@ export function PlaceDiscovery({
                 <Text style={s.muted}>{place.address}</Text>
               </View>
             </View>
-            <Text style={s.stats}>
-              {place.source === 'DEMO'
-                ? '미리보기 샘플'
-                : place.source === 'KAKAO'
-                  ? '카카오 장소 정보 · 상세 페이지에서 리뷰를 확인해 보세요'
-                  : `★ ${place.rating ?? '평점 정보 없음'}  ·  ${place.reviewCount === null ? '리뷰 수 미제공' : `리뷰 ${place.reviewCount.toLocaleString()}개`}`}
-            </Text>
+            {place.source === 'GOOGLE' && (
+              <Text style={s.stats}>
+                {`★ ${place.rating ?? '평점 정보 없음'}  ·  ${place.reviewCount === null ? '리뷰 수 미제공' : `리뷰 ${place.reviewCount.toLocaleString()}개`}`}
+              </Text>
+            )}
             {place.source === 'GOOGLE' && (
               <Text style={s.google}>Google Maps</Text>
             )}
@@ -230,7 +227,7 @@ export function PlaceDiscovery({
                   s.button,
                   s.add,
                   state === 'selected' && s.active,
-                  state === 'saved' && { backgroundColor: '#E9EFE5' },
+                  state === 'saved' && { backgroundColor: colors.subtle },
                 ]}
                 accessibilityRole="button"
                 accessibilityLabel={place.name + ' ' + action}

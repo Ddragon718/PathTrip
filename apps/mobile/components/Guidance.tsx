@@ -1,3 +1,4 @@
+import { colors } from '../lib/appearance';
 import { pinDirections } from '../../shared/mapPin';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useKeepAwake } from 'expo-keep-awake';
@@ -112,7 +113,7 @@ function IconButton({
       style={[s.icon, dark && s.darkIcon]}
       onPress={tap}
     >
-      <Ionicons name={name} color={dark ? '#fff' : '#173E35'} size={23} />
+      <Ionicons name={name} color={dark ? '#fff' : colors.ink} size={23} />
     </Pressable>
   );
 }
@@ -219,12 +220,12 @@ function Choose({
                   <Ionicons
                     name={symbols[mode]}
                     size={wide ? 20 : 26}
-                    color={active ? '#D7EA8A' : '#173E35'}
+                    color={active ? colors.selected : colors.ink}
                   />
                   <Ionicons
                     name={active ? 'checkmark-circle' : 'ellipse-outline'}
                     size={21}
-                    color={active ? '#D7EA8A' : '#9DAEA5'}
+                    color={active ? colors.selected : colors.muted}
                   />
                 </View>
                 <Text
@@ -297,7 +298,7 @@ function ActiveGuide(props: ActiveGuidanceProps) {
                   : 'subway'
                 : symbols[props.mode]
             }
-            color="#D7EA8A"
+            color={colors.selected}
             size={30}
           />
         )}
@@ -362,7 +363,7 @@ function ActiveGuide(props: ActiveGuidanceProps) {
         accessibilityRole="button"
         onPress={onClose}
       >
-        <Ionicons name="close-circle-outline" color="#963B2C" size={20} />
+        <Ionicons name="close-circle-outline" color={colors.danger} size={20} />
         <Text style={s.endLabel}>안내 종료</Text>
       </Pressable>
       {action && (
@@ -496,7 +497,10 @@ function ActiveGuide(props: ActiveGuidanceProps) {
             {g.rides?.map((r, i) => (
               <View
                 key={i}
-                style={[s.ride, r.active && { backgroundColor: '#E8F0DB' }]}
+                style={[
+                  s.ride,
+                  r.active && { backgroundColor: colors.selected },
+                ]}
               >
                 <Text style={s.meta}>
                   {r.walk} · {r.direction}
@@ -536,15 +540,20 @@ function ActiveGuide(props: ActiveGuidanceProps) {
 }
 
 const s = StyleSheet.create({
-  sheet: { flex: 1, backgroundColor: '#FFFDF9', gap: 10 },
-  page: { flex: 1, backgroundColor: '#FFFDF9' },
+  sheet: { flex: 1, backgroundColor: colors.paper, gap: 10 },
+  page: { flex: 1, backgroundColor: colors.paper },
   grow: { flex: 1, minWidth: 0 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-  meta: { color: '#52675E', fontSize: 13, fontWeight: '600', marginBottom: 3 },
+  meta: {
+    color: colors.text,
+    fontSize: 13,
+    fontWeight: '600',
+    marginBottom: 3,
+  },
   title: {
     fontSize: 27,
-    fontWeight: '800',
-    color: '#17302A',
+    fontWeight: '700',
+    color: colors.ink,
     letterSpacing: -0.6,
   },
   options: {
@@ -554,34 +563,34 @@ const s = StyleSheet.create({
   },
   option: {
     borderWidth: 1,
-    borderColor: '#E0E6DF',
+    borderColor: colors.line,
     backgroundColor: 'white',
-    borderRadius: 18,
+    borderRadius: 12,
     paddingHorizontal: 13,
     paddingVertical: 11,
     justifyContent: 'space-between',
     gap: 6,
   },
-  chosen: { backgroundColor: '#173E35', borderColor: '#173E35' },
+  chosen: { backgroundColor: colors.ink, borderColor: colors.ink },
   choiceName: {
-    color: '#173E35',
+    color: colors.ink,
     fontSize: 16,
     fontWeight: '700',
     letterSpacing: -0.4,
   },
-  note: { color: '#52675E', fontSize: 14, lineHeight: 21 },
+  note: { color: colors.text, fontSize: 14, lineHeight: 21 },
   icon: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#EEF2EB',
+    backgroundColor: colors.subtle,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  darkIcon: { backgroundColor: '#315B50' },
+  darkIcon: { backgroundColor: colors.text },
   primary: {
-    backgroundColor: '#173E35',
-    borderRadius: 28,
+    backgroundColor: colors.ink,
+    borderRadius: 12,
     minHeight: 48,
     flexDirection: 'row',
     justifyContent: 'center',
@@ -589,77 +598,77 @@ const s = StyleSheet.create({
     gap: 8,
     paddingHorizontal: 12,
   },
-  primaryLabel: { color: 'white', fontSize: 16, fontWeight: '800' },
+  primaryLabel: { color: 'white', fontSize: 16, fontWeight: '700' },
   float: {
     position: 'absolute',
     left: 12,
     right: 12,
     shadowOpacity: 0.2,
     shadowRadius: 10,
-    shadowColor: '#132A1A',
+    shadowColor: colors.ink,
     shadowOffset: { width: 0, height: 4 },
   },
-  banner: { padding: 16, backgroundColor: '#123D33', borderRadius: 22 },
+  banner: { padding: 16, backgroundColor: colors.ink, borderRadius: 14 },
   sideBanner: { padding: 12, borderRadius: 16 },
-  arrow: { color: '#D7EA8A', fontSize: 48, fontWeight: '800' },
+  arrow: { color: colors.selected, fontSize: 48, fontWeight: '700' },
   ahead: {
     fontSize: 28,
-    fontWeight: '800',
-    color: '#D7EA8A',
+    fontWeight: '700',
+    color: colors.selected,
     letterSpacing: -0.8,
   },
   turn: {
     fontSize: 21,
-    fontWeight: '800',
+    fontWeight: '700',
     lineHeight: 27,
     color: 'white',
     letterSpacing: -0.5,
   },
-  now: { fontSize: 13, color: '#D5E5DA', marginTop: 6 },
+  now: { fontSize: 13, color: colors.line, marginTop: 6 },
   source: {
     position: 'absolute',
     paddingVertical: 6,
     paddingHorizontal: 8,
-    color: '#224D40',
+    color: colors.ink,
     fontSize: 11,
     fontWeight: '600',
     borderRadius: 10,
     overflow: 'hidden',
-    backgroundColor: '#FFFDFAEB',
+    backgroundColor: '#FFFFFFEB',
   },
   dock: {
     paddingTop: 12,
     paddingRight: 14,
-    backgroundColor: '#FFFDF9',
+    backgroundColor: colors.paper,
     gap: 10,
   },
   place: {
     fontSize: 19,
-    fontWeight: '800',
-    color: '#17302A',
+    fontWeight: '700',
+    color: colors.ink,
     letterSpacing: -0.4,
   },
   metrics: {
     flexDirection: 'row',
     borderRadius: 16,
-    backgroundColor: '#F4F1E9',
+    backgroundColor: colors.subtle,
     paddingVertical: 11,
     paddingHorizontal: 4,
   },
   metric: { flex: 1, gap: 3, alignItems: 'center', paddingHorizontal: 4 },
   figure: {
     fontSize: 18,
-    fontWeight: '800',
+    fontWeight: '700',
     fontVariant: ['tabular-nums'],
-    color: '#17302A',
+    color: colors.ink,
     letterSpacing: -0.45,
   },
-  hint: { fontSize: 12, color: '#52675E' },
+  hint: { fontSize: 12, color: colors.text },
   summary: {
     fontSize: 14,
     lineHeight: 19,
     fontWeight: '600',
-    color: '#33564B',
+    color: colors.ink,
   },
   end: {
     borderRadius: 24,
@@ -668,16 +677,21 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
-    backgroundColor: '#FCEBE5',
+    backgroundColor: colors.dangerSurface,
     paddingHorizontal: 15,
   },
-  endLabel: { fontSize: 16, fontWeight: '700', color: '#963B2C' },
+  endLabel: { fontSize: 16, fontWeight: '700', color: colors.danger },
   external: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#173E35',
+    color: colors.ink,
     textDecorationLine: 'underline',
     paddingVertical: 10,
   },
-  ride: { gap: 5, padding: 16, backgroundColor: '#F5F1E8', borderRadius: 16 },
+  ride: {
+    gap: 5,
+    padding: 16,
+    backgroundColor: colors.subtle,
+    borderRadius: 12,
+  },
 });

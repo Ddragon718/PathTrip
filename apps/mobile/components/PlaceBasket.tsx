@@ -1,3 +1,4 @@
+import { colors } from '../lib/appearance';
 import { pinLabel } from '../../shared/mapPin';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Keyboard, StyleSheet, Text, View } from 'react-native';
@@ -12,7 +13,7 @@ export function PlaceReceipt({ basket: b }: { basket: PlaceBasket }) {
   return (
     <View style={s.ticket}>
       <View style={s.line}>
-        <Ionicons name="receipt-outline" size={20} color="#173E35" />
+        <Ionicons name="receipt-outline" size={20} color={colors.ink} />
         <Text style={s.heading}>추가할 장소 {b.size}곳</Text>
       </View>
       <Text style={s.help}>목록을 확인하고 아래에서 여행에 추가해 주세요.</Text>
@@ -39,7 +40,11 @@ export function PlaceReceipt({ basket: b }: { basket: PlaceBasket }) {
             disabled={b.saving}
             onPress={() => b.remove(item)}
           >
-            <Ionicons name="remove-circle-outline" size={23} color="#A43B27" />
+            <Ionicons
+              name="remove-circle-outline"
+              size={23}
+              color={colors.danger}
+            />
           </Pressable>
         </View>
       ))}
@@ -104,7 +109,7 @@ export function PlaceBasketBar({ basket: b }: { basket: PlaceBasket }) {
             <Ionicons
               name="bag-handle-outline"
               size={20}
-              color={b.size ? 'white' : '#52665C'}
+              color={b.size ? 'white' : colors.text}
             />
             <Text style={[s.cta, !b.size && s.help]}>
               {b.size
@@ -122,26 +127,23 @@ export function PlaceBasketBar({ basket: b }: { basket: PlaceBasket }) {
 }
 
 const s = StyleSheet.create({
-  ticket: {
-    backgroundColor: 'white',
-    borderColor: '#DFDED7',
-    borderWidth: 1,
-    borderRadius: 20,
-    padding: 17,
-    gap: 12,
+  ticket: { paddingVertical: 10, gap: 15 },
+  heading: { fontSize: 17, fontWeight: '700', color: colors.ink },
+  help: { fontSize: 13, lineHeight: 19, color: colors.text },
+  divider: {
+    borderTopWidth: 1,
+    borderColor: colors.line,
+    borderStyle: 'solid',
   },
-  heading: { fontSize: 17, fontWeight: '800', color: '#173E35' },
-  help: { fontSize: 13, lineHeight: 19, color: '#52665C' },
-  divider: { borderTopWidth: 1, borderColor: '#BDC8BE', borderStyle: 'dashed' },
   line: { flexDirection: 'row', gap: 10, alignItems: 'center' },
   copy: { flex: 1, gap: 3 },
-  kind: { fontSize: 12, color: '#98502C', fontWeight: '700' },
-  name: { fontSize: 16, fontWeight: '700', color: '#17302A' },
+  kind: { fontSize: 12, color: colors.text, fontWeight: '700' },
+  name: { fontSize: 16, fontWeight: '700', color: colors.ink },
   number: {
     fontVariant: ['tabular-nums'],
     fontSize: 14,
     fontWeight: '700',
-    color: '#52665C',
+    color: colors.text,
   },
   remove: {
     minWidth: 44,
@@ -150,11 +152,11 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   bar: {
-    borderTopColor: '#E3E4DB',
+    borderTopColor: colors.line,
     borderTopWidth: 1,
     paddingVertical: 12,
     paddingHorizontal: 20,
-    backgroundColor: '#FFFDF9',
+    backgroundColor: colors.paper,
     gap: 8,
   },
   primary: {
@@ -164,25 +166,25 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 52,
-    borderRadius: 18,
+    borderRadius: 11,
     paddingHorizontal: 10,
-    backgroundColor: '#173E35',
+    backgroundColor: colors.ink,
   },
   cta: {
     color: '#FFF',
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '700',
     flexShrink: 1,
     textAlign: 'center',
   },
-  disabled: { backgroundColor: '#EEF1E8' },
+  disabled: { backgroundColor: colors.subtle },
   more: {
     minHeight: 52,
     justifyContent: 'center',
     paddingHorizontal: 17,
-    borderRadius: 18,
-    backgroundColor: '#E9EFE5',
+    borderRadius: 11,
+    backgroundColor: colors.subtle,
   },
-  moreLabel: { color: '#173E35', fontWeight: '700', fontSize: 15 },
-  error: { fontSize: 14, color: '#A43B27' },
+  moreLabel: { color: colors.ink, fontWeight: '700', fontSize: 15 },
+  error: { fontSize: 14, color: colors.danger },
 });

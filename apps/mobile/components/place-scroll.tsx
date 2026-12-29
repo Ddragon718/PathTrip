@@ -1,3 +1,4 @@
+import { colors } from '../lib/appearance';
 import {
   useEffect,
   useLayoutEffect,
@@ -94,7 +95,9 @@ function Handle({
         }}
       >
         <Text style={s.number}>{String(position + 1).padStart(2, '0')}</Text>
-        {count > 1 && <Ionicons name="reorder-two" size={18} color="#527366" />}
+        {count > 1 && (
+          <Ionicons name="reorder-two" size={18} color={colors.muted} />
+        )}
       </View>
     </GestureDetector>
   );
@@ -231,7 +234,7 @@ export function PlaceScroll({
         {header}
         {places.length > 1 && (
           <View style={s.hint}>
-            <Ionicons name="swap-vertical" color="#446557" size={16} />
+            <Ionicons name="swap-vertical" color={colors.text} size={16} />
             <Text style={s.hintText}>
               번호를 꾹 누른 채 위아래로 옮겨 보세요
             </Text>
@@ -288,7 +291,7 @@ export function PlaceScroll({
   );
 }
 const s = StyleSheet.create({
-  content: { paddingHorizontal: 16, paddingTop: 17 },
+  content: { paddingHorizontal: 18, paddingTop: 14 },
   hint: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -299,7 +302,7 @@ const s = StyleSheet.create({
   },
   hintText: {
     fontSize: 12,
-    color: '#446557',
+    color: colors.text,
     fontWeight: '600',
     flexShrink: 1,
   },
@@ -308,21 +311,21 @@ const s = StyleSheet.create({
     minHeight: 56,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 13,
-    backgroundColor: '#F3F5ED',
+    borderRadius: 9,
+    backgroundColor: colors.paper,
   },
-  handleActive: { backgroundColor: '#D7EA8A' },
+  handleActive: { backgroundColor: colors.selected },
   number: {
-    fontWeight: '800',
+    fontWeight: '700',
     fontSize: 15,
-    color: '#173E35',
+    color: colors.ink,
     fontVariant: ['tabular-nums'],
   },
   lifted: {
     zIndex: 5,
-    shadowColor: '#173E35',
+    shadowColor: colors.ink,
     shadowOffset: { width: 0, height: 7 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.12,
     shadowRadius: 10,
     elevation: 8,
   },

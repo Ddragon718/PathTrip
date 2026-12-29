@@ -1,3 +1,4 @@
+import { colors, textStyle } from '../lib/appearance';
 import { useState, type ReactNode } from 'react';
 import {
   Image,
@@ -330,14 +331,14 @@ const s = StyleSheet.create({
     minHeight: 88,
   },
   thumbnail: { width: 85, height: 85, borderRadius: 5 },
-  rowTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    letterSpacing: -0.52,
-    color: '#121313',
+  rowTitle: textStyle.heading,
+  byline: {
+    fontSize: 14,
+    color: colors.muted,
+    letterSpacing: -0.2,
+    marginTop: 8,
   },
-  byline: { fontSize: 14, color: '#6A6F70', letterSpacing: -0.2, marginTop: 8 },
-  cover: { backgroundColor: '#F5F6F6', overflow: 'hidden' },
+  cover: { backgroundColor: colors.subtle, overflow: 'hidden' },
   photo: { width: '100%', height: '100%' },
   excerpt: {
     flex: 1,
@@ -347,7 +348,7 @@ const s = StyleSheet.create({
   },
   ordinal: { color: '#626869', fontVariant: ['tabular-nums'], fontSize: 14 },
   place: {
-    color: '#121313',
+    color: colors.ink,
     fontSize: 29,
     letterSpacing: -0.86,
     fontWeight: '600',
@@ -373,9 +374,9 @@ const s = StyleSheet.create({
     width: '50%',
     height: 1.2,
     position: 'absolute',
-    backgroundColor: '#D5D8D9',
+    backgroundColor: colors.line,
   },
-  traced: { backgroundColor: '#121313' },
+  traced: { backgroundColor: colors.ink },
   halo: {
     width: 16,
     height: 16,
@@ -389,16 +390,16 @@ const s = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: '#121313',
+    backgroundColor: colors.ink,
   },
   stopName: {
     fontSize: 14,
     letterSpacing: -0.36,
     textAlign: 'center',
-    color: '#697071',
+    color: colors.muted,
     paddingHorizontal: 6,
   },
-  chosen: { fontWeight: '600', color: '#121313' },
+  chosen: { fontWeight: '600', color: colors.ink },
   read: { alignItems: 'center', padding: 15 },
   timeline: { paddingBottom: 26 },
   description: {
@@ -418,7 +419,7 @@ const s = StyleSheet.create({
     letterSpacing: -0.4,
   },
   spine: { width: 18, marginRight: 16, alignItems: 'center', paddingTop: 13 },
-  vertical: { position: 'absolute', width: 1, backgroundColor: '#D5D8D9' },
+  vertical: { position: 'absolute', width: 1, backgroundColor: colors.line },
   entryHeading: {
     minHeight: 44,
     flexDirection: 'row',
@@ -426,7 +427,7 @@ const s = StyleSheet.create({
     gap: 6,
   },
   name: {
-    color: '#121313',
+    color: colors.ink,
     fontSize: 17.5,
     letterSpacing: -0.4,
     fontWeight: '500',

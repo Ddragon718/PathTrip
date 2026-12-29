@@ -1,3 +1,4 @@
+import { colors } from '../lib/appearance';
 import { useMemo, useRef, useState, type ComponentProps } from 'react';
 import { Linking, Modal, Platform, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -118,7 +119,7 @@ function FullMap({ close, ...props }: Props & { close: () => void }) {
           style={s.close}
           onPress={close}
         >
-          <Ionicons name="close" size={25} color="#173E35" />
+          <Ionicons name="close" size={25} color={colors.ink} />
         </Pressable>
       </View>
       {!!props.paths?.length && (
@@ -134,7 +135,7 @@ function FullMap({ close, ...props }: Props & { close: () => void }) {
   );
 }
 const s = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#FFFDF9' },
+  page: { flex: 1, backgroundColor: colors.paper },
   row: {
     position: 'absolute',
     flexDirection: 'row',
@@ -142,8 +143,8 @@ const s = StyleSheet.create({
     justifyContent: 'space-between',
   },
   label: {
-    color: '#FFFDF9',
-    backgroundColor: '#173E35',
+    color: colors.paper,
+    backgroundColor: colors.ink,
     fontWeight: '700',
     paddingVertical: 12,
     paddingHorizontal: 17,
@@ -156,8 +157,8 @@ const s = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: '#FFFDF9',
-    shadowColor: '#173E35',
+    backgroundColor: colors.paper,
+    shadowColor: colors.ink,
     shadowOpacity: 0.22,
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },
@@ -169,6 +170,6 @@ const s = StyleSheet.create({
     fontSize: 12,
     textAlign: 'right',
     textDecorationLine: 'underline',
-    color: '#35584C',
+    color: colors.text,
   },
 });

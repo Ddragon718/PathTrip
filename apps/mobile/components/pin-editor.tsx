@@ -1,3 +1,4 @@
+import { colors, field } from '../lib/appearance';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { discoveryCategories, type Place } from '@pathtrip/api-client';
 import {
@@ -24,9 +25,9 @@ export function PinButton({ onPress }: { onPress: () => void }) {
         onPress();
       }}
     >
-      <Ionicons name="location-outline" size={21} color="#173E35" />
+      <Ionicons name="location-outline" size={21} color={colors.ink} />
       <Text style={s.label}>지도에 핀 찍기</Text>
-      <Ionicons name="chevron-forward" size={16} color="#173E35" />
+      <Ionicons name="chevron-forward" size={16} color={colors.ink} />
     </Pressable>
   );
 }
@@ -187,7 +188,7 @@ export function PinFooter({ pin: p }: { pin: MapPinState }) {
           else void p.confirm();
         }}
       >
-        <Text style={[s.cta, p.disabled && { color: '#52665C' }]}>
+        <Text style={[s.cta, p.disabled && { color: colors.text }]}>
           {p.action}
         </Text>
       </Pressable>
@@ -199,29 +200,19 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#EBF1EB',
+    backgroundColor: colors.subtle,
     borderRadius: 15,
     minHeight: 50,
     gap: 8,
     marginBottom: 14,
   },
-  map: { borderRadius: 18, overflow: 'hidden', backgroundColor: '#F4F1EB' },
+  map: { borderRadius: 9, overflow: 'hidden', backgroundColor: colors.subtle },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   fields: { gap: 10 },
   link: { minHeight: 44, justifyContent: 'center' },
-  label: { color: '#173E35', fontWeight: '700', fontSize: 14 },
-  help: { color: '#53685E', fontSize: 13, lineHeight: 19 },
-  field: {
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#DADDD5',
-    minHeight: 50,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    color: '#173E35',
-    fontSize: 16,
-  },
+  label: { color: colors.ink, fontWeight: '700', fontSize: 14 },
+  help: { color: colors.text, fontSize: 13, lineHeight: 19 },
+  field: { ...field, paddingVertical: 12 },
   note: {
     minHeight: 120,
     maxHeight: 250,
@@ -240,10 +231,14 @@ const s = StyleSheet.create({
     minHeight: 44,
     flexGrow: 1,
     paddingHorizontal: 9,
-    borderRadius: 24,
-    backgroundColor: '#F4F1EB',
+    borderRadius: 10,
+    backgroundColor: colors.subtle,
   },
-  active: { backgroundColor: '#D7EA8A' },
+  active: {
+    backgroundColor: colors.selected,
+    borderColor: colors.ink,
+    borderWidth: 1,
+  },
   warning: {
     fontSize: 13,
     lineHeight: 20,
@@ -257,17 +252,17 @@ const s = StyleSheet.create({
     paddingBottom: 12,
     paddingTop: 10,
     gap: 8,
-    borderTopColor: '#EFECE6',
+    borderTopColor: colors.line,
     borderTopWidth: 1,
   },
-  error: { color: '#A43B27', fontSize: 14 },
+  error: { color: colors.danger, fontSize: 14 },
   submit: {
     minHeight: 54,
     justifyContent: 'center',
     alignItems: 'center',
-    borderRadius: 28,
-    backgroundColor: '#173E35',
+    borderRadius: 12,
+    backgroundColor: colors.ink,
   },
-  inactive: { backgroundColor: '#EBF1EB' },
-  cta: { fontSize: 16, fontWeight: '800', color: '#fff' },
+  inactive: { backgroundColor: colors.subtle },
+  cta: { fontSize: 16, fontWeight: '700', color: '#fff' },
 });
