@@ -11,10 +11,16 @@ import {
 } from '../../../shared/routeDisplay';
 import {
   useAppSession,
+  loadHomeTrips,
   restoreTitle,
   restoreHint,
   offlineLogoutHint,
 } from '../../../shared/useAppSession';
+import {
+  useTripManager,
+  deletionWarning,
+  type TripManager,
+} from '../../../shared/use-trip-manager';
 import { useAuthForm, passwordHint } from '../../../shared/useAuthForm';
 import {
   archiveTitle,
@@ -237,8 +243,7 @@ export function PathTripApp() {
     [isDemo, user, trips]
   );
   const loadTrips = useCallback(async () => {
-    const result = await api.listTrips();
-    setTrips(result.items);
+    setTrips(await loadHomeTrips(api));
   }, []);
 
   const resetAccount = useCallback(() => {
@@ -428,6 +433,12 @@ export function PathTripApp() {
               setRetryTrip(null);
             }}
             onOpenTrip={openTrip}
+            onRemoved={(id, message) => {
+              setTrips((current) => current.filter((trip) => trip.id !== id));
+              setSelectedTrip((trip) => (trip?.id === id ? null : trip));
+              setRetryTrip(null);
+              setNotice(message);
+            }}
             onCreator={() => setScreen('creator')}
             onCreate={openCreate}
             onLogout={logOut}
@@ -902,6 +913,7 @@ function Dashboard({
   onDismissNotice,
   onRetry,
   onOpenTrip,
+  onRemoved,
   onCreator,
   onLogout,
   onCreate,
@@ -914,74 +926,97 @@ function Dashboard({
   onDismissNotice: () => void;
   onRetry?: () => void;
   onOpenTrip: (trip: Trip) => void;
+  onRemoved: (id: number, message: string) => void;
   onCreator: () => void;
   onLogout: () => void;
   onCreate: () => void;
 }) {
+  const manager = useTripManager(api, isDemo, (id, message) => {
+    onRemoved(id, message);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  });
+  function manage(enabled: boolean) {
+    onDismissNotice();
+    manager.setManaging(enabled);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
   const nearestTrip = trips[0];
   return (
     <main className="app-background">
-      <AppHeader isDemo={isDemo} onLogout={onLogout} />
+      <AppHeader isDemo={isDemo} onLogout={onLogout}>
+        {trips.length > 0 && (
+          <button
+            className="manage-trips"
+            disabled={isBusy}
+            onClick={() => manage(!manager.managing)}
+          >
+            {manager.managing ? '완료' : '여행 관리'}
+          </button>
+        )}
+      </AppHeader>
       <section className="dashboard page-shell">
         {notice && (
           <Notice text={notice} onClose={onDismissNotice} onRetry={onRetry} />
         )}
-        <div className="dashboard-heading">
-          <div>
-            <span className="eyebrow">나의 여행 서랍</span>
-            <h1>
-              {user?.nickname ?? '여행자'}님,
-              <br />
-              어디로 떠나볼까요?
-            </h1>
-          </div>
-        </div>
+        {!manager.managing && (
+          <>
+            <div className="dashboard-heading">
+              <div>
+                <span className="eyebrow">나의 여행 서랍</span>
+                <h1>
+                  {user?.nickname ?? '여행자'}님,
+                  <br />
+                  어디로 떠나볼까요?
+                </h1>
+              </div>
+            </div>
 
-        {nearestTrip && (
-          <button
-            className="next-trip-card"
-            onClick={() => onOpenTrip(nearestTrip)}
-            disabled={isBusy}
-          >
-            <div className="next-trip-copy">
-              <span className="trip-status">
-                <i /> 다음 여행 · D-
-                {Math.max(
-                  0,
-                  Math.ceil(
-                    (new Date(
-                      `${nearestTrip.startDate}T00:00:00+09:00`
-                    ).getTime() -
-                      Date.now()) /
-                      86_400_000
-                  )
-                )}
-              </span>
-              <h2>{nearestTrip.title}</h2>
-              <p>
-                <PinIcon /> {nearestTrip.region}
-                <span />
-                <CalendarIcon /> {formatDate(nearestTrip.startDate)} —{' '}
-                {formatDate(nearestTrip.endDate)}
-              </p>
-              <span className="text-link">
-                계획 이어가기 <ArrowIcon />
-              </span>
-            </div>
-            <div className="next-trip-art" aria-hidden="true">
-              <span className="art-sun" />
-              <span className="art-island" />
-              <span className="art-route">
-                <i />
-                <i />
-                <i />
-              </span>
-            </div>
-          </button>
+            {nearestTrip && (
+              <button
+                className="next-trip-card"
+                onClick={() => onOpenTrip(nearestTrip)}
+                disabled={isBusy}
+              >
+                <div className="next-trip-copy">
+                  <span className="trip-status">
+                    <i /> 다음 여행 · D-
+                    {Math.max(
+                      0,
+                      Math.ceil(
+                        (new Date(
+                          `${nearestTrip.startDate}T00:00:00+09:00`
+                        ).getTime() -
+                          Date.now()) /
+                          86_400_000
+                      )
+                    )}
+                  </span>
+                  <h2>{nearestTrip.title}</h2>
+                  <p>
+                    <PinIcon /> {nearestTrip.region}
+                    <span />
+                    <CalendarIcon /> {formatDate(nearestTrip.startDate)} —{' '}
+                    {formatDate(nearestTrip.endDate)}
+                  </p>
+                  <span className="text-link">
+                    계획 이어가기 <ArrowIcon />
+                  </span>
+                </div>
+                <div className="next-trip-art" aria-hidden="true">
+                  <span className="art-sun" />
+                  <span className="art-island" />
+                  <span className="art-route">
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                </div>
+              </button>
+            )}
+          </>
         )}
-
         <div className="list-heading">
-          <h2>모든 여행</h2>
+          {manager.managing ? <h1>여행 관리</h1> : <h2>모든 여행</h2>}
           <span>{trips.length}개의 여행</span>
         </div>
         {trips.length === 0 ? (
@@ -1002,6 +1037,7 @@ function Dashboard({
                 key={trip.id}
                 trip={trip}
                 index={index}
+                onRemove={manager.managing ? () => manager.select(trip) : null}
                 onClick={() => onOpenTrip(trip)}
               />
             ))}
@@ -1010,11 +1046,21 @@ function Dashboard({
       </section>
       <TravelNav
         current="home"
-        onHome={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-        onCreate={onCreate}
+        onHome={() =>
+          manager.managing
+            ? manage(false)
+            : window.scrollTo({ top: 0, behavior: 'smooth' })
+        }
+        onCreate={() => {
+          manager.setManaging(false);
+          onCreate();
+        }}
         onCreator={onCreator}
         busy={isBusy}
       />
+      {manager.candidate && (
+        <DeleteTripDialog trip={manager.candidate} manager={manager} />
+      )}
     </main>
   );
 }
@@ -1022,9 +1068,11 @@ function Dashboard({
 function AppHeader({
   isDemo,
   onLogout,
+  children,
 }: {
   isDemo: boolean;
   onLogout: () => void;
+  children?: ReactNode;
 }) {
   return (
     <header className="app-header">
@@ -1032,6 +1080,7 @@ function AppHeader({
         <Logo compact />
         <div className="app-header-actions">
           {isDemo && <span className="demo-badge">미리보기</span>}
+          {children}
           <button
             className="icon-button"
             onClick={onLogout}
@@ -1049,14 +1098,16 @@ function TripCard({
   trip,
   index,
   onClick,
+  onRemove,
 }: {
   trip: Trip;
   index: number;
   onClick: () => void;
+  onRemove: (() => void) | null;
 }) {
   const palettes = ['orange', 'blue', 'rose', 'green'];
-  return (
-    <button className="trip-card" onClick={onClick}>
+  const contents = (
+    <>
       <span className={`trip-thumbnail ${palettes[index % palettes.length]}`}>
         <span className="thumbnail-sun" />
         <span className="thumbnail-land" />
@@ -1069,8 +1120,73 @@ function TripCard({
         <b>{trip.title}</b>
         <span>{formatDate(trip.startDate)}부터</span>
       </span>
+    </>
+  );
+  if (onRemove)
+    return (
+      <article className="trip-card managing">
+        {contents}
+        <button
+          className="remove-trip"
+          aria-haspopup="dialog"
+          aria-label={`${trip.title} 여행 삭제`}
+          onClick={onRemove}
+        >
+          <TrashIcon /> 삭제
+        </button>
+      </article>
+    );
+  return (
+    <button className="trip-card" onClick={onClick}>
+      {contents}
       <ArrowIcon className="trip-card-arrow" />
     </button>
+  );
+}
+
+function DeleteTripDialog({
+  trip,
+  manager,
+}: {
+  trip: Trip;
+  manager: TripManager;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const el = dialog.current!;
+    el.showModal();
+    return () => el.close();
+  }, []);
+  const cancel = () => manager.select(null);
+  return (
+    <dialog
+      ref={dialog}
+      className="delete-trip-dialog"
+      aria-labelledby="delete-trip-title"
+      aria-describedby="delete-trip-info"
+      onCancel={(event) => {
+        event.preventDefault();
+        cancel();
+      }}
+    >
+      <h2 id="delete-trip-title">여행을 삭제할까요?</h2>
+      <div id="delete-trip-info">
+        <strong>{trip.title}</strong>
+        <small>
+          {trip.region} · {trip.startDate} – {trip.endDate}
+        </small>
+        <p>{deletionWarning}</p>
+      </div>
+      {manager.error && <p role="alert">{manager.error}</p>}
+      <footer>
+        <button disabled={manager.pending} onClick={cancel}>
+          취소
+        </button>
+        <button disabled={manager.pending} onClick={manager.confirm}>
+          {manager.pending ? '삭제 중…' : '여행 삭제'}
+        </button>
+      </footer>
+    </dialog>
   );
 }
 

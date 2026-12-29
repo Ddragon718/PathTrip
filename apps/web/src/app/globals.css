@@ -1382,7 +1382,7 @@ svg {
     transform 0.2s,
     box-shadow 0.2s;
 }
-.trip-card:hover {
+button.trip-card:hover {
   transform: translateY(-4px);
   box-shadow: 0 16px 42px rgba(23, 62, 53, 0.1);
 }
@@ -1431,7 +1431,8 @@ svg {
   text-shadow: 0 1px 8px rgba(0, 0, 0, 0.18);
 }
 .trip-card-body {
-  padding: 20px 22px;
+  padding: 20px 46px 20px 22px;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
 }
@@ -1456,6 +1457,93 @@ svg {
   bottom: 23px;
   width: 16px;
   opacity: 0.55;
+}
+.manage-trips,
+.remove-trip {
+  border: 0;
+  background: transparent;
+  min-height: 44px;
+  min-width: 44px;
+  cursor: pointer;
+  color: var(--forest);
+  font-size: 0.94rem;
+  font-weight: 700;
+}
+.list-heading h1 {
+  margin: 0;
+  font-size: 1.75rem;
+}
+.trip-card.managing {
+  cursor: default;
+}
+.managing .trip-card-body {
+  padding-right: 88px;
+}
+.remove-trip {
+  position: absolute;
+  bottom: 16px;
+  right: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #a7402c;
+}
+.delete-trip-dialog {
+  width: min(420px, calc(100% - 32px));
+  max-height: 90dvh;
+  border: none;
+  border-radius: 24px;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 26px;
+  overflow-wrap: anywhere;
+}
+.delete-trip-dialog::backdrop {
+  background: rgba(10, 32, 26, 0.45);
+}
+.delete-trip-dialog h2 {
+  margin: 0 0 20px;
+  font-size: 1.38rem;
+}
+.delete-trip-dialog strong {
+  font-size: 1.12rem;
+}
+.delete-trip-dialog small {
+  display: block;
+  margin-top: 5px;
+  color: #546760;
+}
+.delete-trip-dialog p {
+  font-size: 0.94rem;
+  line-height: 1.55;
+  margin: 18px 0 0;
+}
+.delete-trip-dialog [role='alert'] {
+  color: #a7402c;
+}
+.delete-trip-dialog footer {
+  display: flex;
+  gap: 10px;
+  margin-top: 22px;
+}
+.delete-trip-dialog button {
+  flex: 1;
+  min-height: 52px;
+  border: none;
+  border-radius: 18px;
+  font-weight: 700;
+  color: var(--forest);
+  background: #eaf0eb;
+  cursor: pointer;
+}
+.delete-trip-dialog button:last-child {
+  flex: 1.5;
+  background: #b34b31;
+  color: white;
+}
+.delete-trip-dialog button:disabled {
+  cursor: wait;
+  opacity: 0.7;
 }
 .empty-state {
   min-height: 320px;

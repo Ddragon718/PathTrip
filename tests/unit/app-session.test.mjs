@@ -56,7 +56,7 @@ function mount(t, overrides = {}, preview = false) {
   const api = {
     restoreSession: t.mock.fn(async () => true),
     me: async () => 'user',
-    listTrips: async () => ({ items: ['trip'] }),
+    listTrips: async () => ({ items: ['trip'], meta: { totalPages: 1 } }),
     onSessionExpired(fn) {
       expire = fn;
       return () => {
@@ -93,7 +93,7 @@ test('여행 조회 실패 후 로그인 정보를 지우지 않고 연결이 �
   const app = mount(t, {
     async listTrips() {
       if (offline) throw new Error('network');
-      return { items: ['trip'] };
+      return { items: ['trip'], meta: { totalPages: 1 } };
     },
     async resumeSession() {
       throw new Error('offline');
@@ -106,12 +106,36 @@ test('여행 조회 실패 후 로그인 정보를 지우지 않고 연결이 �
   assert.equal(app.render().phase, 'checking');
   app.attempt();
   await setImmediate();
-  assert.deepEqual([...app.ready.mock.calls[0].arguments], ['user', ['trip']]);
+  const [user, trips] = app.ready.mock.calls[0].arguments;
+  assert.equal(user, 'user');
+  assert.deepEqual([...trips], ['trip']);
   app.render().resume();
   await setImmediate();
   assert.equal(app.render().phase, 'ready');
   assert.equal(app.api.logout.mock.callCount(), 0);
   assert.equal(app.expired.mock.callCount(), 0);
+});
+
+test('홈에서 마지막 페이지의 여행까지 관리하고 페이지가 겹쳐도 중복하지 않는다', async (t) => {
+  const calls = [];
+  const app = mount(t, {
+    async listTrips(page, limit, signal) {
+      calls.push([page, limit, signal.aborted]);
+      return {
+        items: [{ id: page }, { id: page + 1 }],
+        meta: { totalPages: 2 },
+      };
+    },
+  });
+  await setImmediate();
+  assert.deepEqual(calls, [
+    [1, 100, false],
+    [2, 100, false],
+  ]);
+  assert.deepEqual(
+    Array.from(app.ready.mock.calls[0].arguments[1], (trip) => trip.id),
+    [1, 2, 3]
+  );
 });
 
 test('세션 만료 통지를 받으면 늦게 도착한 내 정보로 로그인 화면을 덮지 않는다', async (t) => {
@@ -133,7 +157,7 @@ test('복원 시간이 초과되면 재시도 화면에서 로그아웃할 수 �
   app.timeout();
   assert.equal(app.render().phase, 'retry');
   await app.render().logout();
-  trips.resolve({ items: ['previous trip'] });
+  trips.resolve({ items: ['previous trip'], meta: { totalPages: 1 } });
   await setImmediate();
   assert.equal(app.api.logout.mock.callCount(), 1);
   assert.equal(app.render().phase, 'ready');

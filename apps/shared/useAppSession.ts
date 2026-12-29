@@ -7,6 +7,20 @@ export const restoreHint =
 export const offlineLogoutHint =
   '이 기기에서 로그아웃했어요. 서버에 연결되지 않아 서버의 세션 종료는 확인하지 못했어요.';
 
+// Home must include every trip, even when the first page is full of past ones.
+export async function loadHomeTrips(
+  api: Pick<PathTripClient, 'listTrips'>,
+  signal?: AbortSignal
+): Promise<Trip[]> {
+  const trips = new Map<number, Trip>();
+  for (let page = 1; ; page++) {
+    const { items, meta } = await api.listTrips(page, 100, signal);
+    for (const trip of items) trips.set(trip.id, trip);
+    if (page >= meta.totalPages || !items.length || signal?.aborted) break;
+  }
+  return Array.from(trips.values());
+}
+
 export function useAppSession(
   api: PathTripClient,
   preview: boolean,
@@ -43,10 +57,10 @@ export function useAppSession(
         if (saved) {
           const [user, trips] = await Promise.all([
             api.me(signal),
-            api.listTrips(1, 20, signal),
+            loadHomeTrips(api, signal),
           ]);
           if (signal.aborted) return;
-          onReady(user, trips.items);
+          onReady(user, trips);
         }
         setPhase('ready');
       } catch {

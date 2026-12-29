@@ -118,7 +118,18 @@ test('내 동선만 명시적으로 공개하고 두 회원의 피드, 팔로우
       (await reader.creatorPosts(id)).items[0].stops,
       order.map((s) => s.name)
     );
+    await assert.rejects(reader.deleteTrip(tripId), { status: 403 });
+    assert.equal((await api.getTrip(tripId)).id, tripId);
     await api.deleteTrip(tripId);
+    assert.equal((await api.listTrips()).meta.total, 0);
+    await assert.rejects(api.getTrip(tripId), {
+      status: 404,
+      code: 'TRIP_NOT_FOUND',
+    });
+    await assert.rejects(api.deleteTrip(tripId), {
+      status: 404,
+      code: 'TRIP_NOT_FOUND',
+    });
     assert.equal((await reader.creatorPosts(id)).meta.total, 0);
     assert.equal((await reader.creatorProfile(id)).postCount, 0);
   }));

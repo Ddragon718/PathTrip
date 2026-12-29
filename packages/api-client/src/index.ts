@@ -599,8 +599,11 @@ export const createPathTripClient = ({
         method: 'PATCH',
         body: JSON.stringify(input),
       }),
-    deleteTrip: (tripId: number) =>
-      request<void>(`/api/v1/trips/${tripId}`, { method: 'DELETE' }),
+    deleteTrip: (tripId: number, signal?: AbortSignal) =>
+      request<void>(`/api/v1/trips/${tripId}`, {
+        method: 'DELETE',
+        ...(signal ? { signal } : {}),
+      }),
     listPlaces: (tripId: number) =>
       request<Place[]>(`/api/v1/trips/${tripId}/places`),
     createPlace: (tripId: number, input: CreatePlaceInput) =>

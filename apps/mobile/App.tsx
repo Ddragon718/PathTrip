@@ -33,10 +33,16 @@ import { TravelBack } from './components/MyPage';
 import { archiveTitle, archiveDescription } from '../shared/travelArchive';
 import {
   useAppSession,
+  loadHomeTrips,
   restoreTitle,
   restoreHint,
   offlineLogoutHint,
 } from '../shared/useAppSession';
+import {
+  useTripManager,
+  deletionWarning,
+  type TripManager,
+} from '../shared/use-trip-manager';
 import { useAuthForm, passwordHint } from '../shared/useAuthForm';
 import DateTimePicker from './components/AppDatePicker';
 import { PlaceScroll } from './components/place-scroll';
@@ -258,8 +264,7 @@ function AppContent({ preview = false }: { preview?: boolean }) {
   );
   const opening = useRef(false);
   const loadTrips = useCallback(async () => {
-    const result = await api.listTrips();
-    setTrips(result.items);
+    setTrips(await loadHomeTrips(api));
   }, []);
 
   const resetAccount = useCallback(() => {
@@ -421,6 +426,12 @@ function AppContent({ preview = false }: { preview?: boolean }) {
       message={message}
       onDismissMessage={() => setMessage(null)}
       onOpenTrip={openTrip}
+      onRemoved={(id, notice) => {
+        setTrips((current) => current.filter((trip) => trip.id !== id));
+        setSelectedTrip((trip) => (trip?.id === id ? null : trip));
+        setMessage(notice);
+        successTap();
+      }}
       onCreator={() => setScreen('creator')}
       onCreate={() => setShowCreate(true)}
     />
@@ -770,6 +781,7 @@ function HomeScreen({
   message,
   onDismissMessage,
   onOpenTrip,
+  onRemoved,
   onCreator,
   onCreate,
 }: {
@@ -780,14 +792,37 @@ function HomeScreen({
   message: string | null;
   onDismissMessage: () => void;
   onOpenTrip: (trip: Trip) => void;
+  onRemoved: (id: number, message: string) => void;
   onCreator: () => void;
   onCreate: () => void;
 }) {
   const list = useRef<ScrollView>(null);
+  const manager = useTripManager(api, isDemo, (id, notice) => {
+    list.current?.scrollTo({ y: 0, animated: false });
+    onRemoved(id, notice);
+  });
+  function manage(enabled: boolean) {
+    manager.setManaging(enabled);
+    onDismissMessage();
+    list.current?.scrollTo({ y: 0, animated: false });
+  }
   return (
     <SafeAreaView style={styles.homeScreen}>
       <StatusBar barStyle="dark-content" />
-      <Header user={user} isDemo={isDemo} />
+      <Header user={user} isDemo={isDemo}>
+        {trips.length > 0 && (
+          <Pressable
+            accessibilityRole="button"
+            style={styles.manageTrips}
+            disabled={loading}
+            onPress={() => manage(!manager.managing)}
+          >
+            <Text style={styles.manageTripsLabel}>
+              {manager.managing ? '완료' : '여행 관리'}
+            </Text>
+          </Pressable>
+        )}
+      </Header>
       <ScrollView
         ref={list}
         style={styles.screen}
@@ -795,15 +830,21 @@ function HomeScreen({
         showsVerticalScrollIndicator={false}
       >
         {message && <Notice text={message} onClose={onDismissMessage} />}
-        <Text style={styles.kicker}>MY TRAVEL DRAWER</Text>
-        <Text style={styles.pageTitle}>
-          {user?.nickname ?? '여행자'}님,{`\n`}어디로 떠나볼까요?
-        </Text>
-        {trips[0] && (
-          <HeroTrip trip={trips[0]} onPress={() => onOpenTrip(trips[0]!)} />
+        {!manager.managing && (
+          <>
+            <Text style={styles.kicker}>MY TRAVEL DRAWER</Text>
+            <Text style={styles.pageTitle}>
+              {user?.nickname ?? '여행자'}님,{`\n`}어디로 떠나볼까요?
+            </Text>
+            {trips[0] && (
+              <HeroTrip trip={trips[0]} onPress={() => onOpenTrip(trips[0]!)} />
+            )}
+          </>
         )}
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>모든 여행</Text>
+          <Text style={styles.sectionTitle}>
+            {manager.managing ? '여행 관리' : '모든 여행'}
+          </Text>
           <Text style={styles.sectionCount}>{trips.length}개</Text>
         </View>
         {trips.length === 0 ? (
@@ -820,6 +861,7 @@ function HomeScreen({
               key={trip.id}
               trip={trip}
               index={index}
+              onRemove={manager.managing ? () => manager.select(trip) : null}
               onPress={() => onOpenTrip(trip)}
             />
           ))
@@ -828,11 +870,24 @@ function HomeScreen({
       </ScrollView>
       <TravelNav
         current="home"
-        onHome={() => list.current?.scrollTo({ y: 0, animated: true })}
-        onCreate={onCreate}
-        onCreator={onCreator}
+        onHome={() =>
+          manager.managing
+            ? manage(false)
+            : list.current?.scrollTo({ y: 0, animated: true })
+        }
+        onCreate={() => {
+          manager.setManaging(false);
+          onCreate();
+        }}
+        onCreator={() => {
+          manager.setManaging(false);
+          onCreator();
+        }}
         busy={loading}
       />
+      {manager.candidate && (
+        <DeleteTripSheet trip={manager.candidate} manager={manager} />
+      )}
       {loading && (
         <View style={styles.busyOverlay}>
           <ActivityIndicator color={palette.orange} />
@@ -842,7 +897,15 @@ function HomeScreen({
   );
 }
 
-function Header({ user, isDemo }: { user: User | null; isDemo: boolean }) {
+function Header({
+  user,
+  isDemo,
+  children,
+}: {
+  user: User | null;
+  isDemo: boolean;
+  children: ReactNode;
+}) {
   return (
     <View style={styles.header}>
       <Brand />
@@ -851,6 +914,7 @@ function Header({ user, isDemo }: { user: User | null; isDemo: boolean }) {
         {!isDemo && user?.role === 'ADMIN' && (
           <Text style={styles.previewBadge}>관리자</Text>
         )}
+        {children}
       </View>
     </View>
   );
@@ -895,19 +959,16 @@ function TripListCard({
   trip,
   index,
   onPress,
+  onRemove,
 }: {
   trip: Trip;
   index: number;
   onPress: () => void;
+  onRemove: (() => void) | null;
 }) {
   const colors = ['#E9C5A5', '#BAD7DC', '#EBC2B6', '#B8CDBC'];
-  return (
-    <Pressable
-      style={styles.tripListCard}
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`${trip.title}, ${trip.region} 여행 열기`}
-    >
+  const contents = (
+    <>
       <View
         style={[
           styles.tripThumb,
@@ -915,19 +976,113 @@ function TripListCard({
         ]}
       >
         <View style={styles.tripThumbSun} />
-        <Text style={styles.tripThumbRegion}>{trip.region}</Text>
+        <Text numberOfLines={2} style={styles.tripThumbRegion}>
+          {trip.region}
+        </Text>
       </View>
       <View style={styles.tripListCopy}>
         <Text style={styles.tripNights}>
           {days(trip) - 1}박 {days(trip)}일
         </Text>
-        <Text style={styles.tripListTitle}>{trip.title}</Text>
+        <Text numberOfLines={2} style={styles.tripListTitle}>
+          {trip.title}
+        </Text>
         <Text style={styles.tripListDate}>
           {formatDate(trip.startDate)}부터
         </Text>
       </View>
+    </>
+  );
+  if (onRemove)
+    return (
+      <View style={styles.tripListCard}>
+        {contents}
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={0}
+          style={styles.deleteTrip}
+          accessibilityLabel={`${trip.title} 여행 삭제`}
+          onPress={onRemove}
+        >
+          <Ionicons name="trash-outline" size={18} color={palette.danger} />
+          <Text style={styles.deleteTripLabel}>삭제</Text>
+        </Pressable>
+      </View>
+    );
+  return (
+    <Pressable
+      style={styles.tripListCard}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${trip.title}, ${trip.region} 여행 열기`}
+    >
+      {contents}
       <Text style={styles.chevron}>›</Text>
     </Pressable>
+  );
+}
+
+function DeleteTripSheet({
+  trip,
+  manager,
+}: {
+  trip: Trip;
+  manager: TripManager;
+}) {
+  const cancel = () => manager.select(null);
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={cancel}>
+      <View style={styles.removeBackdrop}>
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          accessible={false}
+          onPress={cancel}
+        />
+        <SafeAreaView
+          edges={['bottom']}
+          style={styles.removeSheet}
+          accessibilityViewIsModal
+        >
+          <ScrollView bounces={false} style={{ flexGrow: 0 }}>
+            <Text style={styles.sectionTitle} accessibilityRole="header">
+              여행을 삭제할까요?
+            </Text>
+            <Text style={styles.removeName}>{trip.title}</Text>
+            <Text style={styles.removeMeta}>
+              {trip.region} · {trip.startDate} – {trip.endDate}
+            </Text>
+            <Text style={styles.removeWarning}>{deletionWarning}</Text>
+            {manager.error && (
+              <Text accessibilityRole="alert" style={styles.removeError}>
+                {manager.error}
+              </Text>
+            )}
+          </ScrollView>
+          <View style={styles.removeButtons}>
+            <Pressable
+              accessibilityRole="button"
+              disabled={manager.pending}
+              onPress={cancel}
+              hitSlop={0}
+              style={styles.removeAction}
+            >
+              <Text style={styles.manageTripsLabel}>취소</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              disabled={manager.pending}
+              onPress={manager.confirm}
+              hitSlop={0}
+              style={[styles.removeAction, styles.removeConfirm]}
+            >
+              <Text style={styles.primaryButtonText}>
+                {manager.pending ? '삭제 중…' : '여행 삭제'}
+              </Text>
+            </Pressable>
+          </View>
+        </SafeAreaView>
+      </View>
+    </Modal>
   );
 }
 
@@ -2281,6 +2436,63 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  manageTrips: {
+    minHeight: 44,
+    minWidth: 48,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  manageTripsLabel: { color: palette.forest, fontSize: 15, fontWeight: '700' },
+  deleteTrip: {
+    minHeight: 46,
+    paddingHorizontal: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  deleteTripLabel: { fontSize: 14, fontWeight: '700', color: palette.danger },
+  removeBackdrop: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(10,32,26,0.45)',
+  },
+  removeSheet: {
+    maxHeight: '90%',
+    backgroundColor: palette.paper,
+    padding: 24,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+  },
+  removeName: {
+    marginTop: 20,
+    fontSize: 18,
+    fontWeight: '800',
+    color: palette.ink,
+  },
+  removeMeta: { marginTop: 5, fontSize: 13, color: '#546760' },
+  removeWarning: {
+    marginTop: 18,
+    fontSize: 15,
+    lineHeight: 23,
+    color: palette.ink,
+  },
+  removeError: {
+    marginTop: 12,
+    fontSize: 14,
+    lineHeight: 20,
+    color: palette.danger,
+  },
+  removeButtons: { marginTop: 22, gap: 10, flexDirection: 'row' },
+  removeAction: {
+    minHeight: 52,
+    flex: 1,
+    padding: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 18,
+    backgroundColor: '#EAF0EB',
+  },
+  removeConfirm: { flex: 1.5, backgroundColor: palette.danger },
   previewBadge: {
     color: palette.orange,
     fontSize: 9,
@@ -2382,7 +2594,7 @@ const styles = StyleSheet.create({
   },
   sectionCount: { color: palette.muted, fontSize: 10 },
   tripListCard: {
-    height: 113,
+    minHeight: 113,
     marginBottom: 12,
     padding: 10,
     borderRadius: 17,
@@ -2433,7 +2645,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     backgroundColor: '#FFF3DC',
   },
-  noticeText: { color: '#785627', fontSize: 10, fontWeight: '700' },
+  noticeText: { color: '#785627', flex: 1, fontSize: 13, fontWeight: '700' },
   noticeClose: { color: '#785627', fontSize: 20 },
   empty: {
     minHeight: 260,
