@@ -1424,3 +1424,10 @@ Query: `region`(1–100자, 필수), `category`(TOURIST_SPOT/RESTAURANT/CAFE/PHO
 - 게시할 제목은 1~80자, 설명은 1~1,500자입니다. 서버가 본인의 국내 여행에서 확인한 지역·장소명 2~500개만 복사합니다. routeId를 지정하면 해당 여행에 저장한 동선 순서, 생략하면 현재 담은 순서와 일치해야 합니다. 삭제된 장소나 Google 참조는 새로 게시할 수 없습니다. 게시 후 장소를 수정해도 게시한 이름은 유지됩니다. 여행 삭제 시 게시물도 목록에서 숨깁니다.
 - 잘못된 입력이나 자기 팔로우는 400 `INVALID_INPUT`, 미인증은 401 `UNAUTHORIZED`, 참여하지 않은 상대는 404 `USER_NOT_FOUND`, 타인·해외·삭제된 여행은 404 `TRIP_NOT_FOUND`, 타인·삭제된 글 변경은 404 `NOT_FOUND`, 미리 확인한 지역·이름·순서와 실제 동선이 다르면 409 `PLACE_ORDER_CHANGED`를 반환합니다.
 - 마이그레이션과 빌드 후 `ALLOW_LOCAL_DB_TESTS=true node --test tests/integration/creators.test.mjs`로 두 임시 회원의 동선 공개 범위·팔로우·소유권을 검증합니다.
+
+### 지도에서 직접 찍은 핀
+
+- 로그인한 회원은 `POST /api/v1/maps/reverse` 본문에 `latitude`, `longitude`를 숫자로 보냅니다. [카카오 좌표→주소 변환](https://developers.kakao.com/docs/ko/local/dev-guide#coord-to-address)은 기존 KAKAO_LOCAL 한도를 사용합니다. 도로명 우선, 지번 대체 순으로 `{address}`를 반환합니다. 주소가 없는 좌표에는 null을 반환합니다. 좌표 범위 검사는 국내 서비스 영역을 대략 제한하며 접근 가능 여부를 보증하지 않습니다.
+- 국내 여행의 단건·일괄 장소 추가 요청에 `isMapPin: true`를 지정하면 좌표, 직접 지은 이름과 분류, 선택 사항인 주소와 `accessNote`(진입 방법과 주의사항, 1~1,000자)를 남길 수 있습니다. 주소 조회 실패 시에도 저장할 수 있습니다. Google 장소 ID와 결합할 수 없습니다.
+- `PATCH /api/v1/places/{placeId}`에서 본인 핀의 이름·좌표·분류·주소와 설명을 고칠 수 있습니다. 주소와 설명은 null로 지웁니다. 일반 장소에 핀 설명을 추가할 수 없습니다. 핀은 기존 방문 순서와 동선 계산에 포함됩니다.
+- 로컬 마이그레이션과 빌드 후 `ALLOW_LOCAL_DB_TESTS=true node --test tests/integration/map-pin.test.mjs`로 테스트합니다. 자동 검증은 외부 주소 요청을 모의 처리합니다.

@@ -30,6 +30,7 @@ const calls = [
   ['KAKAO_LOCAL', () => discoveryClient.kakao('제주', 'CAFE', '')],
   ['KAKAO_LOCAL', () => mapsClient.search('제주')],
   ['KAKAO_LOCAL', () => mapsClient.geocode('제주')],
+  ['KAKAO_LOCAL', () => mapsClient.reverse(33,126)],
 ];
 
 test('키가 있어도 사용을 켜기 전에는 모든 장소·지역 API가 DB와 외부 요청을 차단한다', async (t) => {

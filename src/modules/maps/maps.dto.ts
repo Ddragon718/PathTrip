@@ -54,3 +54,13 @@ export const googlePlacesResponseSchema = z.object({
     .default([]),
 });
 export type GeocodeQuery = z.infer<typeof geocodeQuerySchema>;
+
+const address = z.object({ address_name: z.string().trim().max(300) });
+export const kakaoReverseResponse = z.object({
+  documents: z.array(
+    z.object({
+      road_address: address.nullish(),
+      address: address.nullish(),
+    })
+  ),
+});

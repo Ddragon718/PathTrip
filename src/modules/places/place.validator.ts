@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   coercedDatabaseIdSchema,
   databaseIdSchema,
+  pinPosition,
 } from '../shared/schema.validator.js';
 import { googlePlaceIdSchema } from '../discovery/discovery.dto.js';
 
@@ -23,23 +24,42 @@ export const placeIdParamsSchema = z.object({
   placeId: coercedDatabaseIdSchema,
 });
 
-export const createPlaceSchema = z
+const accessNote = z.string().trim().min(1).max(1000);
+const placeFields = z
   .object({
     name: z.string().trim().min(1).max(150),
     googlePlaceId: googlePlaceIdSchema.optional(),
     category: placeCategory,
     address: z.string().trim().min(1).max(300).optional(),
+    isMapPin: z.literal(true).optional(),
+    accessNote: accessNote.optional(),
     latitude: z.number().min(-90).max(90),
     longitude: z.number().min(-180).max(180),
     priority: placePriority.default('MEDIUM'),
     stayTimeMinutes: z.number().int().min(0).max(1440).default(60),
   })
   .strict();
+function validPin(p: z.infer<typeof placeFields>) {
+  if (!p.isMapPin) return p.accessNote === undefined;
+  return (
+    !p.googlePlaceId &&
+    pinPosition.safeParse({ latitude: p.latitude, longitude: p.longitude })
+      .success
+  );
+}
+export const createPlaceSchema = placeFields.refine(
+  validPin,
+  '국내 지도에서 핀 위치를 확인해 주세요.'
+);
 
 // This endpoint is for the domestic picker only. Do not accept Google content.
 export const batchPlaceSchema = z.strictObject({
   places: z
-    .array(createPlaceSchema.omit({ googlePlaceId: true }))
+    .array(
+      placeFields
+        .omit({ googlePlaceId: true })
+        .refine(validPin, '국내 지도에서 핀 위치를 확인해 주세요.')
+    )
     .min(1)
     .max(500),
 });
@@ -69,6 +89,7 @@ export const updatePlaceSchema = z
     name: z.string().trim().min(1).max(150).optional(),
     category: placeCategory.optional(),
     address: z.string().trim().min(1).max(300).nullable().optional(),
+    accessNote: accessNote.nullable().optional(),
     latitude: z.number().min(-90).max(90).optional(),
     longitude: z.number().min(-180).max(180).optional(),
     priority: placePriority.optional(),

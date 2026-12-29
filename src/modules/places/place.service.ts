@@ -12,6 +12,7 @@ import type {
 } from './place.validator.js';
 import { resolvePlaceData } from './place-data.js';
 import { discoveryClient } from '../discovery/discovery.client.js';
+import { pinPosition } from '../shared/schema.validator.js';
 
 export const serializePlace = resolvePlaceData;
 
@@ -34,11 +35,23 @@ const assertPlaceOwner = async (
 
 export const placeService = {
   async create(userId: number, tripId: number, input: CreatePlaceInput) {
-    tripService.assertOwner(await tripRepository.findById(tripId), userId);
+    const trip = tripService.assertOwner(
+      await tripRepository.findById(tripId),
+      userId
+    );
+    if (input.isMapPin && trip.destinationType !== 'DOMESTIC')
+      throw new AppError(
+        400,
+        ERROR_CODE.INVALID_INPUT,
+        '국내 여행에만 핀을 추가할 수 있어요.'
+      );
     if (input.googlePlaceId)
       await discoveryClient.googleDetails(input.googlePlaceId);
     const place = await placeRepository.create({
       tripId,
+      ...(input.isMapPin
+        ? { isMapPin: true, accessNote: input.accessNote ?? null }
+        : {}),
       name: input.googlePlaceId ? 'Google Maps 장소' : input.name,
       ...(input.googlePlaceId ? { googlePlaceId: input.googlePlaceId } : {}),
       category: input.category as PlaceCategory,
@@ -112,6 +125,24 @@ export const placeService = {
 
   async update(userId: number, placeId: number, input: UpdatePlaceInput) {
     const current = await assertPlaceOwner(placeId, userId);
+    if (input.accessNote !== undefined && !current.isMapPin)
+      throw new AppError(
+        400,
+        ERROR_CODE.INVALID_INPUT,
+        '지도에 찍은 핀에만 설명을 추가할 수 있어요.'
+      );
+    if (
+      current.isMapPin &&
+      !pinPosition.safeParse({
+        latitude: input.latitude ?? current.latitude,
+        longitude: input.longitude ?? current.longitude,
+      }).success
+    )
+      throw new AppError(
+        400,
+        ERROR_CODE.INVALID_INPUT,
+        '국내 지도에서 핀 위치를 확인해 주세요.'
+      );
     if (
       current.googlePlaceId &&
       ['name', 'address', 'latitude', 'longitude'].some((key) => key in input)
@@ -123,6 +154,9 @@ export const placeService = {
       );
     }
     const data: PlaceWriteData = {
+      ...(input.accessNote === undefined
+        ? {}
+        : { accessNote: input.accessNote }),
       ...(input.name === undefined ? {} : { name: input.name }),
       ...(input.category === undefined
         ? {}

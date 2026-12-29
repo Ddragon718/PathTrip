@@ -112,6 +112,8 @@ export function resolveMapProvider(
 
 export interface Place {
   id: number;
+  isMapPin?: boolean;
+  accessNote?: string | null;
   name: string;
   category: PlaceCategory;
   address: string | null;
@@ -205,7 +207,8 @@ export interface DiscoveryInput {
 export interface DiscoveryPlace extends MapSearchResult {
   id: string;
   category: PlaceCategory;
-  source: MapProvider | 'DEMO';
+  source: MapProvider | 'DEMO' | 'PIN';
+  accessNote?: string;
   googlePlaceId?: string;
   rating: number | null;
   reviewCount: number | null;
@@ -268,6 +271,8 @@ export interface CreateTripInput {
 }
 
 export interface CreatePlaceInput {
+  isMapPin?: true;
+  accessNote?: string;
   googlePlaceId?: string;
   name: string;
   category: PlaceCategory;
@@ -294,6 +299,12 @@ export function discoveryPlaceInput(place: DiscoveryPlace): CreatePlaceInput {
     };
   return {
     ...metadata,
+    ...(place.source === 'PIN'
+      ? {
+          isMapPin: true as const,
+          ...(place.accessNote ? { accessNote: place.accessNote } : {}),
+        }
+      : {}),
     name: place.name,
     ...(place.address ? { address: place.address } : {}),
     latitude: place.latitude,
@@ -589,6 +600,29 @@ export const createPathTripClient = ({
       }),
     deletePlace: (placeId: number) =>
       request<void>(`/api/v1/places/${placeId}`, { method: 'DELETE' }),
+    updatePin: (
+      placeId: number,
+      input: Partial<
+        Pick<
+          Place,
+          | 'address'
+          | 'category'
+          | 'name'
+          | 'accessNote'
+          | 'latitude'
+          | 'longitude'
+        >
+      >
+    ) =>
+      request<Place>(`/api/v1/places/${placeId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(input),
+      }),
+    pinAddress: ({ latitude, longitude }: GeoPoint) =>
+      request<{ address: string | null }>('/api/v1/maps/reverse', {
+        method: 'POST',
+        body: JSON.stringify({ latitude, longitude }),
+      }),
     searchPlaces: (query: string, provider: MapProvider = 'KAKAO') =>
       request<MapSearchResult[]>(
         `/api/v1/maps/search?q=${encodeURIComponent(query)}&provider=${provider}`

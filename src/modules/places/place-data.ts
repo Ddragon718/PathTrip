@@ -9,6 +9,9 @@ export async function resolvePlaceData(place: Place, strict = false) {
     name: place.name,
     category: place.category,
     address: place.address,
+    ...(place.isMapPin
+      ? { isMapPin: true as const, accessNote: place.accessNote }
+      : {}),
     latitude: place.latitude,
     longitude: place.longitude,
     priority: place.priority,

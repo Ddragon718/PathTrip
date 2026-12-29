@@ -159,6 +159,8 @@ model Place {
   googlePlaceId   String?       @map("google_place_id")
   category        PlaceCategory
   address         String?
+  isMapPin        Boolean       @default(false) @map("is_map_pin")
+  accessNote      String?       @map("access_note")
   latitude        Float
   longitude       Float
   priority        PlacePriority @default(MEDIUM)

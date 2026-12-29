@@ -27,6 +27,8 @@ export interface PlaceWriteData {
   name?: string;
   category?: PlaceCategory;
   address?: string | null;
+  isMapPin?: boolean;
+  accessNote?: string | null;
   latitude?: number;
   longitude?: number;
   priority?: PlacePriority;
@@ -84,6 +86,8 @@ export const placeRepository = {
         await tx.place.createMany({
           data: pending.map((place) => ({
             ...place,
+            isMapPin: place.isMapPin ?? false,
+            accessNote: place.accessNote ?? null,
             address: place.address ?? null,
             tripId,
           })),
