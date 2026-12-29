@@ -49,7 +49,8 @@ function harness(
     setZoom(zoom) {
       this.zoom = zoom;
     }
-    setBounds(bounds) {
+    setBounds(bounds, top) {
+      this.topPadding = top;
       this.bounds = bounds;
     }
     fitBounds(bounds) {
@@ -380,4 +381,17 @@ test('국내 핀 선택 중에만 터치를 전달하고 빈 지도에서도 선
     map.events.click(click);
     assert.equal(picks().length, 2);
   }
+});
+
+test('카카오 지도는 상단 버튼 아래에 장소 번호가 들어오며 핀 선택 화면은 지도를 넓게 쓴다', async () => {
+  const m = harness('KAKAO', 'test', '', false, 'https:', 'DOMESTIC');
+  await m.ready();
+  const points = [
+    { name: '첫 장소', latitude: 37.46, longitude: 126.7 },
+    { name: '둘째 장소', latitude: 37.42, longitude: 126.72 },
+  ];
+  m.receive(points);
+  assert.ok(m.maps[0].topPadding >= 12 + 44 + 36);
+  m.receive([], { data: { type: 'PATHTRIP_MAP_DATA', points, picking: true } });
+  assert.equal(m.maps[0].topPadding, 45);
 });

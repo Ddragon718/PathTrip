@@ -198,7 +198,12 @@
       if (path.length === 1 && !payload.paths.length) {
         map.setCenter(path[0]);
         map.setLevel(4);
-      } else map.setBounds(bounds, 45, 35, 45, 35);
+      } else {
+        // Reserve the top controls plus the full height of the bottom-anchored numbered markers.
+        // The pin picker has no controls over its map.
+        const top = payload.picking ? 45 : 104;
+        map.setBounds(bounds, top, 35, 40, 35);
+      }
     } else {
       const sdk = window.google.maps;
       const bounds = new sdk.LatLngBounds();
