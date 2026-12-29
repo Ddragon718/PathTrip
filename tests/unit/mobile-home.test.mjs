@@ -62,3 +62,66 @@ test('지도와 가로 목록의 필터 순서가 일치하고 숨긴 좌표와 
   assert.deepEqual(mapStops(all, 'CAFE'), [all[0], all[6]]);
   assert.equal(mapStops([], null).length, 0);
 });
+
+const { guides, collection, published, searchJourneys, stopAt, bookmarkIds } =
+  await load('journeys');
+
+test('제주 사진과 시각은 예시 동선에만 붙으며 공개 동선은 이름과 방문 순서를 보존한다', () => {
+  assert.equal(new Set(guides.map((j) => j.id)).size, 5);
+  assert.ok(guides.every((j) => j.id < 0));
+  for (const stop of guides.flatMap((j) => j.stops)) {
+    assert.match(stop.time, /^\d\d:\d\d$/);
+    assert.ok(
+      readFileSync('apps/mobile/assets/jeju/' + stop.photo + '.jpg').length > 0
+    );
+    assert.ok(stop.note.length);
+  }
+  const post = published({
+    id: 1,
+    author: { id: 2, nickname: '여행자', private: '개인' },
+    region: '제주',
+    title: '하루',
+    stops: ['비자림', '해변', '비자림'],
+    description: '걷기',
+    createdAt: '비공개',
+  });
+  assert.deepEqual(post, {
+    id: 1,
+    author: '여행자',
+    authorId: 2,
+    region: '제주',
+    title: '하루',
+    description: '걷기',
+    stops: [{ name: '비자림' }, { name: '해변' }, { name: '비자림' }],
+  });
+});
+
+test('제목과 장소 및 작성자를 검색하고 정렬해도 표지 순서와 기존 목록이 변하지 않는다', () => {
+  assert.deepEqual(
+    searchJourneys(collection, '서 귀 포'.normalize('NFD'), true).map(
+      (j) => j.id
+    ),
+    [-5, -1]
+  );
+  assert.deepEqual(
+    searchJourneys(collection, '주상 절리', false).map((j) => j.id),
+    [-1, -5]
+  );
+  assert.deepEqual(
+    searchJourneys(collection, 'pathtrip', true),
+    [...collection].reverse()
+  );
+  assert.equal(guides[0].id, -1);
+  assert.equal(collection[0].id, -3);
+});
+
+test('연결선 양쪽 끝과 중앙 및 비정상적인 책갈피 저장값을 처리한다', () => {
+  assert.deepEqual(
+    [-10, 0, 129, 130, 260, 412].map((x) => stopAt(x, 390, 3)),
+    [0, 0, 0, 1, 2, 2]
+  );
+  assert.equal(stopAt(1, 0, 0), 0);
+  assert.deepEqual(bookmarkIds('[1,1,-1,null,0,"1",7.5,{}]'), [1, -1]);
+  assert.deepEqual(bookmarkIds('incomplete'), []);
+  assert.deepEqual(bookmarkIds(null), []);
+});

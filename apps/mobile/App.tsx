@@ -48,6 +48,11 @@ import DateTimePicker from './components/AppDatePicker';
 import { PlaceScroll } from './components/place-scroll';
 import { savePlaceOrder, previewOrder } from '../shared/placeOrder';
 import { previewCreators } from '../shared/creator';
+import {
+  Discover,
+  type HomeTab,
+  type DiscoverProps,
+} from './components/discover';
 import { HomeHub } from './components/home-hub';
 import { CreatorScreen } from './components/creator-screen';
 import { previewTrips, tripLength } from '../shared/home-feed';
@@ -232,6 +237,8 @@ function AppContent({ preview = false }: { preview?: boolean }) {
   const [showCreate, setShowCreate] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
+  const [tab, select] = useState<HomeTab>('home');
+  const [author, setAuthor] = useState<number>();
   const [explore, setExplore] = useState(false);
   const creatorApi = useMemo(
     () => (isDemo && user ? previewCreators(user, trips, demoPlaces) : api),
@@ -250,6 +257,7 @@ function AppContent({ preview = false }: { preview?: boolean }) {
     setIsDemo(false);
     setLoading(false);
     setMessage(null);
+    select('home');
     setScreen('auth');
   }, []);
   const enter = useCallback((profile: User, items: Trip[]) => {
@@ -271,7 +279,7 @@ function AppContent({ preview = false }: { preview?: boolean }) {
     setUser({ id: 0, email: 'preview@pathtrip.kr', nickname: '여행자' });
     setTrips(previewTrips());
     setScreen('home');
-    setMessage('미리보기 모드 · 데이터는 저장되지 않아요');
+    setMessage(null);
   };
 
   const openTrip = async (trip: Trip) => {
@@ -359,6 +367,15 @@ function AppContent({ preview = false }: { preview?: boolean }) {
     screen === 'creator' && user ? (
       <CreatorScreen
         explore={explore}
+        initialAuthor={author}
+        onHome={() => {
+          select('home');
+          setScreen('home');
+        }}
+        onTrips={() => {
+          select('trips');
+          setScreen('home');
+        }}
         api={creatorApi}
         onCreateTrip={() => setShowCreate(true)}
         account={{
@@ -397,7 +414,12 @@ function AppContent({ preview = false }: { preview?: boolean }) {
 
   const home = (
     <HomeScreen
+      key={user?.id}
       user={user}
+      api={creatorApi}
+      tab={tab}
+      select={select}
+      visible={screen === 'home'}
       trips={trips}
       isDemo={isDemo}
       loading={loading}
@@ -410,7 +432,8 @@ function AppContent({ preview = false }: { preview?: boolean }) {
         setMessage(notice);
         successTap();
       }}
-      onCreator={(discover = false) => {
+      onCreator={(discover = false, id) => {
+        setAuthor(id);
         setExplore(discover);
         setScreen('creator');
       }}
@@ -436,6 +459,7 @@ function AppContent({ preview = false }: { preview?: boolean }) {
           }
           successTap();
           setShowCreate(false);
+          select('trips');
           setScreen('home');
         } catch (error) {
           Alert.alert('여행을 만들지 못했어요', apiErrorText(error));
@@ -449,7 +473,8 @@ function AppContent({ preview = false }: { preview?: boolean }) {
   if (Platform.OS !== 'ios')
     return (
       <>
-        {detail ?? home}
+        <View style={[styles.flex, detail && { display: 'none' }]}>{home}</View>
+        {detail}
         {create}
       </>
     );
@@ -762,6 +787,10 @@ function AuthScreen({
 }
 
 function HomeScreen({
+  api: feedApi,
+  tab,
+  select,
+  visible,
   user,
   trips,
   isDemo,
@@ -781,9 +810,7 @@ function HomeScreen({
   onDismissMessage: () => void;
   onOpenTrip: (trip: Trip) => void;
   onRemoved: (id: number, message: string) => void;
-  onCreator: (discover?: boolean) => void;
-  onCreate: () => void;
-}) {
+} & Omit<DiscoverProps, 'account'>) {
   const manager = useTripManager(api, isDemo, onRemoved);
   const load = useCallback(
     async (trip: Trip) =>
@@ -799,18 +826,33 @@ function HomeScreen({
   }, [message, onDismissMessage]);
   return (
     <View style={styles.flex}>
-      <HomeHub
-        trips={trips}
-        nickname={user?.nickname ?? '여행자'}
-        badge={isDemo ? '미리보기' : user?.role === 'ADMIN' ? '관리자' : ''}
-        manager={manager}
-        open={onOpenTrip}
-        load={load}
-        busy={loading}
+      <Discover
+        api={feedApi}
+        account={isDemo ? null : (user?.id ?? null)}
+        tab={tab}
+        select={select}
+        visible={visible}
         onCreator={onCreator}
         onCreate={onCreate}
-        notice={message && <Notice text={message} onClose={onDismissMessage} />}
       />
+      {tab === 'trips' && (
+        <HomeHub
+          onDiscover={() => select('home')}
+          onSaved={() => select('saved')}
+          trips={trips}
+          nickname={user?.nickname ?? '여행자'}
+          badge={isDemo ? '미리보기' : user?.role === 'ADMIN' ? '관리자' : ''}
+          manager={manager}
+          open={onOpenTrip}
+          load={load}
+          busy={loading}
+          onCreator={onCreator}
+          onCreate={onCreate}
+          notice={
+            message && <Notice text={message} onClose={onDismissMessage} />
+          }
+        />
+      )}
       {manager.candidate && (
         <DeleteTripSheet trip={manager.candidate} manager={manager} />
       )}

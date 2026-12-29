@@ -491,7 +491,9 @@ function Settings({ c }: { c: CreatorState }) {
   );
 }
 
-export function CreatorScreen(props: CreatorProps) {
+export function CreatorScreen(
+  props: CreatorProps & { onHome: () => void; onTrips: () => void }
+) {
   const c = useCreator(props);
   const inset = useSafeAreaInsets();
   useEffect(() => {
@@ -519,7 +521,7 @@ export function CreatorScreen(props: CreatorProps) {
       <View style={s.header}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={c.root ? '내 여행으로 돌아가기' : '이전 화면'}
+          accessibilityLabel="이전 화면"
           disabled={c.busy}
           style={s.back}
           onPress={c.back}
@@ -703,8 +705,8 @@ export function CreatorScreen(props: CreatorProps) {
           <TravelNav
             current="creator"
             busy={c.busy}
-            onHome={props.onBack}
-            onCreate={props.onCreateTrip}
+            onHome={props.onHome}
+            onTrips={props.onTrips}
             onCreator={() => c.open({ feed: props.account.user.id }, true)}
           />
         </View>

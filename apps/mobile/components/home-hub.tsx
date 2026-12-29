@@ -36,6 +36,8 @@ type Props = {
   notice: ReactNode;
   load: (trip: Trip) => Promise<Place[]>;
   open: (trip: Trip) => void;
+  onDiscover: () => void;
+  onSaved: () => void;
   onCreator: (explore?: boolean) => void;
   onCreate: () => void;
 };
@@ -49,6 +51,8 @@ export function HomeHub({
   notice,
   load,
   open,
+  onDiscover,
+  onSaved,
   onCreator,
   onCreate,
 }: Props) {
@@ -199,13 +203,22 @@ export function HomeHub({
             <Text style={s.logo}>PathTrip</Text>
           )}
           <Button
-            accessibilityLabel="여행자들의 동선 둘러보기"
-            accessibilityRole="button"
             style={s.discover}
             disabled={busy}
-            onPress={() => leave(() => onCreator(true))}
+            accessibilityRole="button"
+            accessibilityLabel="저장한 동선"
+            onPress={() => leave(onSaved)}
           >
-            <Ionicons name="compass-outline" color="#D7EA8A" size={28} />
+            <Ionicons name="bookmark-outline" color={ink} size={21} />
+          </Button>
+          <Button
+            style={s.discover}
+            disabled={busy}
+            accessibilityRole="button"
+            accessibilityLabel="새 여행 만들기"
+            onPress={() => leave(onCreate)}
+          >
+            <Ionicons name="add" color={ink} size={27} />
           </Button>
         </View>
         <TripDrawer
@@ -382,20 +395,18 @@ export function HomeHub({
       <View
         style={{
           position: 'absolute',
-          bottom: inset.bottom,
+          backgroundColor: 'white',
+          bottom: 0,
           left: inset.left,
           right: inset.right,
-          height: dockSpace,
+          height: dockSpace + inset.bottom,
         }}
         pointerEvents="box-none"
       >
         <TravelNav
-          current="home"
-          onHome={() => expand(false)}
-          onCreate={() => {
-            expand(false);
-            onCreate();
-          }}
+          current="trips"
+          onHome={() => leave(onDiscover)}
+          onTrips={() => expand(false)}
           onCreator={() => leave(() => onCreator())}
           busy={busy}
         />
@@ -468,12 +479,12 @@ const s = StyleSheet.create({
   },
   discover: {
     ...softShadow,
-    width: 50,
-    height: 50,
-    borderRadius: 26,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: ink,
+    backgroundColor: 'white',
   },
   header: {
     paddingTop: 14,

@@ -120,3 +120,16 @@ test('프로필을 받지 못해도 내 채널 제목이 팔로잉으로 바뀌�
   channel().open({ feed: 3 });
   assert.equal(channel().feedTitle, '동선 게시물');
 });
+
+test('여행자 동선의 작성자로 이동하면 해당 채널을 열고 뒤로 가면 동선으로 돌아간다', (t) => {
+  const back = t.mock.fn();
+  const channel = mount('useCreator', {
+    account,
+    initialAuthor: 12,
+    onBack: back,
+  });
+  assert.equal(channel().panel.feed, 12);
+  assert.equal(channel().canOpenSettings, false);
+  channel().back();
+  assert.equal(back.mock.callCount(), 1);
+});
