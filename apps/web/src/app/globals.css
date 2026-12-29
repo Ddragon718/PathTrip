@@ -1127,9 +1127,84 @@ svg {
     padding-top: 20px;
   }
 }
+.travel-nav {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 40;
+  background: var(--paper);
+  border-top: 1px solid #173e351c;
+  padding: 6px 12px calc(6px + env(safe-area-inset-bottom));
+}
+.travel-nav > div {
+  display: grid;
+  grid-template-columns: minmax(48px, 1fr) auto minmax(48px, 1fr);
+  gap: 4px;
+  align-items: center;
+  max-width: 520px;
+  margin-inline: auto;
+}
+.travel-nav button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 54px;
+  border-radius: 32px;
+  border: 0;
+  background: transparent;
+  color: var(--forest);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.travel-nav button:focus-visible {
+  outline: 3px solid var(--orange-dark);
+  outline-offset: 1px;
+}
+.travel-nav button:disabled {
+  cursor: wait;
+}
+.travel-nav svg {
+  width: 27px;
+  height: 27px;
+  flex: none;
+}
+.travel-nav button[aria-current] svg {
+  fill: currentColor;
+}
+.travel-nav button[aria-current]::after {
+  position: absolute;
+  bottom: 2px;
+  content: '';
+  border-radius: 50%;
+  width: 5px;
+  height: 5px;
+  background: var(--orange);
+}
+.travel-nav .travel-create {
+  background: var(--forest);
+  color: var(--paper);
+  font-size: 14px;
+  font-weight: 700;
+  min-height: 46px;
+  padding: 8px 21px 8px 16px;
+}
+.travel-nav .travel-create svg {
+  width: 23px;
+  height: 23px;
+  color: var(--lime);
+}
+@media (hover: hover) {
+  .travel-nav button:hover {
+    background: #eff4eb;
+  }
+  .travel-nav .travel-create:hover {
+    background: var(--forest-2);
+  }
+}
 .dashboard {
   padding-top: 65px;
-  padding-bottom: 100px;
+  padding-bottom: calc(100px + env(safe-area-inset-bottom));
 }
 .dashboard-heading,
 .workspace-title {
@@ -1381,33 +1456,6 @@ svg {
   bottom: 23px;
   width: 16px;
   opacity: 0.55;
-}
-.trip-card-new {
-  border: 1px dashed #bdc5c0;
-  background: transparent;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-}
-.trip-card-new > span {
-  width: 50px;
-  height: 50px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: white;
-  color: var(--orange);
-  margin-bottom: 12px;
-}
-.trip-card-new b {
-  font-family: 'DM Serif Display', serif;
-  font-size: 1.3rem;
-  font-weight: 400;
-}
-.trip-card-new small {
-  color: var(--muted);
-  margin-top: 7px;
 }
 .empty-state {
   min-height: 320px;
@@ -2505,7 +2553,6 @@ body:has(.guidance:modal, .guide-setup:modal) {
   .dashboard-heading h1 {
     font-size: 3rem;
   }
-  .dashboard-heading .button,
   .workspace-title .button {
     width: 100%;
   }

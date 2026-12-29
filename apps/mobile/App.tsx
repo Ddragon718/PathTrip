@@ -41,6 +41,7 @@ import DateTimePicker from './components/AppDatePicker';
 import { PlaceScroll } from './components/place-scroll';
 import { savePlaceOrder, previewOrder } from '../shared/placeOrder';
 import { previewCreators } from '../shared/creator';
+import { TravelNav } from './components/travel-nav';
 import { CreatorScreen } from './components/creator-screen';
 import { usePlaceBasket } from '../shared/usePlaceBasket';
 import { PlaceReceipt, PlaceBasketBar } from './components/PlaceBasket';
@@ -55,6 +56,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -243,6 +245,7 @@ function AppContent({ preview = false }: { preview?: boolean }) {
   const [selectedTrip, setSelectedTrip] = useState<TripDetail | null>(null);
   const [isDemo, setIsDemo] = useState(preview);
   const [loading, setLoading] = useState(false);
+  const [showCreate, setShowCreate] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
   const creatorApi = useMemo(
@@ -255,6 +258,7 @@ function AppContent({ preview = false }: { preview?: boolean }) {
   }, []);
 
   const resetAccount = useCallback(() => {
+    setShowCreate(false);
     setUser(null);
     setTrips([]);
     setSelectedTrip(null);
@@ -354,6 +358,7 @@ function AppContent({ preview = false }: { preview?: boolean }) {
     screen === 'creator' && user ? (
       <CreatorScreen
         api={creatorApi}
+        onCreateTrip={() => setShowCreate(true)}
         account={{
           user,
           api,
@@ -395,11 +400,16 @@ function AppContent({ preview = false }: { preview?: boolean }) {
       message={message}
       onDismissMessage={() => setMessage(null)}
       onOpenTrip={openTrip}
-      onCreator={() => {
-        lightTap();
-        setScreen('creator');
-      }}
-      onCreate={async (input) => {
+      onCreator={() => setScreen('creator')}
+      onCreate={() => setShowCreate(true)}
+    />
+  );
+
+  const create = (
+    <CreateTripModal
+      visible={showCreate}
+      onClose={() => setShowCreate(false)}
+      onSubmit={async (input) => {
         setLoading(true);
         try {
           if (isDemo) {
@@ -409,10 +419,10 @@ function AppContent({ preview = false }: { preview?: boolean }) {
             await loadTrips();
           }
           successTap();
-          return true;
+          setShowCreate(false);
+          setScreen('home');
         } catch (error) {
           Alert.alert('여행을 만들지 못했어요', apiErrorText(error));
-          return false;
         } finally {
           setLoading(false);
         }
@@ -420,7 +430,13 @@ function AppContent({ preview = false }: { preview?: boolean }) {
     />
   );
 
-  if (Platform.OS !== 'ios') return detail ?? home;
+  if (Platform.OS !== 'ios')
+    return (
+      <>
+        {detail ?? home}
+        {create}
+      </>
+    );
   // Preserve the list's scroll position and reveal it as the detail is dragged.
   return (
     <View style={styles.flex}>
@@ -436,6 +452,7 @@ function AppContent({ preview = false }: { preview?: boolean }) {
           {detail}
         </View>
       )}
+      {create}
     </View>
   );
 }
@@ -743,14 +760,16 @@ function HomeScreen({
   onDismissMessage: () => void;
   onOpenTrip: (trip: Trip) => void;
   onCreator: () => void;
-  onCreate: (input: CreateTripInput) => Promise<boolean>;
+  onCreate: () => void;
 }) {
-  const [showCreate, setShowCreate] = useState(false);
+  const list = useRef<ScrollView>(null);
   return (
-    <SafeAreaView style={styles.screen}>
+    <SafeAreaView style={styles.homeScreen}>
       <StatusBar barStyle="dark-content" />
       <Header user={user} isDemo={isDemo} />
       <ScrollView
+        ref={list}
+        style={styles.screen}
         contentContainerStyle={styles.homeContent}
         showsVerticalScrollIndicator={false}
       >
@@ -759,31 +778,6 @@ function HomeScreen({
         <Text style={styles.pageTitle}>
           {user?.nickname ?? '여행자'}님,{`\n`}어디로 떠나볼까요?
         </Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 10 }}>
-          <Pressable
-            style={styles.createPill}
-            onPress={() => setShowCreate(true)}
-            accessibilityRole="button"
-          >
-            <Text style={styles.createPillPlus}>＋</Text>
-            <Text style={styles.createPillText}>새 여행 만들기</Text>
-          </Pressable>
-
-          <Pressable
-            style={[
-              styles.createPill,
-              { backgroundColor: palette.forest, borderColor: palette.forest },
-            ]}
-            accessibilityLabel="여행 크리에이터"
-            accessibilityRole="button"
-            onPress={onCreator}
-          >
-            <Ionicons name="people-outline" size={17} color={palette.lime} />
-            <Text style={[styles.createPillText, { color: palette.paper }]}>
-              크리에이터
-            </Text>
-          </Pressable>
-        </View>
         {trips[0] && (
           <HeroTrip trip={trips[0]} onPress={() => onOpenTrip(trips[0]!)} />
         )}
@@ -797,7 +791,7 @@ function HomeScreen({
             title="첫 여행을 만들어 보세요"
             text="날짜와 지역을 정하고 가고 싶은 장소를 담아보세요."
             action="여행 만들기"
-            onPress={() => setShowCreate(true)}
+            onPress={onCreate}
           />
         ) : (
           trips.map((trip, index) => (
@@ -811,19 +805,18 @@ function HomeScreen({
         )}
         <View style={styles.bottomSpace} />
       </ScrollView>
+      <TravelNav
+        current="home"
+        onHome={() => list.current?.scrollTo({ y: 0, animated: true })}
+        onCreate={onCreate}
+        onCreator={onCreator}
+        busy={loading}
+      />
       {loading && (
         <View style={styles.busyOverlay}>
           <ActivityIndicator color={palette.orange} />
         </View>
       )}
-      <CreateTripModal
-        visible={showCreate}
-        onClose={() => setShowCreate(false)}
-        onSubmit={async (input) => {
-          const success = await onCreate(input);
-          if (success) setShowCreate(false);
-        }}
-      />
     </SafeAreaView>
   );
 }
@@ -2208,6 +2201,7 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: 9,
   },
+  homeScreen: { flex: 1, backgroundColor: palette.paper },
   homeContent: { paddingHorizontal: 20, paddingTop: 34 },
   kicker: {
     color: palette.orange,
@@ -2223,22 +2217,6 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     marginTop: 10,
   },
-  createPill: {
-    minHeight: 44,
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: palette.paper,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: palette.line,
-    paddingVertical: 9,
-    paddingHorizontal: 13,
-    marginTop: 21,
-  },
-  createPillPlus: { color: palette.orange, fontSize: 17 },
-  createPillText: { color: palette.forest, fontSize: 11, fontWeight: '800' },
   heroTrip: {
     height: 264,
     marginTop: 28,

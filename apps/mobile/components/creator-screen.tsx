@@ -32,6 +32,7 @@ import {
 } from '../../shared/creator';
 import { Alert } from '../lib/dialogs';
 import { SwipeScreen } from './SwipeScreen';
+import { TravelNav } from './travel-nav';
 import { MyPage } from './MyPage';
 import { AppPressable as Pressable } from './AppPressable';
 
@@ -468,7 +469,7 @@ export function CreatorScreen(props: CreatorProps) {
   ].join('-');
   const channel = (
     <SwipeScreen
-      style={s.page}
+      style={c.root ? s.tabsPage : s.page}
       enabled={!c.busy && !accountOpen}
       onBack={c.back}
       inline={!c.root}
@@ -527,7 +528,7 @@ export function CreatorScreen(props: CreatorProps) {
         </View>
       )}
       <KeyboardAvoidingView
-        style={s.flex}
+        style={s.page}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView
@@ -653,6 +654,15 @@ export function CreatorScreen(props: CreatorProps) {
           )}
         </ScrollView>
       </KeyboardAvoidingView>
+      {c.root && (
+        <TravelNav
+          current="creator"
+          busy={c.busy}
+          onHome={props.onBack}
+          onCreate={props.onCreateTrip}
+          onCreator={() => c.open({ feed: props.account.user.id }, true)}
+        />
+      )}
     </SwipeScreen>
   );
   // Keep the settings menu visible underneath an interactive iOS back swipe.
@@ -675,6 +685,7 @@ export function CreatorScreen(props: CreatorProps) {
 }
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: '#F5F1E8' },
+  tabsPage: { flex: 1, backgroundColor: paper },
   flex: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   setting: { minHeight: 60, gap: 14 },

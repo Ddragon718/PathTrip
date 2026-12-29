@@ -116,3 +116,20 @@ export const MapIcon = (props: IconProps) => (
     <path d="M9 3v15M15 6v15" />
   </Icon>
 );
+
+export const HomeIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="m2.5 11 8.1-7.7a2 2 0 0 1 2.8 0l8.1 7.7M5 9v10a1.5 1.5 0 0 0 1.5 1.5H10v-6h4v6h3.5A1.5 1.5 0 0 0 19 19V9l-7-6.4Z" />
+  </Icon>
+);
+
+export const PeopleIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <circle cx="9" cy="8" r="3.6" />
+    <path d="M2 20v-1a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v1Z" />
+    <path
+      fill="none"
+      d="M15.5 5a3.4 3.4 0 1 1 0 6.7M18 14.5a5 5 0 0 1 4 5.5h-3"
+    />
+  </Icon>
+);

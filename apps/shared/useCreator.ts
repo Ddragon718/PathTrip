@@ -22,6 +22,7 @@ export interface CreatorProps {
   api: CreatorApi;
   account: Omit<MyPageProps, 'onBack'>;
   onBack: () => void;
+  onCreateTrip: () => void;
 }
 const message = (e: unknown) =>
   e instanceof ApiError ? e.message : '연결을 확인한 뒤 다시 시도해 주세요.';

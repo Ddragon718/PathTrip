@@ -23,6 +23,7 @@ import {
 import { OrderedPlaces } from './ordered-places';
 import { savePlaceOrder, previewOrder } from '../../../shared/placeOrder';
 import { previewCreators } from '../../../shared/creator';
+import { TravelNav } from './travel-nav';
 import { CreatorScreen } from './creator-screen';
 import { usePlaceBasket, visitMinutes } from '../../../shared/usePlaceBasket';
 import { PlaceExplorer } from './PlaceExplorer';
@@ -217,6 +218,7 @@ export function PathTripApp() {
   const [screen, setScreen] = useState<
     'landing' | 'auth' | 'dashboard' | 'trip' | 'creator'
   >('landing');
+  const [showCreate, setShowCreate] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [trips, setTrips] = useState<Trip[]>([]);
   const [selectedTrip, setSelectedTrip] = useState<TripDetail | null>(null);
@@ -234,6 +236,7 @@ export function PathTripApp() {
   }, []);
 
   const resetAccount = useCallback(() => {
+    setShowCreate(false);
     setUser(null);
     setTrips([]);
     setSelectedTrip(null);
@@ -349,27 +352,6 @@ export function PathTripApp() {
     );
   }
 
-  if (screen === 'creator' && user)
-    return (
-      <CreatorScreen
-        api={creatorApi}
-        account={{
-          user,
-          isDemo,
-          api,
-          onUpdate: setUser,
-          onLogout: logOut,
-          onPasswordChanged: () => {
-            logOut();
-            setScreen('auth');
-            window.alert(
-              '비밀번호를 변경했어요. 새 비밀번호로 로그인해 주세요.'
-            );
-          },
-        }}
-        onBack={() => setScreen('dashboard')}
-      />
-    );
   if (screen === 'trip' && selectedTrip) {
     return (
       <TripWorkspace
@@ -392,37 +374,66 @@ export function PathTripApp() {
     );
   }
 
+  const openCreate = () => setShowCreate(true);
+  function openHome() {
+    setScreen('dashboard');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
   return (
-    <Dashboard
-      user={user}
-      trips={trips}
-      isDemo={isDemo}
-      isBusy={isBusy}
-      notice={notice}
-      onDismissNotice={() => setNotice(null)}
-      onOpenTrip={openTrip}
-      onCreator={() => setScreen('creator')}
-      onLogout={logOut}
-      onTripCreated={async (input) => {
-        setIsBusy(true);
-        setNotice(null);
-        try {
-          if (isDemo) {
-            const nextTrip = { ...input, id: Date.now() };
-            setTrips((current) => [nextTrip, ...current]);
-          } else {
-            await api.createTrip(input);
-            await loadTrips();
-          }
-          return true;
-        } catch (error) {
-          setNotice(errorMessage(error));
-          return false;
-        } finally {
-          setIsBusy(false);
-        }
-      }}
-    />
+    <>
+      <div inert={showCreate}>
+        {screen === 'creator' && user ? (
+          <CreatorScreen
+            api={creatorApi}
+            onCreateTrip={openCreate}
+            account={{
+              user,
+              isDemo,
+              api,
+              onUpdate: setUser,
+              onLogout: logOut,
+              onPasswordChanged: () => {
+                logOut();
+                setScreen('auth');
+                window.alert(
+                  '비밀번호를 변경했어요. 새 비밀번호로 로그인해 주세요.'
+                );
+              },
+            }}
+            onBack={openHome}
+          />
+        ) : (
+          <Dashboard
+            user={user}
+            trips={trips}
+            isDemo={isDemo}
+            isBusy={isBusy}
+            notice={notice}
+            onDismissNotice={() => setNotice(null)}
+            onOpenTrip={openTrip}
+            onCreator={() => setScreen('creator')}
+            onCreate={openCreate}
+            onLogout={logOut}
+          />
+        )}
+      </div>
+      {showCreate && (
+        <CreateTripModal
+          onClose={() => setShowCreate(false)}
+          onSubmit={async (input) => {
+            setNotice(null);
+            if (isDemo) {
+              setTrips((current) => [{ ...input, id: Date.now() }, ...current]);
+            } else {
+              await api.createTrip(input);
+              await loadTrips();
+            }
+            setShowCreate(false);
+            openHome();
+          }}
+        />
+      )}
+    </>
   );
 }
 
@@ -875,7 +886,7 @@ function Dashboard({
   onOpenTrip,
   onCreator,
   onLogout,
-  onTripCreated,
+  onCreate,
 }: {
   user: User | null;
   trips: Trip[];
@@ -886,9 +897,8 @@ function Dashboard({
   onOpenTrip: (trip: Trip) => void;
   onCreator: () => void;
   onLogout: () => void;
-  onTripCreated: (input: NewTripInput) => Promise<boolean>;
+  onCreate: () => void;
 }) {
-  const [showCreate, setShowCreate] = useState(false);
   const nearestTrip = trips[0];
   return (
     <main className="app-background">
@@ -903,18 +913,6 @@ function Dashboard({
               <br />
               어디로 떠나볼까요?
             </h1>
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <button className="button button-secondary" onClick={onCreator}>
-              <RouteIcon />
-              여행 크리에이터
-            </button>
-            <button
-              className="button button-primary"
-              onClick={() => setShowCreate(true)}
-            >
-              <PlusIcon /> 새 여행 만들기
-            </button>
           </div>
         </div>
 
@@ -972,10 +970,7 @@ function Dashboard({
             </span>
             <h3>아직 만든 여행이 없어요</h3>
             <p>첫 여행을 만들고 가고 싶은 장소를 하나씩 담아보세요.</p>
-            <button
-              className="button button-secondary"
-              onClick={() => setShowCreate(true)}
-            >
+            <button className="button button-secondary" onClick={onCreate}>
               <PlusIcon /> 여행 만들기
             </button>
           </div>
@@ -989,28 +984,16 @@ function Dashboard({
                 onClick={() => onOpenTrip(trip)}
               />
             ))}
-            <button
-              className="trip-card trip-card-new"
-              onClick={() => setShowCreate(true)}
-            >
-              <span>
-                <PlusIcon />
-              </span>
-              <b>새 여행</b>
-              <small>다음 목적지를 담아보세요</small>
-            </button>
           </div>
         )}
       </section>
-      {showCreate && (
-        <CreateTripModal
-          onClose={() => setShowCreate(false)}
-          onSubmit={async (input) => {
-            const success = await onTripCreated(input);
-            if (success) setShowCreate(false);
-          }}
-        />
-      )}
+      <TravelNav
+        current="home"
+        onHome={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+        onCreate={onCreate}
+        onCreator={onCreator}
+        busy={isBusy}
+      />
     </main>
   );
 }
@@ -1082,13 +1065,22 @@ function CreateTripModal({
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [busy, setBusy] = useState(false);
-  const [dateError, setDateError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  useEffect(() => {
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !busy) onClose();
+    };
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('keydown', escape);
+    };
+  }, [busy, onClose]);
   return (
     <div
       className="modal-backdrop"
       role="presentation"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (!busy && event.target === event.currentTarget) onClose();
       }}
     >
       <section
@@ -1100,6 +1092,7 @@ function CreateTripModal({
         <button
           className="icon-button modal-close"
           aria-label="새 여행 창 닫기"
+          disabled={busy}
           onClick={onClose}
         >
           <CloseIcon />
@@ -1130,25 +1123,31 @@ function CreateTripModal({
               !validDate(submittedEnd) ||
               submittedEnd < submittedStart
             ) {
-              setDateError('출발일과 돌아오는 날을 올바르게 선택해 주세요.');
+              setFormError('출발일과 돌아오는 날을 올바르게 선택해 주세요.');
               return;
             }
-            setDateError(null);
+            setFormError(null);
             setBusy(true);
-            await onSubmit({
-              title,
-              region,
-              startDate: submittedStart,
-              endDate: submittedEnd,
-              destinationType: 'DOMESTIC',
-              mapPreference: 'KAKAO',
-            });
-            setBusy(false);
+            try {
+              await onSubmit({
+                title,
+                region,
+                startDate: submittedStart,
+                endDate: submittedEnd,
+                destinationType: 'DOMESTIC',
+                mapPreference: 'KAKAO',
+              });
+            } catch (err) {
+              setFormError(errorMessage(err));
+            } finally {
+              setBusy(false);
+            }
           }}
         >
-          {dateError && <p role="alert">{dateError}</p>}
+          {formError && <p role="alert">{formError}</p>}
           <Field label="여행 이름">
             <input
+              autoFocus
               value={title}
               onChange={(event) => setTitle(event.target.value)}
               maxLength={100}

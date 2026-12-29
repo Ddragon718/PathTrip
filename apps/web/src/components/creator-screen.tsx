@@ -26,6 +26,7 @@ import {
   RouteIcon,
   SettingsIcon,
 } from './Icons';
+import { TravelNav } from './travel-nav';
 import { MyPage } from './MyPage';
 import s from './creator.module.css';
 
@@ -280,135 +281,150 @@ export function CreatorScreen(props: CreatorProps) {
   if (c.settings === 'account')
     return <MyPage {...props.account} onBack={c.back} />;
   return (
-    <main className={s.page}>
-      <div className={s.shell}>
-        <header className={s.header}>
-          <button onClick={c.back} disabled={c.busy}>
-            <BackIcon />
-            {c.root ? '내 여행' : '뒤로'}
-          </button>
-          <h1>{c.heading}</h1>
-          {c.canOpenSettings ? (
-            <button
-              className={s.gear}
-              onClick={c.openSettings}
-              disabled={c.busy}
-              aria-label="설정"
-            >
-              <SettingsIcon />
+    <>
+      <main className={s.page}>
+        <div className={s.shell}>
+          <header className={s.header}>
+            <button onClick={c.back} disabled={c.busy}>
+              <BackIcon />
+              {c.root ? '내 여행' : '뒤로'}
             </button>
-          ) : !c.editor && !c.settings ? (
-            <button onClick={c.reload} disabled={c.busy}>
-              새로고침
-            </button>
-          ) : (
-            <span />
-          )}
-        </header>
-        {props.account.isDemo && !c.settings && (
-          <small>
-            미리보기 · 게시물과 팔로우는 다른 회원에게 보이지 않아요.
-          </small>
-        )}
-        {c.showTabs && (
-          <nav aria-label="여행 채널 메뉴" className={s.tabs}>
-            {c.tabs.map((t) => (
+            <h1>{c.heading}</h1>
+            {c.canOpenSettings ? (
               <button
-                key={t.feed}
-                aria-pressed={c.panel.feed === t.feed}
-                onClick={() => c.open({ feed: t.feed }, true)}
+                className={s.gear}
+                onClick={c.openSettings}
+                disabled={c.busy}
+                aria-label="설정"
               >
-                {t.label}
+                <SettingsIcon />
               </button>
-            ))}
-          </nav>
-        )}
-        {c.editor?.kind === 'post' ? (
-          <Editor api={props.api} c={c} post={c.editor.post} />
-        ) : c.editor?.kind === 'bio' ? (
-          <div className={s.card}>
-            <label>
-              한 줄 소개
-              <input
-                value={c.bio}
-                maxLength={120}
-                onChange={(e) => c.setBio(e.target.value)}
-                placeholder="어떤 여행을 좋아하세요?"
-              />
-            </label>
-            <small>{visibility}</small>
-            {c.error && <p role="alert">{c.error}</p>}
-            <button className={s.primary} disabled={c.busy} onClick={c.saveBio}>
-              소개 저장
-            </button>
-          </div>
-        ) : c.settings ? (
-          <Settings c={c} />
-        ) : c.loading ? (
-          <p role="status">불러오는 중…</p>
-        ) : (
-          <>
-            {c.error && (
-              <p role="alert">
-                {c.error} <button onClick={c.reload}>다시 불러오기</button>
-              </p>
-            )}
-            {c.profile && !c.panel.people && (
-              <Channel profile={c.profile} c={c} />
-            )}
-            {c.panel.people ? (
-              c.users.map((person) => (
-                <button
-                  key={person.id}
-                  className={s.person}
-                  onClick={() => c.showProfile(person.id)}
-                >
-                  <Avatar person={person} />
-                  {person.nickname}
-                </button>
-              ))
+            ) : !c.editor && !c.settings ? (
+              <button onClick={c.reload} disabled={c.busy}>
+                새로고침
+              </button>
             ) : (
-              <>
-                <h2>
-                  {c.profile
-                    ? '동선 게시물'
-                    : c.panel.feed === 'all'
-                      ? '새로 올라온 동선'
-                      : '팔로우한 여행자의 동선'}
-                </h2>
-                {c.posts.map((p) => (
-                  <Story
-                    key={p.id}
-                    post={p}
-                    c={c}
-                    own={p.author.id === props.account.user.id}
-                  />
-                ))}
-              </>
+              <span />
             )}
-            {!c.error && !c.posts.length && !c.users.length && (
-              <p className={s.card}>{c.empty}</p>
-            )}
-            {c.pages > 1 && (
-              <div className={s.line}>
+          </header>
+          {props.account.isDemo && !c.settings && (
+            <small>
+              미리보기 · 게시물과 팔로우는 다른 회원에게 보이지 않아요.
+            </small>
+          )}
+          {c.showTabs && (
+            <nav aria-label="여행 채널 메뉴" className={s.tabs}>
+              {c.tabs.map((t) => (
                 <button
-                  disabled={c.page === 1}
-                  onClick={() => c.changePage(c.page - 1)}
+                  key={t.feed}
+                  aria-pressed={c.panel.feed === t.feed}
+                  onClick={() => c.open({ feed: t.feed }, true)}
                 >
-                  이전
+                  {t.label}
                 </button>
-                {c.page} / {c.pages}
-                <button
-                  disabled={c.page === c.pages}
-                  onClick={() => c.changePage(c.page + 1)}
-                >
-                  다음
-                </button>
-              </div>
-            )}
-          </>
-        )}
-      </div>
-    </main>
+              ))}
+            </nav>
+          )}
+          {c.editor?.kind === 'post' ? (
+            <Editor api={props.api} c={c} post={c.editor.post} />
+          ) : c.editor?.kind === 'bio' ? (
+            <div className={s.card}>
+              <label>
+                한 줄 소개
+                <input
+                  value={c.bio}
+                  maxLength={120}
+                  onChange={(e) => c.setBio(e.target.value)}
+                  placeholder="어떤 여행을 좋아하세요?"
+                />
+              </label>
+              <small>{visibility}</small>
+              {c.error && <p role="alert">{c.error}</p>}
+              <button
+                className={s.primary}
+                disabled={c.busy}
+                onClick={c.saveBio}
+              >
+                소개 저장
+              </button>
+            </div>
+          ) : c.settings ? (
+            <Settings c={c} />
+          ) : c.loading ? (
+            <p role="status">불러오는 중…</p>
+          ) : (
+            <>
+              {c.error && (
+                <p role="alert">
+                  {c.error} <button onClick={c.reload}>다시 불러오기</button>
+                </p>
+              )}
+              {c.profile && !c.panel.people && (
+                <Channel profile={c.profile} c={c} />
+              )}
+              {c.panel.people ? (
+                c.users.map((person) => (
+                  <button
+                    key={person.id}
+                    className={s.person}
+                    onClick={() => c.showProfile(person.id)}
+                  >
+                    <Avatar person={person} />
+                    {person.nickname}
+                  </button>
+                ))
+              ) : (
+                <>
+                  <h2>
+                    {c.profile
+                      ? '동선 게시물'
+                      : c.panel.feed === 'all'
+                        ? '새로 올라온 동선'
+                        : '팔로우한 여행자의 동선'}
+                  </h2>
+                  {c.posts.map((p) => (
+                    <Story
+                      key={p.id}
+                      post={p}
+                      c={c}
+                      own={p.author.id === props.account.user.id}
+                    />
+                  ))}
+                </>
+              )}
+              {!c.error && !c.posts.length && !c.users.length && (
+                <p className={s.card}>{c.empty}</p>
+              )}
+              {c.pages > 1 && (
+                <div className={s.line}>
+                  <button
+                    disabled={c.page === 1}
+                    onClick={() => c.changePage(c.page - 1)}
+                  >
+                    이전
+                  </button>
+                  {c.page} / {c.pages}
+                  <button
+                    disabled={c.page === c.pages}
+                    onClick={() => c.changePage(c.page + 1)}
+                  >
+                    다음
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </main>
+      {c.root && (
+        <TravelNav
+          current="creator"
+          busy={c.busy}
+          onHome={props.onBack}
+          onCreate={props.onCreateTrip}
+          onCreator={() => c.open({ feed: props.account.user.id }, true)}
+        />
+      )}
+    </>
   );
 }
