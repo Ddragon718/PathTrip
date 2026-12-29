@@ -47,7 +47,7 @@
           "image": "./assets/icon.png",
           "imageWidth": 160,
           "resizeMode": "contain",
-          "backgroundColor": "#F5F1E8"
+          "backgroundColor": "#FFFFFF"
         }
       ]
     ],

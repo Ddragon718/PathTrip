@@ -67,3 +67,26 @@ test('입력란과 장소 분류 및 담기 버튼의 최소 터치 높이를 �
   assert.notEqual(s.chip.backgroundColor, s.filled.backgroundColor);
   assert.notEqual(s.selected.borderBottomColor, s.tab.borderBottomColor);
 });
+
+test('앱 시작 배경은 Expo와 iOS에서 첫 화면의 흰 바탕과 일치한다', () => {
+  const { expo } = JSON.parse(readFileSync('apps/mobile/app.json', 'utf8'));
+  const splash = expo.plugins.find(
+    (item) => Array.isArray(item) && item[0] === 'expo-splash-screen'
+  );
+  assert.equal(splash[1].backgroundColor, colors.paper);
+  const palette = JSON.parse(
+    readFileSync(
+      'apps/mobile/ios/PathTrip/Images.xcassets/SplashScreenBackground.colorset/Contents.json',
+      'utf8'
+    )
+  );
+  const { components } = palette.colors[0].color;
+  const hex = ['red', 'green', 'blue']
+    .map((key) =>
+      Math.round(255 * Number(components[key]))
+        .toString(16)
+        .padStart(2, '0')
+    )
+    .join('');
+  assert.equal('#' + hex.toUpperCase(), colors.paper);
+});

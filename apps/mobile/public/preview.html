@@ -11,8 +11,8 @@
       body {
         margin: 0;
         min-height: 100svh;
-        background: #eceee8;
-        color: #173e35;
+        background: #f5f6f6;
+        color: #121313;
         font-family:
           -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif;
       }
@@ -24,13 +24,13 @@
         gap: 18px;
       }
       .brand {
-        font-family: Georgia, serif;
-        font-size: 25px;
+        letter-spacing: -1.1px;
+        font-size: 23px;
         font-weight: 700;
       }
       .label {
         padding: 8px 13px;
-        border: 1px solid #cdd5cc;
+        color: #626667;
         border-radius: 99px;
         font-size: 12px;
       }
@@ -42,31 +42,25 @@
         align-items: center;
         padding: 22px 24px 30px;
       }
-      .eyebrow {
-        color: #c46945;
-        font-size: 12px;
-        font-weight: 700;
-        letter-spacing: 0.12em;
-      }
       h1 {
         font-size: 38px;
-        font-weight: 600;
-        line-height: 1.35;
+        font-weight: 700;
+        line-height: 1.32;
         letter-spacing: -0.05em;
         margin: 14px 0 20px;
       }
       p {
-        color: #66786c;
+        color: #535758;
         font-size: 14px;
         line-height: 1.8;
       }
       .instructions {
-        border-top: 1px solid #ccd5cb;
+        border-top: 1px solid #dcdede;
         margin-top: 28px;
         padding-top: 20px;
       }
       .instructions b {
-        color: #173e35;
+        color: #121313;
         font-weight: 600;
       }
       .note {
@@ -76,12 +70,12 @@
       .device {
         width: 390px;
         height: clamp(540px, calc(100svh - 120px), 844px);
-        border: 9px solid #26332f;
+        border: 6px solid #151616;
         border-radius: 49px;
-        background: #fffdf9;
+        background: #ffffff;
         box-shadow:
-          0 26px 70px #173e3526,
-          0 0 0 1px #829087;
+          0 16px 54px #12131312,
+          0 0 0 1px #acadae;
         overflow: hidden;
         display: flex;
         flex-direction: column;
@@ -101,7 +95,7 @@
         width: 96px;
         height: 23px;
         border-radius: 20px;
-        background: #26332f;
+        background: #151616;
         position: absolute;
         top: 5px;
         left: 50%;
@@ -113,7 +107,7 @@
         flex: 1;
         min-height: 0;
         border: 0;
-        background: #fffdf9;
+        background: #ffffff;
       }
       .home-indicator {
         flex: 0 0 17px;
@@ -125,7 +119,7 @@
         width: 110px;
         height: 4px;
         border-radius: 99px;
-        background: #26332f;
+        background: #151616;
       }
       @media (max-width: 760px) {
         header {
@@ -140,7 +134,6 @@
         .intro {
           width: min(390px, 100%);
         }
-        .eyebrow,
         h1,
         .intro > p:not(.note),
         .instructions {
@@ -159,27 +152,26 @@
   </head>
   <body>
     <header>
-      <span class="brand">PathTrip</span
-      ><span class="label">모바일 앱 · 인터랙티브 미리보기</span>
+      <span class="brand">PathTrip</span><span class="label">앱 미리보기</span>
     </header>
     <main>
       <section class="intro">
-        <span class="eyebrow">YOUR NEXT JOURNEY</span>
-        <h1>손안에서 시작하는<br />다음 여행.</h1>
+        <h1>동선을 따라<br />여행 둘러보기</h1>
         <p>
-          휴대폰 안의 화면을 직접 눌러보세요.<br />별도로 만든 모바일 앱의 실제
-          화면 코드를<br />브라우저에서 실행하고 있습니다.
+          사진을 옆으로 밀거나 아래 장소 이름을 눌러 보세요. 여행 제목을 누르면
+          방문 순서와 설명이 열려요.
         </p>
         <div class="instructions">
+          <p><b>돋보기</b>로 지역과 장소를 검색해 보세요.</p>
           <p>
-            <b>여행 카드</b> → 장소와 동선 보기<br /><b>장소 추가</b> → 국내
-            여행지 둘러보기<br /><b>새 여행</b> → 국내 일정 만들기
+            <b>지도</b>에서 내 여행과 저장한 동선을 확인하고, 위쪽 <b>＋</b>로
+            새 여행을 만들 수 있어요.
           </p>
+          <p><b>사람</b> 아이콘을 누르면 여행 채널이 열려요.</p>
         </div>
         <p class="note">
-          웹사이트 축소 화면이 아닌 앱 UI 미리보기입니다.<br />iOS 네이티브
-          실행은 아니며, 실제 지도·햅틱·보안 저장소는 실기기 검증이 필요합니다.
-          샘플 데이터는 새로고침하면 초기화됩니다.
+          샘플 데이터는 새로고침하면 초기화돼요. 실제 지도와 햅틱은 iPhone에서
+          확인해 주세요.
         </p>
       </section>
       <section class="device" aria-label="PathTrip 휴대폰 앱 미리보기">
