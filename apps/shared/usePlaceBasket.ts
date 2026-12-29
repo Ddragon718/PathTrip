@@ -15,7 +15,7 @@ type Location = Pick<
 >;
 
 // A single venue can be returned by more than one category or search.
-function identity(place: Location) {
+export function identity(place: Location) {
   return place.googlePlaceId
     ? 'google:' + place.googlePlaceId
     : [
@@ -114,6 +114,18 @@ export function usePlaceBasket(
     review,
     browse,
     approve,
+    reviewPin: (item: DiscoveryPlace) => {
+      if (
+        review ||
+        submitting.current ||
+        item.source !== 'PIN' ||
+        picker.status(item) !== 'available'
+      )
+        return;
+      setError('');
+      setItems((previous) => [...previous, item]);
+      setReview(true);
+    },
     reviewItems: () => {
       if (size && !submitting.current) setReview(true);
     },

@@ -1,6 +1,11 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  pinCamera,
+  type PickProps,
+  type PinCamera,
+} from '../../../shared/mapPin';
 import { attributionUrl } from '../../../shared/routeDisplay';
 import {
   mapProviderLabel,
@@ -19,13 +24,18 @@ export type MapPoint = {
 };
 
 export function TravelMap({
+  onPick,
+  onStartPin,
+  initialPin,
+  initialCamera,
   provider,
   destination,
   points,
   paths = [],
   position,
   fill,
-}: {
+}: PickProps & {
+  initialCamera?: PinCamera | undefined;
   provider: MapProvider;
   destination: DestinationType;
   points: MapPoint[];
@@ -33,6 +43,12 @@ export function TravelMap({
   position?: GeoPoint | undefined;
   fill?: boolean;
 }) {
+  const camera = useRef<PinCamera | undefined>(undefined);
+  const pick = useRef(onPick);
+  useEffect(() => {
+    pick.current = onPick;
+  }, [onPick]);
+  const picking = !!onPick;
   const frame = useRef<HTMLIFrameElement>(null);
   const surface = useRef<HTMLDialogElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -60,11 +76,20 @@ export function TravelMap({
     () =>
       JSON.stringify({
         type: 'PATHTRIP_MAP_DATA',
-        points: points.filter(
-          (point) =>
-            !point.locationUnavailable &&
-            (provider === 'GOOGLE' || !point.googlePlaceId)
-        ),
+        picking,
+        initialPin,
+        camera: initialCamera,
+        points: points
+          .filter(
+            (point) =>
+              !point.locationUnavailable &&
+              (provider === 'GOOGLE' || !point.googlePlaceId)
+          )
+          .map(({ name, latitude, longitude }) => ({
+            name,
+            latitude,
+            longitude,
+          })),
         paths: points.every(
           (p) =>
             !p.locationUnavailable &&
@@ -73,7 +98,7 @@ export function TravelMap({
           ? paths
           : [],
       }),
-    [points, provider, paths]
+    [points, provider, paths, picking, initialPin, initialCamera]
   );
   useEffect(() => {
     const send = () => {
@@ -88,6 +113,10 @@ export function TravelMap({
         event.source === frame.current?.contentWindow &&
         event.origin === window.location.origin
       ) {
+        if (event.data?.type === 'PATHTRIP_MAP_CAMERA')
+          camera.current = pinCamera(event.data.camera);
+        if (event.data?.type === 'PATHTRIP_MAP_PIN')
+          pick.current?.(event.data.point);
         if (event.data?.type === 'PATHTRIP_MAP_READY') send();
         if (event.data?.type === 'PATHTRIP_MAP_EXPAND') resize(true);
         if (event.data?.type === 'PATHTRIP_MAP_CLOSE') resize(false);
@@ -135,6 +164,18 @@ export function TravelMap({
         }}
       >
         {panel}
+        {onStartPin && (
+          <button
+            className="map-resize pin-start"
+            aria-label="지도에 핀 찍기"
+            onClick={() => {
+              if (expanded) resize(false);
+              onStartPin({ camera: camera.current });
+            }}
+          >
+            ＋ 핀 찍기
+          </button>
+        )}
         <button
           type="button"
           ref={toggle}

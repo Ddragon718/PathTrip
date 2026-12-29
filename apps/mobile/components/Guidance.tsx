@@ -1,3 +1,4 @@
+import { pinDirections } from '../../shared/mapPin';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useKeepAwake } from 'expo-keep-awake';
 import * as Location from 'expo-location';
@@ -192,6 +193,11 @@ function Choose({
           paddingBottom: 14,
         }}
       >
+        {setup.target.isMapPin && (
+          <Text style={[s.summary, { marginBottom: 12 }]}>
+            핀 안내 · {pinDirections(setup.target)}
+          </Text>
+        )}
         <View style={[s.options, { gap: wide ? 8 : 10 }]}>
           {guideModes.map((mode) => {
             const active = mode === setup.mode;
@@ -481,6 +487,9 @@ function ActiveGuide(props: ActiveGuidanceProps) {
             <Text style={s.place}>
               {guideNames[props.mode]} · {g.target.name}
             </Text>
+            {g.target.isMapPin && (
+              <Text style={s.summary}>핀 안내 · {pinDirections(g.target)}</Text>
+            )}
             <Text style={s.note}>
               {isTransit(props.mode) ? transitNotice : roadNotice}
             </Text>

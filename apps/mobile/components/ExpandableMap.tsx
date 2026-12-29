@@ -1,11 +1,12 @@
 import { useMemo, useRef, useState, type ComponentProps } from 'react';
-import { Linking, Modal, StyleSheet, Text, View } from 'react-native';
+import { Linking, Modal, Platform, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   SafeAreaProvider,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
+import type { PinStart } from '../../shared/mapPin';
 import { attributionUrl } from '../../shared/routeDisplay';
 import { AppPressable as Pressable } from './AppPressable';
 import { TravelMap, type MapCamera } from './TravelMap';
@@ -16,7 +17,13 @@ export function ExpandableMap(props: Props) {
   const [expanded, setExpanded] = useState<{
     camera?: MapCamera | undefined;
   } | null>(null);
+  const pending = useRef<PinStart | null>(null);
   const close = () => setExpanded(null);
+  const afterClose = () => {
+    const start = pending.current;
+    pending.current = null;
+    if (start) props.onStartPin?.(start);
+  };
   // WKWebView may cancel DOM pointer events as soon as the map starts tracking a touch.
   const cameraRef = useRef<MapCamera | undefined>(undefined);
   const hold = useMemo(
@@ -45,19 +52,33 @@ export function ExpandableMap(props: Props) {
           />
         </View>
       </GestureDetector>
-      {expanded && (
-        <Modal
-          visible
-          presentationStyle="fullScreen"
-          supportedOrientations={['portrait', 'landscape']}
-          animationType="fade"
-          onRequestClose={close}
-        >
-          <SafeAreaProvider>
-            <FullMap {...props} initialCamera={expanded.camera} close={close} />
-          </SafeAreaProvider>
-        </Modal>
-      )}
+      <Modal
+        visible={!!expanded}
+        onDismiss={afterClose}
+        presentationStyle="fullScreen"
+        supportedOrientations={['portrait', 'landscape']}
+        animationType="fade"
+        onRequestClose={close}
+      >
+        <SafeAreaProvider>
+          {expanded && (
+            <FullMap
+              {...props}
+              initialCamera={expanded.camera}
+              close={close}
+              onStartPin={
+                props.onStartPin
+                  ? (start) => {
+                      pending.current = start;
+                      close();
+                      if (Platform.OS !== 'ios') afterClose();
+                    }
+                  : undefined
+              }
+            />
+          )}
+        </SafeAreaProvider>
+      </Modal>
     </>
   );
 }

@@ -14,7 +14,8 @@ function harness(
   key = 'fake-test-key',
   disabledMessage = '',
   native = false,
-  protocol = 'https:'
+  protocol = 'https:',
+  destination = 'INTERNATIONAL'
 ) {
   const status = {
     hidden: false,
@@ -28,6 +29,7 @@ function harness(
   const scripts = [];
   const messages = [];
   const listeners = {};
+  const events = {};
   const pointer = {};
   let hold;
   const overlays = [];
@@ -82,7 +84,7 @@ function harness(
     provider,
     key,
     disabledMessage,
-    destination: 'INTERNATIONAL',
+    destination,
     mapId: 'DEMO_MAP_ID',
   };
   const window = {
@@ -103,6 +105,11 @@ function harness(
     kakao: {
       maps: {
         Map,
+        event: {
+          addListener: (_, name, callback) => {
+            events[name] = callback;
+          },
+        },
         CustomOverlay: Overlay,
         Polyline: Overlay,
         LatLngBounds: Bounds,
@@ -151,6 +158,7 @@ function harness(
   return {
     status,
     pointer,
+    events,
     held: () => hold?.(),
     nativeMessages,
     didRetry: () => retried,
@@ -331,3 +339,45 @@ for (const provider of ['KAKAO', 'GOOGLE']) {
     assert.equal(map.overlays[3].map, null);
   });
 }
+
+test('국내 핀 선택 중에만 터치를 전달하고 빈 지도에서도 선택 표시를 한 개만 유지한다', async () => {
+  const location = { latitude: 37.46, longitude: 126.71 };
+  const data = {
+    type: 'PATHTRIP_MAP_DATA',
+    picking: true,
+    points: [],
+    camera: { ...location, level: 4 },
+  };
+  const click = {
+    latLng: {
+      getLat: () => location.latitude,
+      getLng: () => location.longitude,
+    },
+  };
+  for (const destination of ['DOMESTIC', 'INTERNATIONAL']) {
+    const map = harness('KAKAO', 'test', '', true, 'https:', destination);
+    await map.ready();
+    const picks = () =>
+      map.nativeMessages.filter((m) => m.type === 'PATHTRIP_MAP_PIN');
+    map.events.click(click);
+    map.receive([], { data, origin: 'https://other.example' });
+    map.events.click(click);
+    assert.equal(picks().length, 0);
+    map.receive([], { data });
+    map.events.click(click);
+    if (destination === 'INTERNATIONAL') {
+      assert.equal(picks().length, 0);
+      continue;
+    }
+    assert.equal(map.maps[0].level, 4);
+    assert.deepEqual(picks()[0].point, location);
+    assert.equal(map.overlays[0].content.className, 'selected-pin');
+    map.events.click(click);
+    assert.equal(map.overlays[0].map, null);
+    assert.equal(map.overlays[1].map, map.maps[0]);
+    map.receive([]);
+    assert.equal(map.overlays[1].map, null);
+    map.events.click(click);
+    assert.equal(picks().length, 2);
+  }
+});

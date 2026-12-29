@@ -3012,3 +3012,117 @@ body:has(.map-surface:modal) {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.map-resize.pin-start {
+  right: auto;
+  left: max(12px, env(safe-area-inset-left));
+  background: var(--forest);
+  color: white;
+}
+.button.pin-browse {
+  width: 100%;
+  margin-bottom: 14px;
+  color: var(--forest);
+  background: #ebf1eb;
+}
+.pin-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pin-editor > * {
+  flex-shrink: 0;
+}
+.pin-editor p {
+  margin: 0;
+  font-size: 0.94rem;
+  line-height: 1.55;
+}
+.pin-picker-map {
+  height: clamp(230px, 44dvh, 460px);
+  border-radius: 18px;
+  overflow: hidden;
+}
+.pin-picker-map .travel-map {
+  min-height: 0;
+}
+.pin-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.pin-link {
+  color: var(--forest);
+  background: transparent;
+  padding: 0;
+  border: 0;
+  min-height: 44px;
+  font-size: 0.87rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.pin-editor label {
+  display: grid;
+  gap: 8px;
+  font-size: 0.91rem;
+  font-weight: 700;
+}
+.pin-editor input,
+.pin-editor textarea {
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.55;
+  color: var(--forest);
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  padding: 12px 14px;
+  resize: vertical;
+  width: 100%;
+  min-width: 0;
+}
+.pin-editor small {
+  font-size: 0.84rem;
+  color: #53685e;
+  line-height: 1.6;
+}
+.pin-editor small:empty {
+  display: none;
+}
+.pin-categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pin-categories button {
+  padding: 0 10px;
+  min-height: 44px;
+  flex: 1 0 auto;
+  border: none;
+  border-radius: 24px;
+  background: var(--cream);
+  color: var(--forest);
+  font-weight: 700;
+  cursor: pointer;
+}
+.pin-categories button[aria-pressed='true'] {
+  background: #d7ea8a;
+}
+.pin-note,
+.place-copy .pin-note {
+  font-size: 0.85rem;
+  color: var(--forest);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  margin: 6px 0;
+}
+.place-copy .pin-note {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}

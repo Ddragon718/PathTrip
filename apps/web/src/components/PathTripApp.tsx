@@ -26,6 +26,9 @@ import { previewCreators } from '../../../shared/creator';
 import { TravelNav } from './travel-nav';
 import { CreatorScreen } from './creator-screen';
 import { usePlaceBasket, visitMinutes } from '../../../shared/usePlaceBasket';
+import { PinEditor } from './pin-editor';
+import { pinLabel, pinDirections, type PinStart } from '../../../shared/mapPin';
+import { useMapPin } from '../../../shared/useMapPin';
 import { PlaceExplorer } from './PlaceExplorer';
 
 import {
@@ -1213,7 +1216,7 @@ function TripWorkspace({
   onTripChanged: (trip: TripDetail) => void;
 }) {
   const [tab, setTab] = useState<'places' | 'route'>('places');
-  const [showPlaceForm, setShowPlaceForm] = useState(false);
+  const [showPlaceForm, setShowPlaceForm] = useState<boolean | PinStart>(false);
   const [recommendation, setRecommendation] =
     useState<RouteRecommendation | null>(
       isDemo && trip.id === 1 ? previewOrder(trip.places) : null
@@ -1355,6 +1358,7 @@ function TripWorkspace({
             <section className="places-panel">
               <div className="places-map">
                 <TravelMap
+                  onStartPin={setShowPlaceForm}
                   provider={provider}
                   destination={trip.destinationType ?? 'DOMESTIC'}
                   points={trip.places}
@@ -1405,6 +1409,7 @@ function TripWorkspace({
                       key={place.id}
                       place={place}
                       handle={handle}
+                      onEditPin={() => setShowPlaceForm({ place })}
                       onDelete={async () => {
                         setIsBusy(true);
                         try {
@@ -1509,6 +1514,7 @@ function TripWorkspace({
       </section>
       {showPlaceForm && (
         <AddPlaceModal
+          start={showPlaceForm}
           trip={trip}
           provider={provider}
           isDemo={isDemo}
@@ -1526,12 +1532,14 @@ function TripWorkspace({
 }
 
 function PlaceRow({
+  onEditPin,
   place,
   handle,
   onDelete,
 }: {
   place: Place;
   handle: ReactNode;
+  onEditPin: () => void;
   onDelete: () => void;
 }) {
   return (
@@ -1561,8 +1569,22 @@ function PlaceRow({
           </span>
         ))}
         <p>
-          {place.address ?? '주소 미입력'} · 약 {place.stayTimeMinutes}분
+          {place.address || (place.isMapPin ? pinLabel(place) : '주소 미입력')}{' '}
+          · 약 {place.stayTimeMinutes}분
         </p>
+        {place.isMapPin && (
+          <>
+            {place.accessNote && <p className="pin-note">{place.accessNote}</p>}
+            <button
+              type="button"
+              className="pin-link"
+              aria-label={place.name + ' 핀 보기 및 수정'}
+              onClick={onEditPin}
+            >
+              핀 보기 · 수정
+            </button>
+          </>
+        )}
       </div>
       <button
         className="icon-button delete-button"
@@ -1576,12 +1598,14 @@ function PlaceRow({
 }
 
 function AddPlaceModal({
+  start,
   trip,
   provider,
   isDemo,
   onClose,
   onSaved,
 }: {
+  start: true | PinStart;
   trip: TripDetail;
   provider: MapProvider;
   isDemo: boolean;
@@ -1589,6 +1613,7 @@ function AddPlaceModal({
   onSaved: (trip: TripDetail) => void;
 }) {
   const basket = usePlaceBasket(trip, api, isDemo, onSaved);
+  const pin = useMapPin(start, trip, api, isDemo, basket, onSaved, onClose);
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -1598,10 +1623,11 @@ function AddPlaceModal({
   }, []);
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
-  }, [basket.review]);
+  }, [basket.review, pin.step]);
 
   function close() {
-    if (basket.saving) return;
+    if (basket.saving || pin.saving) return;
+    if (pin.step) return pin.back();
     if (basket.review) return basket.browse();
     if (!basket.size || window.confirm(basket.discardMessage)) onClose();
   }
@@ -1622,28 +1648,44 @@ function AddPlaceModal({
       <header className="basket-header">
         <div>
           <h2 id="discovery-title" ref={heading} tabIndex={-1}>
-            {basket.review ? '담은 장소 확인' : '어디에 가고 싶나요?'}
+            {pin.step
+              ? pin.title
+              : basket.review
+                ? '담은 장소 확인'
+                : '어디에 가고 싶나요?'}
           </h2>
           {basket.review && <span>{trip.title}</span>}
         </div>
         <button
           className="icon-button"
-          disabled={basket.saving}
-          aria-label={basket.review ? '장소 선택으로 돌아가기' : '닫기'}
+          disabled={basket.saving || pin.saving}
+          aria-label={
+            pin.step
+              ? '이전으로'
+              : basket.review
+                ? '장소 선택으로 돌아가기'
+                : '닫기'
+          }
           onClick={close}
         >
-          {basket.review ? <BackIcon /> : <CloseIcon />}
+          {pin.step || basket.review ? <BackIcon /> : <CloseIcon />}
         </button>
       </header>
-      <div className="basket-content" hidden={basket.review}>
-        <PlaceExplorer
-          region={trip.region}
-          provider={provider}
-          isDemo={isDemo}
-          api={api}
-          picker={basket.picker}
-        />
+      <div className="basket-content" hidden={basket.review || !!pin.step}>
+        <button className="button pin-browse" onClick={pin.begin}>
+          <PinIcon /> 지도에 핀 찍기
+        </button>
+        {(start === true || (!pin.step && !basket.review)) && (
+          <PlaceExplorer
+            region={trip.region}
+            provider={provider}
+            isDemo={isDemo}
+            api={api}
+            picker={basket.picker}
+          />
+        )}
       </div>
+      {pin.step && <PinEditor pin={pin} places={trip.places} />}
       {basket.review && (
         <div className="basket-content">
           <section className="place-receipt">
@@ -1661,6 +1703,10 @@ function AddPlaceModal({
                     </small>
                     <strong>{item.name}</strong>
                     {item.address && <p>{item.address}</p>}
+                    {item.source === 'PIN' && <p>핀 · {pinLabel(item)}</p>}
+                    {item.accessNote && (
+                      <p className="pin-note">{item.accessNote}</p>
+                    )}
                   </div>
                   <button
                     className="icon-button"
@@ -1680,40 +1726,42 @@ function AddPlaceModal({
           </section>
         </div>
       )}
-      <footer className="basket-footer">
-        {basket.error && <p role="alert">{basket.error}</p>}
-        {basket.review ? (
-          <>
-            <button
-              className="button button-secondary"
-              disabled={basket.saving}
-              onClick={basket.browse}
-            >
-              더 담기
-            </button>
+      {!pin.step && (
+        <footer className="basket-footer">
+          {basket.error && <p role="alert">{basket.error}</p>}
+          {basket.review ? (
+            <>
+              <button
+                className="button button-secondary"
+                disabled={basket.saving}
+                onClick={basket.browse}
+              >
+                더 담기
+              </button>
+              <button
+                className="button button-forest"
+                disabled={basket.saving}
+                onClick={basket.approve}
+              >
+                {basket.saving ? '저장 중…' : basket.size + '곳 여행에 추가'}
+              </button>
+            </>
+          ) : (
             <button
               className="button button-forest"
-              disabled={basket.saving}
-              onClick={basket.approve}
+              disabled={!basket.size}
+              onClick={basket.reviewItems}
             >
-              {basket.saving ? '저장 중…' : basket.size + '곳 여행에 추가'}
+              <span aria-live="polite">
+                {basket.size
+                  ? '담은 장소 ' + basket.size + '곳 확인'
+                  : '여러 장소를 담고 한 번에 추가하세요'}
+              </span>
+              {!!basket.size && <ArrowIcon />}
             </button>
-          </>
-        ) : (
-          <button
-            className="button button-forest"
-            disabled={!basket.size}
-            onClick={basket.reviewItems}
-          >
-            <span aria-live="polite">
-              {basket.size
-                ? '담은 장소 ' + basket.size + '곳 확인'
-                : '여러 장소를 담고 한 번에 추가하세요'}
-            </span>
-            {!!basket.size && <ArrowIcon />}
-          </button>
-        )}
-      </footer>
+          )}
+        </footer>
+      )}
     </dialog>
   );
 }
@@ -1832,6 +1880,9 @@ function RouteView({
               <div>
                 <small>{visitTime(recommendation, item)}</small>
                 <b>{item.name}</b>
+                {stops[index]?.isMapPin && (
+                  <p className="pin-note">{pinDirections(stops[index])}</p>
+                )}
                 {mode && index > 0 && (
                   <button
                     className="guide-link"

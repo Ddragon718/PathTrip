@@ -1,3 +1,4 @@
+import { pinLabel } from '../../shared/mapPin';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Keyboard, StyleSheet, Text, View } from 'react-native';
 import {
@@ -25,6 +26,10 @@ export function PlaceReceipt({ basket: b }: { basket: PlaceBasket }) {
             </Text>
             <Text style={s.name}>{item.name}</Text>
             {item.address ? <Text style={s.help}>{item.address}</Text> : null}
+            {item.source === 'PIN' && (
+              <Text style={s.help}>핀 · {pinLabel(item)}</Text>
+            )}
+            {item.accessNote && <Text style={s.help}>{item.accessNote}</Text>}
           </View>
           <Pressable
             style={s.remove}
@@ -69,6 +74,9 @@ export function PlaceBasketBar({ basket: b }: { basket: PlaceBasket }) {
           </Pressable>
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel={
+              b.saving ? '저장 중' : b.size + '곳 여행에 추가'
+            }
             style={s.primary}
             disabled={b.saving}
             hitSlop={0}

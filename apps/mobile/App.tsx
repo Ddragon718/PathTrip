@@ -45,6 +45,9 @@ import { TravelNav } from './components/travel-nav';
 import { CreatorScreen } from './components/creator-screen';
 import { usePlaceBasket } from '../shared/usePlaceBasket';
 import { PlaceReceipt, PlaceBasketBar } from './components/PlaceBasket';
+import { PinButton, PinEditor, PinFooter } from './components/pin-editor';
+import { pinLabel, pinDirections, type PinStart } from '../shared/mapPin';
+import { useMapPin } from '../shared/useMapPin';
 import { PlaceExplorer } from './components/PlaceExplorer';
 import { AppPressable as Pressable } from './components/AppPressable';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -922,7 +925,7 @@ function TripScreen({
   onChange: (trip: TripDetail) => void;
 }) {
   const [tab, setTab] = useState<'places' | 'route'>('places');
-  const [showPlace, setShowPlace] = useState(false);
+  const [showPlace, setShowPlace] = useState<boolean | PinStart>(false);
   const [recommendation, setRecommendation] =
     useState<RouteRecommendation | null>(
       isDemo && trip.id === 1 ? previewOrder(trip.places) : null
@@ -1119,6 +1122,7 @@ function TripScreen({
           }}
           header={
             <ExpandableMap
+              onStartPin={setShowPlace}
               provider={provider}
               destination={trip.destinationType ?? 'DOMESTIC'}
               points={trip.places}
@@ -1129,6 +1133,7 @@ function TripScreen({
               key={place.id}
               place={place}
               handle={handle}
+              onEditPin={() => setShowPlace({ place })}
               onDelete={async () => {
                 setBusy(true);
                 try {
@@ -1242,6 +1247,7 @@ function TripScreen({
       )}
       {showPlace && (
         <AddPlaceModal
+          start={showPlace}
           trip={trip}
           provider={provider}
           isDemo={isDemo}
@@ -1259,12 +1265,14 @@ function TripScreen({
 }
 
 function PlaceCard({
+  onEditPin,
   place,
   handle,
   onDelete,
 }: {
   place: Place;
   handle: ReactNode;
+  onEditPin: () => void;
   onDelete: () => void;
 }) {
   const category = categories.find((item) => item.value === place.category);
@@ -1291,8 +1299,32 @@ function PlaceCard({
           </Text>
         ))}
         <Text numberOfLines={1} style={styles.placeAddress}>
-          {place.address ?? '주소 미입력'} · {place.stayTimeMinutes}분
+          {place.address || (place.isMapPin ? pinLabel(place) : '주소 미입력')}{' '}
+          · {place.stayTimeMinutes}분
         </Text>
+        {place.isMapPin && (
+          <>
+            {!!place.accessNote && (
+              <Text style={styles.pinNote} numberOfLines={2}>
+                {place.accessNote}
+              </Text>
+            )}
+            <Pressable
+              hitSlop={0}
+              accessibilityRole="button"
+              accessibilityLabel={place.name + ' 핀 보기 및 수정'}
+              onPress={onEditPin}
+              style={styles.turnToggle}
+            >
+              <Ionicons
+                name="location-outline"
+                color={palette.forest}
+                size={17}
+              />
+              <Text style={styles.turnLabel}>핀 보기 · 수정</Text>
+            </Pressable>
+          </>
+        )}
       </View>
       <Pressable
         onPress={() =>
@@ -1453,6 +1485,11 @@ function RouteResult({
                   {visitTime(recommendation, place)}
                 </Text>
                 <Text style={styles.timelineName}>{place.name}</Text>
+                {routeCoordinates[index]?.isMapPin && (
+                  <Text style={styles.pinNote}>
+                    {pinDirections(routeCoordinates[index])}
+                  </Text>
+                )}
                 {mode && index > 0 && (
                   <Pressable
                     accessibilityRole="button"
@@ -1665,12 +1702,14 @@ function DateField({
 }
 
 function AddPlaceModal({
+  start,
   trip,
   provider,
   isDemo,
   onClose,
   onSaved,
 }: {
+  start: true | PinStart;
   trip: TripDetail;
   provider: MapProvider;
   isDemo: boolean;
@@ -1678,8 +1717,10 @@ function AddPlaceModal({
   onSaved: (trip: TripDetail) => void;
 }) {
   const basket = usePlaceBasket(trip, api, isDemo, onSaved);
+  const pin = useMapPin(start, trip, api, isDemo, basket, onSaved, onClose);
   function close() {
-    if (basket.saving) return;
+    if (basket.saving || pin.saving) return;
+    if (pin.step) return pin.back();
     if (basket.review) return basket.browse();
     if (!basket.size) return onClose();
     Alert.alert('담은 장소를 비울까요?', basket.discardMessage, [
@@ -1691,30 +1732,51 @@ function AddPlaceModal({
     <Sheet
       visible
       onClose={close}
-      busy={basket.saving}
-      title={basket.review ? '담은 장소 확인' : '어디에 가고 싶나요?'}
-      subtitle={
-        basket.review
-          ? trip.title
-          : trip.region +
-            ' · ' +
-            (isDemo ? '미리보기 샘플' : mapProviderLabel[provider])
+      busy={basket.saving || pin.saving}
+      title={
+        pin.step
+          ? pin.title
+          : basket.review
+            ? '담은 장소 확인'
+            : '어디에 가고 싶나요?'
       }
-      receipt={basket.review ? <PlaceReceipt basket={basket} /> : null}
-      footer={<PlaceBasketBar basket={basket} />}
+      subtitle={
+        pin.step === 'map'
+          ? '지도를 움직여 원하는 위치를 눌러 주세요.'
+          : pin.step || basket.review
+            ? trip.title
+            : trip.region +
+              ' · ' +
+              (isDemo ? '미리보기 샘플' : mapProviderLabel[provider])
+      }
+      panel={pin.step}
+      receipt={
+        pin.step ? (
+          <PinEditor pin={pin} places={trip.places} />
+        ) : basket.review ? (
+          <PlaceReceipt basket={basket} />
+        ) : null
+      }
+      footer={
+        pin.step ? <PinFooter pin={pin} /> : <PlaceBasketBar basket={basket} />
+      }
     >
-      <PlaceExplorer
-        region={trip.region}
-        provider={provider}
-        isDemo={isDemo}
-        api={api}
-        picker={basket.picker}
-      />
+      <PinButton onPress={pin.begin} />
+      {(start === true || (!pin.step && !basket.review)) && (
+        <PlaceExplorer
+          region={trip.region}
+          provider={provider}
+          isDemo={isDemo}
+          api={api}
+          picker={basket.picker}
+        />
+      )}
     </Sheet>
   );
 }
 
 function Sheet({
+  panel,
   receipt,
   footer,
   busy,
@@ -1729,6 +1791,7 @@ function Sheet({
   onClose: () => void;
   title: string;
   subtitle: string;
+  panel?: string | null;
   receipt?: ReactNode;
   footer?: ReactNode;
   children: ReactNode;
@@ -1766,7 +1829,13 @@ function Sheet({
                 style={styles.sheetClose}
                 onPress={onClose}
                 accessibilityRole="button"
-                accessibilityLabel={receipt ? '장소 선택으로 돌아가기' : '닫기'}
+                accessibilityLabel={
+                  panel
+                    ? '이전으로'
+                    : receipt
+                      ? '장소 선택으로 돌아가기'
+                      : '닫기'
+                }
               >
                 <Ionicons
                   name={receipt ? 'chevron-back' : 'close'}
@@ -1785,6 +1854,8 @@ function Sheet({
             </ScrollView>
             {receipt && (
               <ScrollView
+                key={panel ?? 'receipt'}
+                scrollEnabled={panel !== 'map'}
                 keyboardShouldPersistTaps="handled"
                 contentContainerStyle={styles.sheetContent}
               >
@@ -2523,6 +2594,12 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '800',
     marginTop: 3,
+  },
+  pinNote: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: palette.forest,
+    marginTop: 7,
   },
   placeAddress: { color: palette.muted, fontSize: 9, marginTop: 5 },
   deleteText: { color: '#9AA39E', fontSize: 23, paddingHorizontal: 4 },

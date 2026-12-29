@@ -1,4 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
+import type { PickProps } from '../../shared/mapPin';
+import { AppPressable } from './AppPressable';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   mapProviderLabel,
@@ -10,10 +12,12 @@ import {
 
 export function TravelMap({
   provider,
+  onStartPin,
+  onPick,
   points,
   paths,
   fill,
-}: {
+}: PickProps & {
   provider: MapProvider;
   destination: DestinationType;
   points: { name: string; latitude: number; longitude: number }[];
@@ -35,8 +39,20 @@ export function TravelMap({
       <Text style={styles.title}>{mapProviderLabel[provider]}</Text>
       <Text style={styles.subtitle}>지도는 실제 iPhone에서 확인해 주세요.</Text>
       <Text style={styles.caption}>
-        이 미리보기에서는 지도 표시를 생략합니다.
+        {onPick
+          ? '아래에서 좌표를 직접 입력할 수 있어요.'
+          : '이 미리보기에서는 지도 표시를 생략합니다.'}
       </Text>
+      {onStartPin && (
+        <AppPressable
+          accessibilityRole="button"
+          accessibilityLabel="지도에 핀 찍기"
+          style={{ minHeight: 44, justifyContent: 'center' }}
+          onPress={() => onStartPin({})}
+        >
+          <Text style={styles.badgeText}>＋ 핀 찍기</Text>
+        </AppPressable>
+      )}
       <View style={styles.badge}>
         <Text style={styles.badgeText}>
           {paths?.length ? '추천 방문 순서' : '담은 장소'} · {points.length}곳

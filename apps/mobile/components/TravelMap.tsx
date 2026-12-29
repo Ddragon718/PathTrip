@@ -17,6 +17,7 @@ import {
   type RoutePoint,
 } from '@pathtrip/api-client';
 
+import { pinCamera, type PickProps } from '../../shared/mapPin';
 import type { Region } from 'react-native-maps';
 
 export type MapCamera = (GeoPoint & { level: number }) | Region;
@@ -31,6 +32,8 @@ const webBase =
   process.env.EXPO_PUBLIC_MAP_WEB_BASE_URL ?? 'http://localhost:3000';
 
 function NativeMap({
+  onPick,
+  initialPin,
   initialCamera,
   onExpand,
   onCamera,
@@ -39,7 +42,7 @@ function NativeMap({
   paths,
   position,
   destination,
-}: {
+}: PickProps & {
   initialCamera?: MapCamera | undefined;
   onExpand?: (() => void) | undefined;
   onCamera?: ((camera: MapCamera) => void) | undefined;
@@ -50,6 +53,7 @@ function NativeMap({
   destination: DestinationType;
 }) {
   const ref = useRef<MapView>(null);
+  const [selected, setSelected] = useState(initialPin);
   const lines = useMemo(
     () =>
       paths.map((path) =>
@@ -67,6 +71,14 @@ function NativeMap({
     }
     if (initialCamera && 'latitudeDelta' in initialCamera) {
       ref.current?.animateToRegion(initialCamera, 0);
+      return;
+    }
+    if (initialCamera && 'level' in initialCamera) {
+      const delta = 0.005 * 2 ** (initialCamera.level - 3);
+      ref.current?.animateToRegion(
+        { ...initialCamera, latitudeDelta: delta, longitudeDelta: delta },
+        0
+      );
       return;
     }
     if (points.length > 1 || lines.length)
@@ -88,6 +100,11 @@ function NativeMap({
       style={styles.fill}
       onMapReady={fit}
       onLongPress={() => onExpand?.()}
+      onPress={({ nativeEvent }) => {
+        if (!onPick) return;
+        setSelected(nativeEvent.coordinate);
+        onPick(nativeEvent.coordinate);
+      }}
       onRegionChangeComplete={(region) => onCamera?.(region)}
       initialRegion={
         destination === 'DOMESTIC'
@@ -131,11 +148,17 @@ function NativeMap({
       {position && (
         <Marker coordinate={position} title="내 위치" pinColor="#1974E5" />
       )}
+      {onPick && selected && (
+        <Marker coordinate={selected} pinColor="#EA5D33" />
+      )}
     </MapView>
   );
 }
 
 export function TravelMap({
+  onStartPin,
+  onPick,
+  initialPin,
   provider,
   destination,
   points,
@@ -145,7 +168,7 @@ export function TravelMap({
   onCamera,
   onExpand,
   initialCamera,
-}: {
+}: PickProps & {
   provider: MapProvider;
   destination: DestinationType;
   points: Point[];
@@ -179,10 +202,16 @@ export function TravelMap({
       JSON.stringify({
         type: 'PATHTRIP_MAP_DATA',
         camera: initialCamera,
-        points: visiblePoints,
+        picking: !!onPick,
+        initialPin,
+        points: visiblePoints.map(({ name, latitude, longitude }) => ({
+          name,
+          latitude,
+          longitude,
+        })),
         paths: visiblePoints.length === points.length ? paths : [],
       }),
-    [visiblePoints, points.length, paths, initialCamera]
+    [visiblePoints, points.length, paths, initialCamera, onPick, initialPin]
   );
   const send = () => web.current?.postMessage(payload);
   const gps = JSON.stringify({
@@ -248,6 +277,8 @@ export function TravelMap({
           <>
             <NativeMap
               initialCamera={initialCamera}
+              onPick={onPick}
+              initialPin={initialPin}
               onCamera={cameraChanged}
               onExpand={expand}
               points={visiblePoints}
@@ -298,7 +329,24 @@ export function TravelMap({
           onContentProcessDidTerminate={() => setState('failed')}
           onMessage={(event) => {
             try {
-              const { type, camera: view } = JSON.parse(event.nativeEvent.data);
+              const {
+                type,
+                camera: view,
+                point,
+              } = JSON.parse(event.nativeEvent.data);
+              if (
+                type === 'PATHTRIP_MAP_PIN' &&
+                event.nativeEvent.url?.startsWith(origin + '/') &&
+                onPick &&
+                Number.isFinite(point?.latitude) &&
+                Number.isFinite(point?.longitude)
+              ) {
+                onPick({
+                  latitude: point.latitude,
+                  longitude: point.longitude,
+                });
+                return;
+              }
               if (
                 type === 'PATHTRIP_MAP_CAMERA' ||
                 type === 'PATHTRIP_MAP_EXPAND'
@@ -326,6 +374,19 @@ export function TravelMap({
           accessibilityLabel={`${mapProviderLabel[provider]} 여행 지도`}
         />
       )}
+      {onStartPin && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="지도에 핀 찍기"
+          style={[
+            styles.addPin,
+            fill && { top: undefined, bottom: 55, left: 16 },
+          ]}
+          onPress={() => onStartPin({ camera: pinCamera(camera.current) })}
+        >
+          <Text style={styles.addPinText}>＋ 핀 찍기</Text>
+        </Pressable>
+      )}
       {!!onExpand && (
         <Pressable
           accessibilityRole="button"
@@ -349,6 +410,17 @@ const styles = StyleSheet.create({
     marginBottom: 18,
   },
   fill: { flex: 1 },
+  addPin: {
+    position: 'absolute',
+    top: 10,
+    left: 10,
+    minHeight: 44,
+    borderRadius: 24,
+    paddingHorizontal: 15,
+    justifyContent: 'center',
+    backgroundColor: '#173E35',
+  },
+  addPinText: { fontSize: 14, color: '#fff', fontWeight: '800' },
   expand: {
     position: 'absolute',
     top: 10,

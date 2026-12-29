@@ -6,6 +6,21 @@
   let overlays = [];
   let payload = { points: [], paths: [] };
   let tracker;
+  let selected;
+  function showSelection(position) {
+    selected?.setMap(null);
+    selected = undefined;
+    if (!position) return;
+    const content = document.createElement('div');
+    content.className = 'selected-pin';
+    selected = new window.kakao.maps.CustomOverlay({
+      map,
+      position,
+      content,
+      yAnchor: 1,
+      zIndex: 40,
+    });
+  }
   function track(position) {
     if (!map || config.provider !== 'KAKAO') return;
     if (!position) {
@@ -63,7 +78,8 @@
     'pointerdown',
     (event) => {
       cancelHold();
-      if (!map || event.button !== 0 || !event.isPrimary) return;
+      if (!map || payload.picking || event.button !== 0 || !event.isPrimary)
+        return;
       pending = {
         x: event.clientX,
         y: event.clientY,
@@ -124,9 +140,20 @@
     });
     overlays = [];
     const points = payload.points;
-    if (!points.length) return;
+    if (!points.length && !payload.picking) {
+      showSelection(null);
+      return;
+    }
     if (config.provider === 'KAKAO') {
       const sdk = window.kakao.maps;
+      if (payload.picking) {
+        const point = payload.initialPin;
+        showSelection(
+          validLocation(point)
+            ? new sdk.LatLng(point.latitude, point.longitude)
+            : null
+        );
+      } else showSelection(null);
       const bounds = new sdk.LatLngBounds();
       const path = points.map(
         (point) => new sdk.LatLng(point.latitude, point.longitude)
@@ -167,6 +194,7 @@
         map.setCenter(new sdk.LatLng(view.latitude, view.longitude));
         return;
       }
+      if (!path.length) return;
       if (path.length === 1 && !payload.paths.length) {
         map.setCenter(path[0]);
         map.setLevel(4);
@@ -260,7 +288,16 @@
       )
     )
       return;
-    payload = { points: data.points, paths, camera: data.camera };
+    payload = {
+      points: data.points,
+      paths,
+      camera: data.camera,
+      initialPin: data.initialPin,
+      picking:
+        data.picking === true &&
+        config.provider === 'KAKAO' &&
+        config.destination === 'DOMESTIC',
+    };
     try {
       render();
     } catch {
@@ -278,10 +315,19 @@
           center: new window.kakao.maps.LatLng(36.2, 127.8),
           level: 13,
         });
-        if (window.ReactNativeWebView)
-          window.kakao.maps.event?.addListener(map, 'idle', () => {
-            if (!tracker) notify('PATHTRIP_MAP_CAMERA', { camera: camera() });
-          });
+        window.kakao.maps.event?.addListener(map, 'idle', () => {
+          if (!tracker) notify('PATHTRIP_MAP_CAMERA', { camera: camera() });
+        });
+        window.kakao.maps.event?.addListener(map, 'click', ({ latLng }) => {
+          if (!payload.picking || tracker) return;
+          const point = {
+            latitude: latLng.getLat(),
+            longitude: latLng.getLng(),
+          };
+          if (!validLocation(point)) return;
+          showSelection(latLng);
+          notify('PATHTRIP_MAP_PIN', { point });
+        });
       } else {
         const { AdvancedMarkerElement } =
           await window.google.maps.importLibrary('marker');

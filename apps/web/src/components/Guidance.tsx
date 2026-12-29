@@ -1,4 +1,5 @@
 'use client';
+import { pinDirections } from '../../../shared/mapPin';
 import { useEffect, useRef } from 'react';
 import { locationError, type Device } from '../../../shared/guidanceSession';
 import { guideModes, guideNames, isTransit } from '../../../shared/navigation';
@@ -88,6 +89,9 @@ export function Guidance(props: GuidanceProps) {
           </button>
           <small>현재 위치 → {setup.target.name}</small>
           <h2 id="guide-title">어떻게 이동할까요?</h2>
+          {setup.target.isMapPin && (
+            <p className="pin-note">핀 안내 · {pinDirections(setup.target)}</p>
+          )}
           <fieldset className="guide-options" aria-label="이동 수단">
             {guideModes.map((mode) => (
               <label key={mode}>
@@ -175,6 +179,9 @@ function ActiveGuide(props: ActiveGuidanceProps) {
         )}
         <details>
           <summary>안내 상세 보기</summary>
+          {g.target.isMapPin && (
+            <p className="pin-note">핀 안내 · {pinDirections(g.target)}</p>
+          )}
           <p>{isTransit(props.mode) ? transitNotice : roadNotice}</p>
           {g.rides?.map((r, i) => (
             <div key={i} className={r.active ? 'active-ride' : ''}>

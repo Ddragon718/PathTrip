@@ -50,6 +50,7 @@ test('iPhone 카카오 SDK 오류 시 저장한 좌표를 기본 지도에 표�
       PROVIDER_GOOGLE: 'google',
     },
     'react-native-webview': { WebView: 'WebView' },
+    '../../shared/mapPin': { pinCamera: (v) => v },
     './AppPressable': { AppPressable: 'Pressable' },
     '@pathtrip/api-client': { mapProviderLabel: { KAKAO: '카카오맵' } },
   };
@@ -65,9 +66,11 @@ test('iPhone 카카오 SDK 오류 시 저장한 좌표를 기본 지도에 표�
     latitude: 37 + n / 100,
     longitude: 126,
   }));
+  const picked = [];
   function render() {
     i = 0;
     const view = ctx.exports.TravelMap({
+      onPick: (point) => picked.push(point),
       provider: 'KAKAO',
       destination: 'DOMESTIC',
       points,
@@ -84,6 +87,18 @@ test('iPhone 카카오 SDK 오류 시 저장한 좌표를 기본 지도에 표�
   }
   const first = render();
   assert.equal(first.type, 'WebView');
+  const data = JSON.stringify({
+    type: 'PATHTRIP_MAP_PIN',
+    point: { latitude: 37.4, longitude: 126.7 },
+  });
+  first.props.onMessage({
+    nativeEvent: { data, url: 'http://localhost:3000.other.example/' },
+  });
+  assert.equal(picked.length, 0);
+  first.props.onMessage({
+    nativeEvent: { data, url: 'http://localhost:3000/maps/view' },
+  });
+  assert.equal(picked[0].latitude, 37.4);
   first.props.onMessage({
     nativeEvent: { data: '{"type":"PATHTRIP_MAP_ERROR"}' },
   });
@@ -98,6 +113,10 @@ test('iPhone 카카오 SDK 오류 시 저장한 좌표를 기본 지도에 표�
     126.003
   );
   assert.equal(map.props.children[2].props.title, '내 위치');
+  map.props.onPress({
+    nativeEvent: { coordinate: { latitude: 37.5, longitude: 126.6 } },
+  });
+  assert.equal(picked[1].longitude, 126.6);
   bar.props.children[1].props.onPress();
   const next = render();
   assert.equal(next.type, 'WebView');
