@@ -22,8 +22,8 @@ export function MyPage(props: MyPageProps) {
   return (
     <main className="app-background">
       <div className="page-shell account-page">
-        <button className="back-link" onClick={props.onBack} disabled={m.busy}>
-          <BackIcon /> 돌아가기
+        <button className="back-link" onClick={m.back} disabled={m.busy}>
+          <BackIcon /> {m.panel || m.trash ? '뒤로' : '설정으로 돌아가기'}
         </button>
         <h1>마이페이지</h1>
         <div className="account-grid">

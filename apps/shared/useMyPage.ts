@@ -81,6 +81,7 @@ export function useMyPage({
   user,
   api,
   isDemo,
+  onBack,
   onUpdate,
   onPasswordChanged,
 }: MyPageProps) {
@@ -234,6 +235,12 @@ export function useMyPage({
   }
   return {
     panel,
+    back: () => {
+      if (busy || picking || moving) return;
+      if (panel) edit(null);
+      else if (trash) select(kind, false);
+      else onBack();
+    },
     edit,
     save,
     nickname,

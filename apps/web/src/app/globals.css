@@ -1021,8 +1021,7 @@ svg {
   align-items: center;
   gap: 16px;
 }
-.profile-id img,
-.user-chip img {
+.profile-id img {
   border-radius: 50%;
   display: block;
 }
@@ -1127,28 +1126,6 @@ svg {
   .account-page {
     padding-top: 20px;
   }
-}
-.user-chip {
-  cursor: pointer;
-  background: transparent;
-  color: var(--forest);
-  border: 0;
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.76rem;
-  font-weight: 600;
-}
-.user-chip b {
-  width: 29px;
-  height: 29px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--forest);
-  color: white;
-  font-size: 0.7rem;
 }
 .dashboard {
   padding-top: 65px;
@@ -2513,10 +2490,6 @@ body:has(.guidance:modal, .guide-setup:modal) {
   }
   .app-header-actions {
     gap: 5px;
-  }
-  .user-chip {
-    gap: 5px;
-    padding: 0 4px;
   }
   .app-header-actions .demo-badge {
     display: none;

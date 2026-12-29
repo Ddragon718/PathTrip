@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -31,6 +32,7 @@ import {
 } from '../../shared/creator';
 import { Alert } from '../lib/dialogs';
 import { SwipeScreen } from './SwipeScreen';
+import { MyPage } from './MyPage';
 import { AppPressable as Pressable } from './AppPressable';
 
 const ink = '#173E35',
@@ -100,7 +102,7 @@ function Channel({
           <Avatar person={p} big />
           <View style={s.flex}>
             <Text style={s.eyebrow}>
-              {c.mine ? '나의 여행 채널' : '여행 크리에이터'}
+              {c.mine ? '나의 여행 채널' : '여행 채널'}
             </Text>
             <Text
               style={s.name}
@@ -418,18 +420,56 @@ function PostEditor({
   );
 }
 
+function Settings({ c }: { c: CreatorState }) {
+  return (
+    <View style={s.card}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="마이페이지"
+        accessibilityHint="프로필, 비밀번호, 활동 기록을 관리합니다."
+        style={[s.row, s.setting]}
+        onPress={c.openAccount}
+      >
+        <Ionicons name="person-circle-outline" size={27} color={ink} />
+        <View style={s.flex}>
+          <Text style={s.strong}>마이페이지</Text>
+          <Text style={s.note}>프로필 · 비밀번호 · 활동 기록</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={19} color={ink} />
+      </Pressable>
+      {c.profile && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="채널 소개 수정"
+          onPress={c.showBio}
+          style={[s.row, s.setting]}
+        >
+          <Ionicons name="create-outline" size={27} color={ink} />
+          <View style={s.flex}>
+            <Text style={s.strong}>채널 소개 수정</Text>
+            <Text style={s.note}>회원에게 보여 줄 한 줄 소개</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={19} color={ink} />
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
 export function CreatorScreen(props: CreatorProps) {
   const c = useCreator(props);
+  const accountOpen = c.settings === 'account';
   const contentKey = [
     c.panel.feed,
     c.panel.people,
+    c.settings,
     c.editor?.kind,
     c.page,
   ].join('-');
-  return (
+  const channel = (
     <SwipeScreen
       style={s.page}
-      enabled={!c.busy}
+      enabled={!c.busy && !accountOpen}
       onBack={c.back}
       inline={!c.root}
     >
@@ -446,7 +486,17 @@ export function CreatorScreen(props: CreatorProps) {
         <Text accessibilityRole="header" style={s.heading}>
           {c.heading}
         </Text>
-        {!c.editor ? (
+        {c.canOpenSettings ? (
+          <Pressable
+            style={s.back}
+            accessibilityRole="button"
+            accessibilityLabel="설정"
+            disabled={c.busy}
+            onPress={c.openSettings}
+          >
+            <Ionicons name="settings-outline" color={ink} size={23} />
+          </Pressable>
+        ) : !c.editor && !c.settings ? (
           <Pressable
             style={s.back}
             accessibilityRole="button"
@@ -460,7 +510,7 @@ export function CreatorScreen(props: CreatorProps) {
           <View style={{ width: 44 }} />
         )}
       </View>
-      {!c.editor && !c.panel.people && (
+      {c.showTabs && (
         <View style={s.tabs}>
           {c.tabs.map((tab) => (
             <Pressable
@@ -482,11 +532,20 @@ export function CreatorScreen(props: CreatorProps) {
       >
         <ScrollView
           key={contentKey}
+          refreshControl={
+            c.canOpenSettings && !c.busy ? (
+              <RefreshControl
+                refreshing={c.loading}
+                onRefresh={c.reload}
+                tintColor={ink}
+              />
+            ) : undefined
+          }
           contentContainerStyle={s.content}
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
         >
-          {props.isDemo && (
+          {props.account.isDemo && !c.settings && (
             <Text style={s.note}>
               미리보기 · 게시물과 팔로우는 다른 회원에게 보이지 않아요.
             </Text>
@@ -507,6 +566,8 @@ export function CreatorScreen(props: CreatorProps) {
               {!!c.error && <Text style={s.error}>{c.error}</Text>}
               <Action title="소개 저장" onPress={c.saveBio} disabled={c.busy} />
             </View>
+          ) : c.settings ? (
+            <Settings c={c} />
           ) : c.loading ? (
             <ActivityIndicator color={ink} />
           ) : (
@@ -549,7 +610,7 @@ export function CreatorScreen(props: CreatorProps) {
                       key={post.id}
                       post={post}
                       c={c}
-                      own={post.author.id === props.userId}
+                      own={post.author.id === props.account.user.id}
                     />
                   ))}
                 </>
@@ -594,11 +655,29 @@ export function CreatorScreen(props: CreatorProps) {
       </KeyboardAvoidingView>
     </SwipeScreen>
   );
+  // Keep the settings menu visible underneath an interactive iOS back swipe.
+  if (!accountOpen) return channel;
+  return (
+    <View style={s.flex}>
+      <View
+        style={s.flex}
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
+        {channel}
+      </View>
+      <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
+        <MyPage {...props.account} onBack={c.back} />
+      </View>
+    </View>
+  );
 }
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: '#F5F1E8' },
   flex: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  setting: { minHeight: 60, gap: 14 },
   header: {
     backgroundColor: paper,
     paddingHorizontal: 16,

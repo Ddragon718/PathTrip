@@ -20,8 +20,6 @@ import {
   archiveTitle,
   archiveDescription,
 } from '../../../shared/travelArchive';
-import { MyPage } from './MyPage';
-import { avatarText } from '../../../shared/useMyPage';
 import { OrderedPlaces } from './ordered-places';
 import { savePlaceOrder, previewOrder } from '../../../shared/placeOrder';
 import { previewCreators } from '../../../shared/creator';
@@ -219,7 +217,6 @@ export function PathTripApp() {
   const [screen, setScreen] = useState<
     'landing' | 'auth' | 'dashboard' | 'trip' | 'creator'
   >('landing');
-  const [myPage, setMyPage] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [trips, setTrips] = useState<Trip[]>([]);
   const [selectedTrip, setSelectedTrip] = useState<TripDetail | null>(null);
@@ -237,7 +234,6 @@ export function PathTripApp() {
   }, []);
 
   const resetAccount = useCallback(() => {
-    setMyPage(false);
     setUser(null);
     setTrips([]);
     setSelectedTrip(null);
@@ -357,43 +353,32 @@ export function PathTripApp() {
     return (
       <CreatorScreen
         api={creatorApi}
-        userId={user.id}
-        isDemo={isDemo}
+        account={{
+          user,
+          isDemo,
+          api,
+          onUpdate: setUser,
+          onLogout: logOut,
+          onPasswordChanged: () => {
+            logOut();
+            setScreen('auth');
+            window.alert(
+              '비밀번호를 변경했어요. 새 비밀번호로 로그인해 주세요.'
+            );
+          },
+        }}
         onBack={() => setScreen('dashboard')}
       />
     );
-  if (myPage && user)
-    return (
-      <MyPage
-        user={user}
-        isDemo={isDemo}
-        api={api}
-        onBack={() => setMyPage(false)}
-        onUpdate={setUser}
-        onLogout={logOut}
-        onPasswordChanged={() => {
-          logOut();
-          setScreen('auth');
-          window.alert('비밀번호를 변경했어요. 새 비밀번호로 로그인해 주세요.');
-        }}
-      />
-    );
-  const openMyPage = () => {
-    setMyPage(true);
-    window.scrollTo(0, 0);
-  };
-
   if (screen === 'trip' && selectedTrip) {
     return (
       <TripWorkspace
         trip={selectedTrip}
-        user={user}
         isDemo={isDemo}
         onBack={() => {
           setScreen('dashboard');
           setNotice(null);
         }}
-        onProfile={openMyPage}
         onLogout={logOut}
         onTripChanged={(nextTrip) => {
           setSelectedTrip(nextTrip);
@@ -417,7 +402,6 @@ export function PathTripApp() {
       onDismissNotice={() => setNotice(null)}
       onOpenTrip={openTrip}
       onCreator={() => setScreen('creator')}
-      onProfile={openMyPage}
       onLogout={logOut}
       onTripCreated={async (input) => {
         setIsBusy(true);
@@ -890,7 +874,6 @@ function Dashboard({
   onDismissNotice,
   onOpenTrip,
   onCreator,
-  onProfile,
   onLogout,
   onTripCreated,
 }: {
@@ -902,7 +885,6 @@ function Dashboard({
   onDismissNotice: () => void;
   onOpenTrip: (trip: Trip) => void;
   onCreator: () => void;
-  onProfile: () => void;
   onLogout: () => void;
   onTripCreated: (input: NewTripInput) => Promise<boolean>;
 }) {
@@ -910,12 +892,7 @@ function Dashboard({
   const nearestTrip = trips[0];
   return (
     <main className="app-background">
-      <AppHeader
-        user={user}
-        isDemo={isDemo}
-        onProfile={onProfile}
-        onLogout={onLogout}
-      />
+      <AppHeader isDemo={isDemo} onLogout={onLogout} />
       <section className="dashboard page-shell">
         {notice && <Notice text={notice} onClose={onDismissNotice} />}
         <div className="dashboard-heading">
@@ -1039,14 +1016,10 @@ function Dashboard({
 }
 
 function AppHeader({
-  user,
   isDemo,
-  onProfile,
   onLogout,
 }: {
-  user: User | null;
   isDemo: boolean;
-  onProfile: () => void;
   onLogout: () => void;
 }) {
   return (
@@ -1055,20 +1028,6 @@ function AppHeader({
         <Logo compact />
         <div className="app-header-actions">
           {isDemo && <span className="demo-badge">미리보기</span>}
-          <button
-            className="user-chip"
-            onClick={onProfile}
-            aria-label="마이페이지"
-          >
-            <b>
-              {user?.profilePhoto ? (
-                <img alt="" width={29} height={29} src={user.profilePhoto} />
-              ) : (
-                avatarText(user?.nickname ?? '여행자', user?.avatar)
-              )}
-            </b>
-            마이페이지
-          </button>
           <button
             className="icon-button"
             onClick={onLogout}
@@ -1243,18 +1202,14 @@ function CreateTripModal({
 
 function TripWorkspace({
   trip,
-  user,
   isDemo,
   onBack,
-  onProfile,
   onLogout,
   onTripChanged,
 }: {
   trip: TripDetail;
-  user: User | null;
   isDemo: boolean;
   onBack: () => void;
-  onProfile: () => void;
   onLogout: () => void;
   onTripChanged: (trip: TripDetail) => void;
 }) {
@@ -1274,12 +1229,7 @@ function TripWorkspace({
   if (trip.destinationType === 'INTERNATIONAL')
     return (
       <main className="app-background">
-        <AppHeader
-          user={user}
-          isDemo={isDemo}
-          onProfile={onProfile}
-          onLogout={onLogout}
-        />
+        <AppHeader isDemo={isDemo} onLogout={onLogout} />
         <section className="workspace page-shell archive">
           <div className="archive-header">
             <button className="back-link" onClick={onBack}>
@@ -1358,12 +1308,7 @@ function TripWorkspace({
 
   return (
     <main className="app-background workspace-background">
-      <AppHeader
-        user={user}
-        isDemo={isDemo}
-        onProfile={onProfile}
-        onLogout={onLogout}
-      />
+      <AppHeader isDemo={isDemo} onLogout={onLogout} />
       <section className="workspace page-shell">
         <button className="back-link" onClick={onBack}>
           <BackIcon /> 모든 여행

@@ -18,7 +18,15 @@ import {
   type CreatorApi,
 } from '../../../shared/creator';
 import { avatarText } from '../../../shared/useMyPage';
-import { BackIcon, PlusIcon, RouteIcon } from './Icons';
+import {
+  BackIcon,
+  EditIcon,
+  PlusIcon,
+  ProfileIcon,
+  RouteIcon,
+  SettingsIcon,
+} from './Icons';
+import { MyPage } from './MyPage';
 import s from './creator.module.css';
 
 function Avatar({ person }: { person: CreatorIdentity }) {
@@ -41,7 +49,7 @@ function Channel({
         <div className={s.line}>
           <Avatar person={p} />
           <div>
-            <small>{c.mine ? '나의 여행 채널' : '여행 크리에이터'}</small>
+            <small>{c.mine ? '나의 여행 채널' : '여행 채널'}</small>
             <h2>{p.nickname}</h2>
           </div>
         </div>
@@ -241,11 +249,36 @@ function Editor({
     </div>
   );
 }
+function Settings({ c }: { c: CreatorState }) {
+  return (
+    <section className={s.settings}>
+      <button aria-label="마이페이지" onClick={c.openAccount}>
+        <ProfileIcon />
+        <span>
+          마이페이지<small>프로필 · 비밀번호 · 활동 기록</small>
+        </span>
+        <BackIcon />
+      </button>
+      {c.profile && (
+        <button aria-label="채널 소개 수정" onClick={c.showBio}>
+          <EditIcon />
+          <span>
+            채널 소개 수정<small>회원에게 보여 줄 한 줄 소개</small>
+          </span>
+          <BackIcon />
+        </button>
+      )}
+    </section>
+  );
+}
+
 export function CreatorScreen(props: CreatorProps) {
   const c = useCreator(props);
   useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [c.panel, c.editor, c.page]);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [c.panel, c.editor, c.page, c.settings]);
+  if (c.settings === 'account')
+    return <MyPage {...props.account} onBack={c.back} />;
   return (
     <main className={s.page}>
       <div className={s.shell}>
@@ -255,7 +288,16 @@ export function CreatorScreen(props: CreatorProps) {
             {c.root ? '내 여행' : '뒤로'}
           </button>
           <h1>{c.heading}</h1>
-          {!c.editor ? (
+          {c.canOpenSettings ? (
+            <button
+              className={s.gear}
+              onClick={c.openSettings}
+              disabled={c.busy}
+              aria-label="설정"
+            >
+              <SettingsIcon />
+            </button>
+          ) : !c.editor && !c.settings ? (
             <button onClick={c.reload} disabled={c.busy}>
               새로고침
             </button>
@@ -263,13 +305,13 @@ export function CreatorScreen(props: CreatorProps) {
             <span />
           )}
         </header>
-        {props.isDemo && (
+        {props.account.isDemo && !c.settings && (
           <small>
             미리보기 · 게시물과 팔로우는 다른 회원에게 보이지 않아요.
           </small>
         )}
-        {!c.editor && !c.panel.people && (
-          <nav aria-label="크리에이터 메뉴" className={s.tabs}>
+        {c.showTabs && (
+          <nav aria-label="여행 채널 메뉴" className={s.tabs}>
             {c.tabs.map((t) => (
               <button
                 key={t.feed}
@@ -300,6 +342,8 @@ export function CreatorScreen(props: CreatorProps) {
               소개 저장
             </button>
           </div>
+        ) : c.settings ? (
+          <Settings c={c} />
         ) : c.loading ? (
           <p role="status">불러오는 중…</p>
         ) : (
@@ -337,7 +381,7 @@ export function CreatorScreen(props: CreatorProps) {
                     key={p.id}
                     post={p}
                     c={c}
-                    own={p.author.id === props.userId}
+                    own={p.author.id === props.account.user.id}
                   />
                 ))}
               </>

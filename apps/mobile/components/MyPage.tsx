@@ -29,20 +29,24 @@ import { passwordHint } from '../../shared/useAuthForm';
 export function TravelBack({
   onPress,
   disabled = false,
+  label = '내 여행',
 }: {
   onPress: () => void;
   disabled?: boolean;
+  label?: string;
 }) {
   return (
     <Pressable
-      accessibilityLabel="내 여행으로 돌아가기"
+      accessibilityLabel={
+        label === '뒤로' ? '이전 화면' : label + '으로 돌아가기'
+      }
       accessibilityRole="button"
       onPress={onPress}
       disabled={disabled}
       style={s.back}
     >
       <Ionicons name="chevron-back" size={23} color="#173E35" />
-      <Text style={s.buttonText}>내 여행</Text>
+      <Text style={s.buttonText}>{label}</Text>
     </Pressable>
   );
 }
@@ -61,18 +65,18 @@ export function MyPage(props: MyPageProps) {
       style={s.screen}
       enabled={!m.busy}
       inline={!!m.panel || m.trash}
-      onBack={() => {
-        if (m.panel) m.edit(null);
-        else if (m.trash) m.toggleTrash();
-        else props.onBack();
-      }}
+      onBack={m.back}
     >
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={s.bar}>
-          <TravelBack onPress={props.onBack} disabled={m.busy} />
+          <TravelBack
+            onPress={m.back}
+            label={m.panel || m.trash ? '뒤로' : '설정'}
+            disabled={m.busy}
+          />
           <Text accessibilityRole="header" style={s.title}>
             마이페이지
           </Text>

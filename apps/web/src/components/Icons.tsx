@@ -76,6 +76,28 @@ export const BackIcon = (props: IconProps) => (
   </Icon>
 );
 
+export const SettingsIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <circle cx="12" cy="12" r="3.5" />
+    <path d="M10 2h4l.6 2.5 1.9.8 2.2-1.4 2.8 2.8-1.4 2.2.8 1.9L23 11v2l-2.1.2-.8 1.9 1.4 2.2-2.8 2.8-2.2-1.4-1.9.8L14 22h-4l-.6-2.5-1.9-.8-2.2 1.4-2.8-2.8 1.4-2.2-.8-1.9L1 13v-2l2.1-.2.8-1.9-1.4-2.2 2.8-2.8 2.2 1.4 1.9-.8Z" />
+  </Icon>
+);
+
+export const ProfileIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <circle cx="12" cy="12" r="9.5" />
+    <circle cx="12" cy="9" r="3" />
+    <path d="M5.5 18.5c2-5.4 11-5.4 13 0" />
+  </Icon>
+);
+
+export const EditIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M20 13v5a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h5" />
+    <path d="m9 12 9-9a2.1 2.1 0 0 1 3 3l-9 9-4 1Z" />
+  </Icon>
+);
+
 export const TrashIcon = (props: IconProps) => (
   <Icon {...props}>
     <path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6" />

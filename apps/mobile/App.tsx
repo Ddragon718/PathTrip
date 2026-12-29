@@ -28,9 +28,8 @@ import { turnText } from '../shared/navigation';
 import { Guidance } from './components/Guidance';
 import { SwipeScreen } from './components/SwipeScreen';
 import { SwipeBack } from './components/SwipeBack';
-import { MyPage, TravelBack } from './components/MyPage';
+import { TravelBack } from './components/MyPage';
 import { archiveTitle, archiveDescription } from '../shared/travelArchive';
-import { avatarText } from '../shared/useMyPage';
 import {
   useAppSession,
   restoreTitle,
@@ -62,7 +61,6 @@ import {
 import {
   ActivityIndicator,
   AppState,
-  Image,
   KeyboardAvoidingView,
   Linking,
   Modal,
@@ -234,7 +232,7 @@ const successTap = () => {
   ).catch(() => {});
 };
 
-type Screen = 'auth' | 'home' | 'trip' | 'profile' | 'creator';
+type Screen = 'auth' | 'home' | 'trip' | 'creator';
 
 function AppContent({ preview = false }: { preview?: boolean }) {
   const [screen, setScreen] = useState<Screen>(preview ? 'home' : 'auth');
@@ -356,25 +354,21 @@ function AppContent({ preview = false }: { preview?: boolean }) {
     screen === 'creator' && user ? (
       <CreatorScreen
         api={creatorApi}
-        isDemo={isDemo}
-        userId={user.id}
-        onBack={() => setScreen('home')}
-      />
-    ) : screen === 'profile' && user ? (
-      <MyPage
-        user={user}
-        api={api}
-        isDemo={isDemo}
-        onBack={() => setScreen('home')}
-        onUpdate={setUser}
-        onLogout={logout}
-        onPasswordChanged={() => {
-          void logout();
-          Alert.alert(
-            '비밀번호를 변경했어요',
-            '새 비밀번호로 다시 로그인해 주세요.'
-          );
+        account={{
+          user,
+          api,
+          isDemo,
+          onUpdate: setUser,
+          onLogout: logout,
+          onPasswordChanged: () => {
+            logout();
+            Alert.alert(
+              '비밀번호를 변경했어요',
+              '새 비밀번호로 다시 로그인해 주세요.'
+            );
+          },
         }}
+        onBack={() => setScreen('home')}
       />
     ) : screen === 'trip' && selectedTrip ? (
       <TripScreen
@@ -404,10 +398,6 @@ function AppContent({ preview = false }: { preview?: boolean }) {
       onCreator={() => {
         lightTap();
         setScreen('creator');
-      }}
-      onProfile={() => {
-        lightTap();
-        setScreen('profile');
       }}
       onCreate={async (input) => {
         setLoading(true);
@@ -743,7 +733,6 @@ function HomeScreen({
   onDismissMessage,
   onOpenTrip,
   onCreator,
-  onProfile,
   onCreate,
 }: {
   user: User | null;
@@ -754,14 +743,13 @@ function HomeScreen({
   onDismissMessage: () => void;
   onOpenTrip: (trip: Trip) => void;
   onCreator: () => void;
-  onProfile: () => void;
   onCreate: (input: CreateTripInput) => Promise<boolean>;
 }) {
   const [showCreate, setShowCreate] = useState(false);
   return (
     <SafeAreaView style={styles.screen}>
       <StatusBar barStyle="dark-content" />
-      <Header user={user} isDemo={isDemo} onProfile={onProfile} />
+      <Header user={user} isDemo={isDemo} />
       <ScrollView
         contentContainerStyle={styles.homeContent}
         showsVerticalScrollIndicator={false}
@@ -840,15 +828,7 @@ function HomeScreen({
   );
 }
 
-function Header({
-  user,
-  isDemo,
-  onProfile,
-}: {
-  user: User | null;
-  isDemo: boolean;
-  onProfile: () => void;
-}) {
+function Header({ user, isDemo }: { user: User | null; isDemo: boolean }) {
   return (
     <View style={styles.header}>
       <Brand />
@@ -857,30 +837,6 @@ function Header({
         {!isDemo && user?.role === 'ADMIN' && (
           <Text style={styles.previewBadge}>관리자</Text>
         )}
-        <Pressable
-          onPress={onProfile}
-          style={styles.profileLink}
-          accessibilityRole="button"
-          accessibilityLabel="마이페이지"
-        >
-          {user?.profilePhoto ? (
-            <Image source={{ uri: user.profilePhoto }} style={styles.avatar} />
-          ) : (
-            <View style={styles.avatar}>
-              <Text
-                style={[styles.avatarText, user?.avatar && { fontSize: 19 }]}
-              >
-                {avatarText(user?.nickname ?? '여행자', user?.avatar)}
-              </Text>
-            </View>
-          )}
-          <Text style={styles.profileText}>마이페이지</Text>
-          <Ionicons
-            name="chevron-forward"
-            size={14}
-            color={palette.forestSoft}
-          />
-        </Pressable>
       </View>
     </View>
   );
@@ -2252,23 +2208,6 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: 9,
   },
-  avatar: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: palette.forest,
-  },
-  avatarText: { color: palette.white, fontSize: 11, fontWeight: '800' },
-  profileLink: {
-    minHeight: 46,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 4,
-  },
-  profileText: { color: palette.forest, fontWeight: '700', fontSize: 13 },
   homeContent: { paddingHorizontal: 20, paddingTop: 34 },
   kicker: {
     color: palette.orange,

@@ -75,6 +75,42 @@
 .header button:last-child {
   justify-self: end;
 }
+.header .gear {
+  width: 46px;
+  border-radius: 50%;
+}
+.gear svg {
+  width: 23px;
+  height: 23px;
+}
+.settings {
+  background: var(--paper);
+  border-radius: 22px;
+  padding: 8px 16px;
+}
+.settings button {
+  width: 100%;
+  text-align: left;
+  padding: 16px 8px;
+  gap: 14px;
+  background: transparent;
+  font-size: 16px;
+}
+.settings span {
+  flex: 1;
+}
+.settings small {
+  display: block;
+  margin-top: 4px;
+  font-weight: 400;
+}
+.settings svg:first-child {
+  width: 25px;
+  height: 25px;
+}
+.settings svg:last-child {
+  transform: rotate(180deg);
+}
 .tabs,
 .actions,
 .line,

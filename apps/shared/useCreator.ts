@@ -14,18 +14,19 @@ import {
   type CreatorApi,
   type Source,
 } from './creator';
+import type { MyPageProps } from './useMyPage';
 
 type Panel = { feed: CreatorFeed; people?: PeopleKind };
 type Editor = { kind: 'bio' } | { kind: 'post'; post?: CreatorPost };
 export interface CreatorProps {
   api: CreatorApi;
-  userId: number;
-  isDemo: boolean;
+  account: Omit<MyPageProps, 'onBack'>;
   onBack: () => void;
 }
 const message = (e: unknown) =>
   e instanceof ApiError ? e.message : '연결을 확인한 뒤 다시 시도해 주세요.';
-export function useCreator({ api, userId, onBack }: CreatorProps) {
+export function useCreator({ api, account, onBack }: CreatorProps) {
+  const userId = account.user.id;
   const [panels, setPanels] = useState<Panel[]>([{ feed: userId }]);
   const panel = panels[panels.length - 1]!;
   const { feed, people } = panel;
@@ -39,6 +40,7 @@ export function useCreator({ api, userId, onBack }: CreatorProps) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [editor, setEditor] = useState<Editor | null>(null);
+  const [settings, setSettings] = useState<'menu' | 'account' | null>(null);
   const [bio, setBio] = useState('');
   const writing = useRef(false);
 
@@ -91,9 +93,17 @@ export function useCreator({ api, userId, onBack }: CreatorProps) {
   }
   function back() {
     if (writing.current) return;
-    setError('');
     if (editor) {
+      setError('');
       setEditor(null);
+      return;
+    }
+    if (settings) {
+      if (settings === 'account') {
+        setSettings('menu');
+        // Reload the channel after a possible nickname or icon change.
+        setRefresh((n) => n + 1);
+      } else setSettings(null);
       return;
     }
     if (panels.length === 1) {
@@ -120,7 +130,8 @@ export function useCreator({ api, userId, onBack }: CreatorProps) {
     }
   }
   const mine = feed === userId;
-  const root = panels.length === 1 && !editor;
+  const root = panels.length === 1 && !editor && !settings;
+  const showTabs = !editor && !people && !settings;
   const heading =
     editor?.kind === 'bio'
       ? '소개 수정'
@@ -128,11 +139,13 @@ export function useCreator({ api, userId, onBack }: CreatorProps) {
         ? editor.post
           ? '게시물 수정'
           : '동선 게시하기'
-        : people === 'followers'
-          ? '팔로워'
-          : people === 'following'
-            ? '팔로잉'
-            : '여행 크리에이터';
+        : settings
+          ? '설정'
+          : people === 'followers'
+            ? '팔로워'
+            : people === 'following'
+              ? '팔로잉'
+              : '여행 채널';
   return {
     panel,
     profile,
@@ -146,6 +159,15 @@ export function useCreator({ api, userId, onBack }: CreatorProps) {
     setBio,
     open,
     root,
+    settings,
+    showTabs,
+    canOpenSettings: showTabs && mine,
+    openSettings: () => {
+      if (showTabs && mine && !writing.current) setSettings('menu');
+    },
+    openAccount: () => {
+      if (settings === 'menu' && !editor) setSettings('account');
+    },
     mine,
     heading,
     back,
