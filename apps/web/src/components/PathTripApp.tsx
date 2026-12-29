@@ -24,6 +24,8 @@ import { MyPage } from './MyPage';
 import { avatarText } from '../../../shared/useMyPage';
 import { OrderedPlaces } from './ordered-places';
 import { savePlaceOrder, previewOrder } from '../../../shared/placeOrder';
+import { previewCreators } from '../../../shared/creator';
+import { CreatorScreen } from './creator-screen';
 import { usePlaceBasket, visitMinutes } from '../../../shared/usePlaceBasket';
 import { PlaceExplorer } from './PlaceExplorer';
 
@@ -215,7 +217,7 @@ const errorMessage = (error: unknown) => {
 
 export function PathTripApp() {
   const [screen, setScreen] = useState<
-    'landing' | 'auth' | 'dashboard' | 'trip'
+    'landing' | 'auth' | 'dashboard' | 'trip' | 'creator'
   >('landing');
   const [myPage, setMyPage] = useState(false);
   const [user, setUser] = useState<User | null>(null);
@@ -225,6 +227,10 @@ export function PathTripApp() {
   const [isBusy, setIsBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
+  const creatorApi = useMemo(
+    () => (isDemo && user ? previewCreators(user, trips, demoPlaces) : api),
+    [isDemo, user, trips]
+  );
   const loadTrips = useCallback(async () => {
     const result = await api.listTrips();
     setTrips(result.items);
@@ -347,6 +353,15 @@ export function PathTripApp() {
     );
   }
 
+  if (screen === 'creator' && user)
+    return (
+      <CreatorScreen
+        api={creatorApi}
+        userId={user.id}
+        isDemo={isDemo}
+        onBack={() => setScreen('dashboard')}
+      />
+    );
   if (myPage && user)
     return (
       <MyPage
@@ -401,6 +416,7 @@ export function PathTripApp() {
       notice={notice}
       onDismissNotice={() => setNotice(null)}
       onOpenTrip={openTrip}
+      onCreator={() => setScreen('creator')}
       onProfile={openMyPage}
       onLogout={logOut}
       onTripCreated={async (input) => {
@@ -873,6 +889,7 @@ function Dashboard({
   notice,
   onDismissNotice,
   onOpenTrip,
+  onCreator,
   onProfile,
   onLogout,
   onTripCreated,
@@ -884,6 +901,7 @@ function Dashboard({
   notice: string | null;
   onDismissNotice: () => void;
   onOpenTrip: (trip: Trip) => void;
+  onCreator: () => void;
   onProfile: () => void;
   onLogout: () => void;
   onTripCreated: (input: NewTripInput) => Promise<boolean>;
@@ -909,12 +927,18 @@ function Dashboard({
               어디로 떠나볼까요?
             </h1>
           </div>
-          <button
-            className="button button-primary"
-            onClick={() => setShowCreate(true)}
-          >
-            <PlusIcon /> 새 여행 만들기
-          </button>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            <button className="button button-secondary" onClick={onCreator}>
+              <RouteIcon />
+              여행 크리에이터
+            </button>
+            <button
+              className="button button-primary"
+              onClick={() => setShowCreate(true)}
+            >
+              <PlusIcon /> 새 여행 만들기
+            </button>
+          </div>
         </div>
 
         {nearestTrip && (

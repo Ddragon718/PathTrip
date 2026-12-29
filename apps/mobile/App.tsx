@@ -41,6 +41,8 @@ import { useAuthForm, passwordHint } from '../shared/useAuthForm';
 import DateTimePicker from './components/AppDatePicker';
 import { PlaceScroll } from './components/place-scroll';
 import { savePlaceOrder, previewOrder } from '../shared/placeOrder';
+import { previewCreators } from '../shared/creator';
+import { CreatorScreen } from './components/creator-screen';
 import { usePlaceBasket } from '../shared/usePlaceBasket';
 import { PlaceReceipt, PlaceBasketBar } from './components/PlaceBasket';
 import { PlaceExplorer } from './components/PlaceExplorer';
@@ -232,7 +234,7 @@ const successTap = () => {
   ).catch(() => {});
 };
 
-type Screen = 'auth' | 'home' | 'trip' | 'profile';
+type Screen = 'auth' | 'home' | 'trip' | 'profile' | 'creator';
 
 function AppContent({ preview = false }: { preview?: boolean }) {
   const [screen, setScreen] = useState<Screen>(preview ? 'home' : 'auth');
@@ -245,6 +247,10 @@ function AppContent({ preview = false }: { preview?: boolean }) {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
+  const creatorApi = useMemo(
+    () => (isDemo && user ? previewCreators(user, trips, demoPlaces) : api),
+    [isDemo, user, trips]
+  );
   const loadTrips = useCallback(async () => {
     const result = await api.listTrips();
     setTrips(result.items);
@@ -347,7 +353,14 @@ function AppContent({ preview = false }: { preview?: boolean }) {
   }
 
   const detail =
-    screen === 'profile' && user ? (
+    screen === 'creator' && user ? (
+      <CreatorScreen
+        api={creatorApi}
+        isDemo={isDemo}
+        userId={user.id}
+        onBack={() => setScreen('home')}
+      />
+    ) : screen === 'profile' && user ? (
       <MyPage
         user={user}
         api={api}
@@ -388,6 +401,10 @@ function AppContent({ preview = false }: { preview?: boolean }) {
       message={message}
       onDismissMessage={() => setMessage(null)}
       onOpenTrip={openTrip}
+      onCreator={() => {
+        lightTap();
+        setScreen('creator');
+      }}
       onProfile={() => {
         lightTap();
         setScreen('profile');
@@ -725,6 +742,7 @@ function HomeScreen({
   message,
   onDismissMessage,
   onOpenTrip,
+  onCreator,
   onProfile,
   onCreate,
 }: {
@@ -735,6 +753,7 @@ function HomeScreen({
   message: string | null;
   onDismissMessage: () => void;
   onOpenTrip: (trip: Trip) => void;
+  onCreator: () => void;
   onProfile: () => void;
   onCreate: (input: CreateTripInput) => Promise<boolean>;
 }) {
@@ -752,15 +771,31 @@ function HomeScreen({
         <Text style={styles.pageTitle}>
           {user?.nickname ?? '여행자'}님,{`\n`}어디로 떠나볼까요?
         </Text>
-        <Pressable
-          style={styles.createPill}
-          onPress={() => setShowCreate(true)}
-          accessibilityRole="button"
-        >
-          <Text style={styles.createPillPlus}>＋</Text>
-          <Text style={styles.createPillText}>새 여행 만들기</Text>
-        </Pressable>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 10 }}>
+          <Pressable
+            style={styles.createPill}
+            onPress={() => setShowCreate(true)}
+            accessibilityRole="button"
+          >
+            <Text style={styles.createPillPlus}>＋</Text>
+            <Text style={styles.createPillText}>새 여행 만들기</Text>
+          </Pressable>
 
+          <Pressable
+            style={[
+              styles.createPill,
+              { backgroundColor: palette.forest, borderColor: palette.forest },
+            ]}
+            accessibilityLabel="여행 크리에이터"
+            accessibilityRole="button"
+            onPress={onCreator}
+          >
+            <Ionicons name="people-outline" size={17} color={palette.lime} />
+            <Text style={[styles.createPillText, { color: palette.paper }]}>
+              크리에이터
+            </Text>
+          </Pressable>
+        </View>
         {trips[0] && (
           <HeroTrip trip={trips[0]} onPress={() => onOpenTrip(trips[0]!)} />
         )}
