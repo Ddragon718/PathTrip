@@ -86,7 +86,7 @@ test('여행 지도 선택은 저장 후 상세/목록에서도 유지되며 타
     return row;
   });
   t.mock.method(tripRepository, 'findManyByUser', async () => ({
-    items: [row],
+    items: [{ ...row, _count: { places: row.places.length } }],
     total: 1,
   }));
   const changed = await tripService.update(7, 1, {

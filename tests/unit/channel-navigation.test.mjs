@@ -45,6 +45,16 @@ function mount(hook, props) {
 }
 const account = { user: { id: 5, nickname: '길벗' }, isDemo: false };
 
+test('홈의 동선 둘러보기는 둘러보기로 바로 열고 뒤로 가면 홈으로 돌아간다', (t) => {
+  const home = t.mock.fn();
+  const channel = mount('useCreator', { account, explore: true, onBack: home });
+  assert.equal(channel().panel.feed, 'all');
+  assert.equal(channel().canOpenSettings, false);
+  channel().back();
+  assert.equal(home.mock.callCount(), 1);
+  assert.equal(mount('useCreator', { account })().panel.feed, account.user.id);
+});
+
 test('내 채널의 설정을 거쳐서만 마이페이지에 들어가고 한 단계씩 돌아간다', (t) => {
   const home = t.mock.fn();
   const channel = mount('useCreator', { account, onBack: home });

@@ -20,6 +20,9 @@ export const tripRepository = {
     const [items, total] = await prisma.$transaction([
       prisma.trip.findMany({
         where,
+        include: {
+          _count: { select: { places: { where: { deletedAt: null } } } },
+        },
         orderBy: [{ startDate: 'asc' }, { id: 'asc' }],
         skip: (page - 1) * limit,
         take: limit,

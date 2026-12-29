@@ -110,7 +110,14 @@ test('내 동선만 명시적으로 공개하고 두 회원의 피드, 팔로우
       status: 409,
     });
     await api.publishPost({ ...input, routeId, stops: order });
+    const summary = (await api.listTrips()).items[0];
+    assert.equal(summary.placeCount, places.length);
+    assert.equal('places' in summary, false);
     await api.deletePlace(order[0].placeId);
+    assert.equal(
+      (await api.listTrips()).items[0].placeCount,
+      places.length - 1
+    );
     await assert.rejects(api.publishPost({ ...input, routeId, stops: order }), {
       status: 409,
     });

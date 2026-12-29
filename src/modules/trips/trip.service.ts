@@ -68,7 +68,10 @@ export const tripService = {
       query.limit
     );
     return {
-      items: items.map(serializeTrip),
+      items: items.map((trip) => ({
+        ...serializeTrip(trip),
+        placeCount: trip._count.places,
+      })),
       meta: {
         page: query.page,
         limit: query.limit,

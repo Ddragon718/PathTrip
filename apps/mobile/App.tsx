@@ -50,6 +50,8 @@ import { savePlaceOrder, previewOrder } from '../shared/placeOrder';
 import { previewCreators } from '../shared/creator';
 import { TravelNav } from './components/travel-nav';
 import { CreatorScreen } from './components/creator-screen';
+import { period, previewTrips, tripLength } from '../shared/home-feed';
+import { useHomeFeed } from '../shared/use-home-feed';
 import { usePlaceBasket } from '../shared/usePlaceBasket';
 import { PlaceReceipt, PlaceBasketBar } from './components/PlaceBasket';
 import { PinButton, PinEditor, PinFooter } from './components/pin-editor';
@@ -186,44 +188,12 @@ const demoPlaces: Place[] = [
   },
 ];
 
-const demoTrips: Trip[] = [
-  {
-    id: 1,
-    title: '느리게 걷는 제주',
-    region: '제주도',
-    startDate: '2026-10-24',
-    endDate: '2026-10-27',
-  },
-  {
-    id: 2,
-    title: '가을의 경주',
-    region: '경상북도 경주',
-    startDate: '2026-11-07',
-    endDate: '2026-11-09',
-  },
-];
-
 const apiErrorText = (error: unknown) => {
   if (error instanceof ApiError) return error.message;
   if (error instanceof TypeError)
     return '서버에 연결하지 못했어요. API 주소와 실행 상태를 확인해 주세요.';
   return '잠시 후 다시 시도해 주세요.';
 };
-
-const formatDate = (date: string) =>
-  new Intl.DateTimeFormat('ko-KR', { month: 'short', day: 'numeric' }).format(
-    new Date(`${date}T00:00:00+09:00`)
-  );
-
-const days = (trip: Trip) =>
-  Math.max(
-    1,
-    Math.round(
-      (new Date(`${trip.endDate}T00:00:00Z`).getTime() -
-        new Date(`${trip.startDate}T00:00:00Z`).getTime()) /
-        86_400_000
-    ) + 1
-  );
 
 const toDateInput = (date: Date) => {
   const year = date.getFullYear();
@@ -251,13 +221,16 @@ function AppContent({ preview = false }: { preview?: boolean }) {
   const [user, setUser] = useState<User | null>(
     preview ? { id: 0, email: 'preview@pathtrip.kr', nickname: '여행자' } : null
   );
-  const [trips, setTrips] = useState<Trip[]>(preview ? demoTrips : []);
+  const [trips, setTrips] = useState<Trip[]>(() =>
+    preview ? previewTrips() : []
+  );
   const [selectedTrip, setSelectedTrip] = useState<TripDetail | null>(null);
   const [isDemo, setIsDemo] = useState(preview);
   const [loading, setLoading] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
+  const [explore, setExplore] = useState(false);
   const creatorApi = useMemo(
     () => (isDemo && user ? previewCreators(user, trips, demoPlaces) : api),
     [isDemo, user, trips]
@@ -294,7 +267,7 @@ function AppContent({ preview = false }: { preview?: boolean }) {
     successTap();
     setIsDemo(true);
     setUser({ id: 0, email: 'preview@pathtrip.kr', nickname: '여행자' });
-    setTrips(demoTrips);
+    setTrips(previewTrips());
     setScreen('home');
     setMessage('미리보기 모드 · 데이터는 저장되지 않아요');
   };
@@ -383,6 +356,7 @@ function AppContent({ preview = false }: { preview?: boolean }) {
   const detail =
     screen === 'creator' && user ? (
       <CreatorScreen
+        explore={explore}
         api={creatorApi}
         onCreateTrip={() => setShowCreate(true)}
         account={{
@@ -410,7 +384,9 @@ function AppContent({ preview = false }: { preview?: boolean }) {
           setSelectedTrip(nextTrip);
           setTrips((current) =>
             current.map((trip) =>
-              trip.id === nextTrip.id ? { ...trip, ...nextTrip } : trip
+              trip.id === nextTrip.id
+                ? { ...trip, ...nextTrip, placeCount: nextTrip.places.length }
+                : trip
             )
           );
         }}
@@ -432,7 +408,10 @@ function AppContent({ preview = false }: { preview?: boolean }) {
         setMessage(notice);
         successTap();
       }}
-      onCreator={() => setScreen('creator')}
+      onCreator={(discover = false) => {
+        setExplore(discover);
+        setScreen('creator');
+      }}
       onCreate={() => setShowCreate(true)}
     />
   );
@@ -445,7 +424,10 @@ function AppContent({ preview = false }: { preview?: boolean }) {
         setLoading(true);
         try {
           if (isDemo) {
-            setTrips((current) => [{ id: Date.now(), ...input }, ...current]);
+            setTrips((current) => [
+              { id: Date.now(), ...input, placeCount: 0 },
+              ...current,
+            ]);
           } else {
             await api.createTrip(input);
             await loadTrips();
@@ -793,7 +775,7 @@ function HomeScreen({
   onDismissMessage: () => void;
   onOpenTrip: (trip: Trip) => void;
   onRemoved: (id: number, message: string) => void;
-  onCreator: () => void;
+  onCreator: (discover?: boolean) => void;
   onCreate: () => void;
 }) {
   const list = useRef<ScrollView>(null);
@@ -801,6 +783,10 @@ function HomeScreen({
     list.current?.scrollTo({ y: 0, animated: false });
     onRemoved(id, notice);
   });
+  const { today, featured, status, action, sections } = useHomeFeed(
+    trips,
+    manager.managing
+  );
   function manage(enabled: boolean) {
     manager.setManaging(enabled);
     onDismissMessage();
@@ -831,23 +817,20 @@ function HomeScreen({
       >
         {message && <Notice text={message} onClose={onDismissMessage} />}
         {!manager.managing && (
-          <>
-            <Text style={styles.kicker}>MY TRAVEL DRAWER</Text>
-            <Text style={styles.pageTitle}>
-              {user?.nickname ?? '여행자'}님,{`\n`}어디로 떠나볼까요?
-            </Text>
-            {trips[0] && (
-              <HeroTrip trip={trips[0]} onPress={() => onOpenTrip(trips[0]!)} />
-            )}
-          </>
-        )}
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>
-            {manager.managing ? '여행 관리' : '모든 여행'}
+          <Text accessibilityRole="header" style={styles.pageTitle}>
+            {user?.nickname ?? '여행자'}님의 여행
           </Text>
-          <Text style={styles.sectionCount}>{trips.length}개</Text>
-        </View>
-        {trips.length === 0 ? (
+        )}
+        {featured && (
+          <HeroTrip
+            trip={featured}
+            today={today}
+            status={status}
+            action={action}
+            onPress={() => onOpenTrip(featured)}
+          />
+        )}
+        {!trips.length && (
           <EmptyState
             icon="⌁"
             title="첫 여행을 만들어 보세요"
@@ -855,16 +838,50 @@ function HomeScreen({
             action="여행 만들기"
             onPress={onCreate}
           />
-        ) : (
-          trips.map((trip, index) => (
-            <TripListCard
-              key={trip.id}
-              trip={trip}
-              index={index}
-              onRemove={manager.managing ? () => manager.select(trip) : null}
-              onPress={() => onOpenTrip(trip)}
-            />
-          ))
+        )}
+        {sections.map((section) => (
+          <View key={section.title}>
+            <View
+              style={[
+                styles.sectionHeader,
+                manager.managing && { marginTop: 0 },
+              ]}
+            >
+              <Text accessibilityRole="header" style={styles.sectionTitle}>
+                {section.title}
+              </Text>
+              <Text style={styles.sectionCount}>{section.trips.length}</Text>
+            </View>
+            {section.trips.map((trip) => (
+              <TripListCard
+                key={trip.id}
+                trip={trip}
+                today={today}
+                onRemove={manager.managing ? () => manager.select(trip) : null}
+                onPress={() => onOpenTrip(trip)}
+              />
+            ))}
+          </View>
+        ))}
+        {!manager.managing && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="여행자들의 동선 둘러보기"
+            style={styles.exploreTrips}
+            disabled={loading}
+            onPress={() => onCreator(true)}
+          >
+            <View style={styles.exploreIcon}>
+              <Ionicons name="map-outline" size={22} color={palette.forest} />
+            </View>
+            <View style={styles.flex}>
+              <Text style={styles.exploreTitle}>여행자들의 동선 둘러보기</Text>
+              <Text style={styles.exploreDetail}>
+                다른 여행자는 어디를 다녀왔을까요?
+              </Text>
+            </View>
+            <Ionicons name="arrow-forward" size={20} color={palette.forest} />
+          </Pressable>
         )}
         <View style={styles.bottomSpace} />
       </ScrollView>
@@ -920,19 +937,32 @@ function Header({
   );
 }
 
-function HeroTrip({ trip, onPress }: { trip: Trip; onPress: () => void }) {
-  const dDay = Math.max(
-    0,
-    Math.ceil(
-      (new Date(`${trip.startDate}T00:00:00+09:00`).getTime() - Date.now()) /
-        86_400_000
-    )
-  );
+function HeroTrip({
+  trip,
+  today,
+  status,
+  action,
+  onPress,
+}: {
+  trip: Trip;
+  today: string;
+  status: string;
+  action: string;
+  onPress: () => void;
+}) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${trip.title} 여행 계획 열기`}
+      accessibilityHint={[
+        status,
+        trip.region,
+        period(trip, today),
+        trip.placeCount != null ? '담은 장소 ' + trip.placeCount + '곳' : null,
+      ]
+        .filter(Boolean)
+        .join(', ')}
     >
       <LinearGradient
         colors={[palette.forest, '#24594C']}
@@ -940,16 +970,42 @@ function HeroTrip({ trip, onPress }: { trip: Trip; onPress: () => void }) {
         end={{ x: 1, y: 1 }}
         style={styles.heroTrip}
       >
-        <View style={styles.heroTripSun} />
-        <View style={styles.heroTripLand} />
-        <View style={styles.heroTripPath} />
-        <Text style={styles.heroTripStatus}>● 다음 여행 · D-{dDay}</Text>
-        <Text style={styles.heroTripTitle}>{trip.title}</Text>
-        <Text style={styles.heroTripMeta}>
-          ⌖ {trip.region} · {formatDate(trip.startDate)} —{' '}
-          {formatDate(trip.endDate)}
-        </Text>
-        <Text style={styles.heroTripLink}>계획 이어가기 →</Text>
+        <View style={styles.heroBody}>
+          <View style={styles.heroScenery} pointerEvents="none">
+            <View style={styles.heroTripSun} />
+            <View style={styles.heroTripLand} />
+            <View style={styles.heroNearLand} />
+            <View style={styles.heroTripPath}>
+              {[0, 1, 2].map((i) => (
+                <View key={i} style={styles.routeDot} />
+              ))}
+            </View>
+          </View>
+          <View style={styles.heroCopy}>
+            <Text style={styles.heroTripStatus}>● {status}</Text>
+            <Text numberOfLines={2} style={styles.heroTripTitle}>
+              {trip.title}
+            </Text>
+            <Text numberOfLines={2} style={styles.heroTripMeta}>
+              {trip.region} · {tripLength(trip)}
+            </Text>
+            <Text style={styles.heroTripMeta}>{period(trip, today)}</Text>
+          </View>
+        </View>
+        <View style={styles.heroFooter}>
+          <View style={styles.heroAction}>
+            <Ionicons name="location-outline" size={17} color={palette.lime} />
+            <Text style={styles.heroTripCount}>
+              {trip.placeCount == null
+                ? trip.region
+                : '담은 장소 ' + trip.placeCount + '곳'}
+            </Text>
+          </View>
+          <View style={styles.heroAction}>
+            <Text style={styles.heroTripLink}>{action}</Text>
+            <Ionicons name="arrow-forward" size={18} color={palette.lime} />
+          </View>
+        </View>
       </LinearGradient>
     </Pressable>
   );
@@ -957,12 +1013,12 @@ function HeroTrip({ trip, onPress }: { trip: Trip; onPress: () => void }) {
 
 function TripListCard({
   trip,
-  index,
+  today,
   onPress,
   onRemove,
 }: {
   trip: Trip;
-  index: number;
+  today: string;
   onPress: () => void;
   onRemove: (() => void) | null;
 }) {
@@ -972,24 +1028,20 @@ function TripListCard({
       <View
         style={[
           styles.tripThumb,
-          { backgroundColor: colors[index % colors.length] },
+          { backgroundColor: colors[(trip.id - 1) % colors.length] },
         ]}
       >
         <View style={styles.tripThumbSun} />
-        <Text numberOfLines={2} style={styles.tripThumbRegion}>
-          {trip.region}
-        </Text>
+        <View style={styles.tripThumbLand} />
       </View>
       <View style={styles.tripListCopy}>
-        <Text style={styles.tripNights}>
-          {days(trip) - 1}박 {days(trip)}일
+        <Text numberOfLines={1} style={styles.tripNights}>
+          {trip.region} · {tripLength(trip)}
         </Text>
         <Text numberOfLines={2} style={styles.tripListTitle}>
           {trip.title}
         </Text>
-        <Text style={styles.tripListDate}>
-          {formatDate(trip.startDate)}부터
-        </Text>
+        <Text style={styles.tripListDate}>{period(trip, today)}</Text>
       </View>
     </>
   );
@@ -1230,7 +1282,7 @@ function TripScreen({
         </Pressable>
         <View style={styles.tripHeaderCopy}>
           <Text style={styles.tripHeaderRegion}>
-            {trip.region} · {days(trip) - 1}박 {days(trip)}일
+            {trip.region} · {tripLength(trip)}
           </Text>
           <Text style={styles.tripHeaderTitle}>{trip.title}</Text>
         </View>
@@ -2503,7 +2555,7 @@ const styles = StyleSheet.create({
     borderRadius: 9,
   },
   homeScreen: { flex: 1, backgroundColor: palette.paper },
-  homeContent: { paddingHorizontal: 20, paddingTop: 34 },
+  homeContent: { paddingHorizontal: 18, paddingTop: 24 },
   kicker: {
     color: palette.orange,
     fontSize: 10,
@@ -2512,128 +2564,191 @@ const styles = StyleSheet.create({
   },
   pageTitle: {
     color: palette.ink,
-    fontSize: 36,
-    lineHeight: 43,
-    letterSpacing: -1.7,
+    fontSize: 27,
+    lineHeight: 35,
+    letterSpacing: -1.2,
     fontWeight: '800',
-    marginTop: 10,
+    marginBottom: 17,
   },
   heroTrip: {
-    height: 264,
-    marginTop: 28,
-    padding: 25,
-    borderRadius: 23,
+    borderRadius: 24,
     backgroundColor: palette.forest,
     overflow: 'hidden',
-    shadowColor: palette.forest,
-    shadowOpacity: 0.18,
-    shadowRadius: 17,
-    shadowOffset: { width: 0, height: 9 },
+  },
+  heroBody: {
+    minHeight: 171,
+    overflow: 'hidden',
+  },
+  heroCopy: { paddingVertical: 22, paddingLeft: 20, paddingRight: '36%' },
+  heroScenery: {
+    position: 'absolute',
+    right: 0,
+    bottom: 0,
+    width: 138,
+    height: 171,
+    overflow: 'hidden',
   },
   heroTripSun: {
     position: 'absolute',
-    right: -5,
-    top: 20,
-    width: 120,
-    height: 120,
-    borderRadius: 60,
+    right: 17,
+    bottom: 56,
+    width: 82,
+    height: 82,
+    borderRadius: 41,
     backgroundColor: palette.orange,
   },
   heroTripLand: {
     position: 'absolute',
-    right: -55,
-    bottom: -54,
-    width: 290,
-    height: 150,
-    borderRadius: 100,
-    backgroundColor: '#739589',
-    transform: [{ rotate: '-9deg' }],
+    right: -85,
+    bottom: -39,
+    width: 198,
+    height: 126,
+    borderRadius: 80,
+    backgroundColor: '#90B4A3',
+    transform: [{ rotate: '-17deg' }],
+  },
+  heroNearLand: {
+    position: 'absolute',
+    right: -48,
+    bottom: -68,
+    width: 176,
+    height: 122,
+    borderRadius: 64,
+    backgroundColor: '#508578',
+    transform: [{ rotate: '12deg' }],
   },
   heroTripPath: {
     position: 'absolute',
-    right: 0,
-    bottom: 75,
-    width: 170,
-    borderTopWidth: 2,
-    borderStyle: 'dashed',
-    borderColor: palette.white,
-    transform: [{ rotate: '18deg' }],
+    right: 10,
+    bottom: 43,
+    width: 104,
+    height: 2,
+    backgroundColor: '#FFFDF9',
+    transform: [{ rotate: '-24deg' }],
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
   },
-  heroTripStatus: {
-    color: palette.lime,
-    fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: 0.7,
+  routeDot: {
+    width: 10,
+    height: 10,
+    borderWidth: 2,
+    borderColor: palette.paper,
+    borderRadius: 5,
+    backgroundColor: palette.orange,
   },
+  heroTripStatus: { color: palette.lime, fontSize: 13, fontWeight: '800' },
   heroTripTitle: {
     color: palette.white,
-    fontSize: 30,
+    fontSize: 29,
+    lineHeight: 36,
     fontWeight: '800',
-    letterSpacing: -1.2,
-    marginTop: 17,
+    letterSpacing: -1.1,
+    marginTop: 13,
+    marginBottom: 4,
   },
-  heroTripMeta: { color: 'rgba(255,255,255,.62)', fontSize: 10, marginTop: 9 },
-  heroTripLink: {
-    color: palette.white,
-    fontSize: 11,
-    fontWeight: '800',
-    marginTop: 'auto',
+  heroTripMeta: {
+    color: '#EFF5EC',
+    fontSize: 14,
+    lineHeight: 20,
+    marginTop: 3,
   },
+  heroFooter: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    justifyContent: 'space-between',
+    minHeight: 56,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    backgroundColor: '#12382F',
+  },
+  heroAction: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  heroTripLink: { color: palette.lime, fontSize: 14, fontWeight: '800' },
+  heroTripCount: { color: palette.paper, fontSize: 14, fontWeight: '600' },
   sectionHeader: {
     flexDirection: 'row',
-    alignItems: 'baseline',
+    alignItems: 'center',
     gap: 8,
-    marginTop: 39,
-    marginBottom: 16,
+    marginTop: 26,
+    marginBottom: 12,
   },
   sectionTitle: {
     color: palette.ink,
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: '800',
     letterSpacing: -0.7,
   },
-  sectionCount: { color: palette.muted, fontSize: 10 },
+  sectionCount: { color: '#597268', fontSize: 15, fontWeight: '700' },
   tripListCard: {
-    minHeight: 113,
-    marginBottom: 12,
-    padding: 10,
-    borderRadius: 17,
+    minHeight: 96,
+    marginBottom: 10,
+    padding: 12,
+    borderRadius: 18,
     backgroundColor: palette.paper,
     flexDirection: 'row',
     alignItems: 'center',
   },
-  tripThumb: {
-    width: 93,
-    height: 93,
-    borderRadius: 12,
-    overflow: 'hidden',
-    padding: 11,
-  },
+  tripThumb: { width: 70, height: 72, borderRadius: 12, overflow: 'hidden' },
   tripThumbSun: {
     position: 'absolute',
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    right: 5,
-    top: 9,
-    backgroundColor: 'rgba(237,115,75,.82)',
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    right: 9,
+    top: 10,
+    backgroundColor: palette.orange,
   },
-  tripThumbRegion: {
-    color: palette.white,
-    fontSize: 9,
-    fontWeight: '800',
-    marginTop: 'auto',
+  tripThumbLand: {
+    position: 'absolute',
+    width: 100,
+    height: 60,
+    left: -6,
+    bottom: -31,
+    borderRadius: 50,
+    backgroundColor: palette.forestSoft,
+    transform: [{ rotate: '-13deg' }],
   },
-  tripListCopy: { flex: 1, paddingHorizontal: 15 },
-  tripNights: { color: palette.orange, fontSize: 9, fontWeight: '800' },
+  tripListCopy: { flex: 1, paddingHorizontal: 12 },
+  tripNights: { color: '#49685E', fontSize: 12, fontWeight: '600' },
   tripListTitle: {
     color: palette.ink,
     fontSize: 17,
     fontWeight: '800',
-    marginTop: 5,
+    marginTop: 4,
   },
-  tripListDate: { color: palette.muted, fontSize: 10, marginTop: 6 },
-  chevron: { color: palette.muted, fontSize: 27, paddingHorizontal: 7 },
+  tripListDate: { color: '#546760', fontSize: 12, marginTop: 5 },
+  chevron: { color: palette.muted, fontSize: 25, paddingHorizontal: 4 },
+  exploreTrips: {
+    backgroundColor: '#E3EAE0',
+    borderRadius: 18,
+    marginTop: 18,
+    minHeight: 82,
+    padding: 15,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  exploreIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: palette.lime,
+  },
+  exploreTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: palette.forest,
+    letterSpacing: -0.4,
+  },
+  exploreDetail: {
+    fontSize: 12,
+    lineHeight: 18,
+    color: '#49685E',
+    marginTop: 4,
+  },
   bottomSpace: { height: 35 },
   notice: {
     minHeight: 42,

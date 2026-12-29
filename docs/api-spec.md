@@ -414,6 +414,8 @@ Body
 
 ## 4.2 여행 목록 조회
 
+목록의 `placeCount`는 삭제되지 않은 장소와 직접 찍은 핀의 합계다. 좌표와 주소는 반환하지 않는다.
+
 ### Method
 
 ```txt
@@ -459,6 +461,7 @@ Body
       "id": 1,
       "title": "제주 여행",
       "region": "제주",
+      "placeCount": 3,
       "startDate": "2026-06-01",
       "endDate": "2026-06-03"
     }

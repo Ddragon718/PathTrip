@@ -22,15 +22,18 @@ type Panel = { feed: CreatorFeed; people?: PeopleKind };
 type Editor = { kind: 'bio' } | { kind: 'post'; post?: CreatorPost };
 export interface CreatorProps {
   api: CreatorApi;
+  explore?: boolean;
   account: Omit<MyPageProps, 'onBack'>;
   onBack: () => void;
   onCreateTrip: () => void;
 }
 const message = (e: unknown) =>
   e instanceof ApiError ? e.message : '연결을 확인한 뒤 다시 시도해 주세요.';
-export function useCreator({ api, account, onBack }: CreatorProps) {
+export function useCreator({ api, account, onBack, explore }: CreatorProps) {
   const userId = account.user.id;
-  const [panels, setPanels] = useState<Panel[]>([{ feed: userId }]);
+  const [panels, setPanels] = useState<Panel[]>([
+    { feed: explore ? 'all' : userId },
+  ]);
   const panel = panels[panels.length - 1]!;
   const { feed, people } = panel;
   const [profile, setProfile] = useState<CreatorProfile | null>(null);

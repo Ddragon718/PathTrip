@@ -31,6 +31,8 @@ import { savePlaceOrder, previewOrder } from '../../../shared/placeOrder';
 import { previewCreators } from '../../../shared/creator';
 import { TravelNav } from './travel-nav';
 import { CreatorScreen } from './creator-screen';
+import { period, previewTrips, tripLength } from '../../../shared/home-feed';
+import { useHomeFeed } from '../../../shared/use-home-feed';
 import { usePlaceBasket, visitMinutes } from '../../../shared/usePlaceBasket';
 import { PinEditor } from './pin-editor';
 import { pinLabel, pinDirections, type PinStart } from '../../../shared/mapPin';
@@ -157,23 +159,6 @@ const demoPlaces: Place[] = [
   },
 ];
 
-const demoTrips: Trip[] = [
-  {
-    id: 1,
-    title: '느리게 걷는 제주',
-    region: '제주도',
-    startDate: '2026-10-24',
-    endDate: '2026-10-27',
-  },
-  {
-    id: 2,
-    title: '가을의 경주',
-    region: '경상북도 경주',
-    startDate: '2026-11-07',
-    endDate: '2026-11-09',
-  },
-];
-
 const categoryLabel: Record<PlaceCategory, string> = {
   RESTAURANT: '맛집',
   CAFE: '카페',
@@ -210,13 +195,6 @@ const formatDate = (value: string) => {
   }).format(date);
 };
 
-const tripDays = (trip: Trip) => {
-  const start = new Date(`${trip.startDate}T00:00:00Z`).getTime();
-  const end = new Date(`${trip.endDate}T00:00:00Z`).getTime();
-  if (!Number.isFinite(start) || !Number.isFinite(end)) return 1;
-  return Math.max(1, Math.round((end - start) / 86_400_000) + 1);
-};
-
 const errorMessage = (error: unknown) => {
   if (error instanceof ApiError) return error.message;
   if (error instanceof TypeError)
@@ -238,6 +216,7 @@ export function PathTripApp() {
   const [isBusy, setIsBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
+  const [explore, setExplore] = useState(false);
   const creatorApi = useMemo(
     () => (isDemo && user ? previewCreators(user, trips, demoPlaces) : api),
     [isDemo, user, trips]
@@ -287,7 +266,7 @@ export function PathTripApp() {
   const openDemo = () => {
     setIsDemo(true);
     setUser({ id: 0, email: 'preview@pathtrip.kr', nickname: '여행자' });
-    setTrips(demoTrips);
+    setTrips(previewTrips());
     setScreen('dashboard');
     setNotice('미리보기 모드입니다. 데이터는 저장되지 않아요.');
   };
@@ -384,7 +363,9 @@ export function PathTripApp() {
           setSelectedTrip(nextTrip);
           setTrips((current) =>
             current.map((trip) =>
-              trip.id === nextTrip.id ? { ...trip, ...nextTrip } : trip
+              trip.id === nextTrip.id
+                ? { ...trip, ...nextTrip, placeCount: nextTrip.places.length }
+                : trip
             )
           );
         }}
@@ -402,6 +383,7 @@ export function PathTripApp() {
       <div inert={showCreate}>
         {screen === 'creator' && user ? (
           <CreatorScreen
+            explore={explore}
             api={creatorApi}
             onCreateTrip={openCreate}
             account={{
@@ -439,7 +421,10 @@ export function PathTripApp() {
               setRetryTrip(null);
               setNotice(message);
             }}
-            onCreator={() => setScreen('creator')}
+            onCreator={(discover = false) => {
+              setExplore(discover);
+              setScreen('creator');
+            }}
             onCreate={openCreate}
             onLogout={logOut}
           />
@@ -451,7 +436,10 @@ export function PathTripApp() {
           onSubmit={async (input) => {
             setNotice(null);
             if (isDemo) {
-              setTrips((current) => [{ ...input, id: Date.now() }, ...current]);
+              setTrips((current) => [
+                { ...input, id: Date.now(), placeCount: 0 },
+                ...current,
+              ]);
             } else {
               await api.createTrip(input);
               await loadTrips();
@@ -927,7 +915,7 @@ function Dashboard({
   onRetry?: () => void;
   onOpenTrip: (trip: Trip) => void;
   onRemoved: (id: number, message: string) => void;
-  onCreator: () => void;
+  onCreator: (discover?: boolean) => void;
   onLogout: () => void;
   onCreate: () => void;
 }) {
@@ -935,12 +923,15 @@ function Dashboard({
     onRemoved(id, message);
     window.scrollTo({ top: 0, behavior: 'instant' });
   });
+  const { today, featured, status, action, sections } = useHomeFeed(
+    trips,
+    manager.managing
+  );
   function manage(enabled: boolean) {
     onDismissNotice();
     manager.setManaging(enabled);
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
-  const nearestTrip = trips[0];
   return (
     <main className="app-background">
       <AppHeader isDemo={isDemo} onLogout={onLogout}>
@@ -959,67 +950,51 @@ function Dashboard({
           <Notice text={notice} onClose={onDismissNotice} onRetry={onRetry} />
         )}
         {!manager.managing && (
-          <>
-            <div className="dashboard-heading">
-              <div>
-                <span className="eyebrow">나의 여행 서랍</span>
-                <h1>
-                  {user?.nickname ?? '여행자'}님,
-                  <br />
-                  어디로 떠나볼까요?
-                </h1>
-              </div>
-            </div>
-
-            {nearestTrip && (
-              <button
-                className="next-trip-card"
-                onClick={() => onOpenTrip(nearestTrip)}
-                disabled={isBusy}
-              >
-                <div className="next-trip-copy">
-                  <span className="trip-status">
-                    <i /> 다음 여행 · D-
-                    {Math.max(
-                      0,
-                      Math.ceil(
-                        (new Date(
-                          `${nearestTrip.startDate}T00:00:00+09:00`
-                        ).getTime() -
-                          Date.now()) /
-                          86_400_000
-                      )
-                    )}
-                  </span>
-                  <h2>{nearestTrip.title}</h2>
-                  <p>
-                    <PinIcon /> {nearestTrip.region}
-                    <span />
-                    <CalendarIcon /> {formatDate(nearestTrip.startDate)} —{' '}
-                    {formatDate(nearestTrip.endDate)}
-                  </p>
-                  <span className="text-link">
-                    계획 이어가기 <ArrowIcon />
-                  </span>
-                </div>
-                <div className="next-trip-art" aria-hidden="true">
-                  <span className="art-sun" />
-                  <span className="art-island" />
-                  <span className="art-route">
-                    <i />
-                    <i />
-                    <i />
-                  </span>
-                </div>
-              </button>
-            )}
-          </>
+          <h1 className="home-heading">
+            {user?.nickname ?? '여행자'}님의 여행
+          </h1>
         )}
-        <div className="list-heading">
-          {manager.managing ? <h1>여행 관리</h1> : <h2>모든 여행</h2>}
-          <span>{trips.length}개의 여행</span>
-        </div>
-        {trips.length === 0 ? (
+        {featured && (
+          <button
+            className="next-trip-card"
+            onClick={() => onOpenTrip(featured)}
+            disabled={isBusy}
+          >
+            <span className="next-trip-copy">
+              <span className="trip-status">
+                <i />
+                {status}
+              </span>
+              <strong>{featured.title}</strong>
+              <span>
+                {featured.region} · {tripLength(featured)}
+              </span>
+              <span>{period(featured, today)}</span>
+            </span>
+            <span className="next-trip-art" aria-hidden="true">
+              <span className="art-sun" />
+              <span className="art-island" />
+              <span className="art-route">
+                <i />
+                <i />
+                <i />
+              </span>
+            </span>
+            <span className="next-trip-footer">
+              <span>
+                <PinIcon />
+                {featured.placeCount == null
+                  ? featured.region
+                  : '담은 장소 ' + featured.placeCount + '곳'}
+              </span>
+              <b>
+                {action}
+                <ArrowIcon />
+              </b>
+            </span>
+          </button>
+        )}
+        {trips.length === 0 && (
           <div className="empty-state">
             <span>
               <MapIcon />
@@ -1030,18 +1005,47 @@ function Dashboard({
               <PlusIcon /> 여행 만들기
             </button>
           </div>
-        ) : (
-          <div className="trip-grid">
-            {trips.map((trip, index) => (
-              <TripCard
-                key={trip.id}
-                trip={trip}
-                index={index}
-                onRemove={manager.managing ? () => manager.select(trip) : null}
-                onClick={() => onOpenTrip(trip)}
-              />
-            ))}
-          </div>
+        )}
+        {sections.map((section) => (
+          <section key={section.title}>
+            <div className="list-heading">
+              {manager.managing ? (
+                <h1>{section.title}</h1>
+              ) : (
+                <h2>{section.title}</h2>
+              )}
+              <span>{section.trips.length}</span>
+            </div>
+            <div className="trip-grid">
+              {section.trips.map((trip) => (
+                <TripCard
+                  key={trip.id}
+                  trip={trip}
+                  today={today}
+                  onRemove={
+                    manager.managing ? () => manager.select(trip) : null
+                  }
+                  onClick={() => onOpenTrip(trip)}
+                />
+              ))}
+            </div>
+          </section>
+        ))}
+        {!manager.managing && (
+          <button
+            className="home-explore"
+            disabled={isBusy}
+            onClick={() => onCreator(true)}
+          >
+            <span>
+              <MapIcon />
+            </span>
+            <span>
+              <strong>여행자들의 동선 둘러보기</strong>
+              <small>다른 여행자는 어디를 다녀왔을까요?</small>
+            </span>
+            <ArrowIcon />
+          </button>
         )}
       </section>
       <TravelNav
@@ -1055,7 +1059,7 @@ function Dashboard({
           manager.setManaging(false);
           onCreate();
         }}
-        onCreator={onCreator}
+        onCreator={() => onCreator()}
         busy={isBusy}
       />
       {manager.candidate && (
@@ -1096,29 +1100,30 @@ function AppHeader({
 
 function TripCard({
   trip,
-  index,
+  today,
   onClick,
   onRemove,
 }: {
   trip: Trip;
-  index: number;
+  today: string;
   onClick: () => void;
   onRemove: (() => void) | null;
 }) {
   const palettes = ['orange', 'blue', 'rose', 'green'];
   const contents = (
     <>
-      <span className={`trip-thumbnail ${palettes[index % palettes.length]}`}>
+      <span
+        className={`trip-thumbnail ${palettes[(trip.id - 1) % palettes.length]}`}
+      >
         <span className="thumbnail-sun" />
         <span className="thumbnail-land" />
-        <small>{trip.region}</small>
       </span>
       <span className="trip-card-body">
         <small>
-          {tripDays(trip) - 1}박 {tripDays(trip)}일
+          {trip.region} · {tripLength(trip)}
         </small>
         <b>{trip.title}</b>
-        <span>{formatDate(trip.startDate)}부터</span>
+        <span>{period(trip, today)}</span>
       </span>
     </>
   );
@@ -1453,7 +1458,7 @@ function TripWorkspace({
         <div className="workspace-title">
           <div>
             <span className="eyebrow">
-              {trip.region} · {tripDays(trip) - 1}박 {tripDays(trip)}일
+              {trip.region} · {tripLength(trip)}
             </span>
             <h1>{trip.title}</h1>
             <p>
