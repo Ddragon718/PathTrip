@@ -36,7 +36,10 @@ import { Alert } from '../lib/dialogs';
 import { SwipeScreen } from './SwipeScreen';
 import { TravelNav, dockSpace } from './travel-nav';
 import { MyPage } from './MyPage';
-import { AppPressable as Pressable } from './AppPressable';
+import { SpringButton as Pressable } from './spring-button';
+import { ChannelPager } from './channel-pager';
+import { PostGallery } from './post-gallery';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const ink = '#173E35',
   lime = '#D7EA8A',
@@ -93,57 +96,42 @@ function Channel({
 }) {
   return (
     <View style={s.channel}>
-      <LinearGradient
-        colors={['#173E35', '#235A48']}
-        style={s.banner}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-      >
-        <View style={s.arc} />
-        <View style={[s.arc, { top: -125, right: -107 }]} />
-        <View style={s.row}>
+      <View style={s.stats}>
+        <LinearGradient
+          colors={['#ED734B', '#F9C467', '#8FBF70']}
+          style={s.ring}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+        >
           <Avatar person={p} big />
-          <View style={s.flex}>
-            <Text style={s.eyebrow}>
-              {c.mine ? '나의 여행 채널' : '여행 채널'}
-            </Text>
-            <Text
-              style={s.name}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.72}
-              accessibilityLabel={p.nickname}
+        </LinearGradient>
+        <View style={s.stat}>
+          <Text style={s.value}>{p.postCount}</Text>
+          <Text style={s.label}>게시물</Text>
+        </View>
+        {(['followers', 'following'] as const).map((kind) => {
+          const name = kind === 'followers' ? '팔로워' : '팔로잉';
+          const count =
+            kind === 'followers' ? p.followerCount : p.followingCount;
+          return (
+            <Pressable
+              key={kind}
+              accessibilityRole="button"
+              accessibilityLabel={name + ' ' + count + '명'}
+              hitSlop={0}
+              style={s.stat}
+              onPress={() => c.open({ feed: p.id, people: kind })}
             >
-              {p.nickname}
-            </Text>
-          </View>
-        </View>
-        {!!p.bio && <Text style={s.bio}>{p.bio}</Text>}
-        <View style={s.stats}>
-          <View style={s.stat}>
-            <Text style={s.value}>{p.postCount}</Text>
-            <Text style={s.label}>게시물</Text>
-          </View>
-          {(['followers', 'following'] as const).map((kind) => {
-            const name = kind === 'followers' ? '팔로워' : '팔로잉';
-            const count =
-              kind === 'followers' ? p.followerCount : p.followingCount;
-            return (
-              <Pressable
-                key={kind}
-                accessibilityRole="button"
-                accessibilityLabel={name + ' ' + count + '명'}
-                hitSlop={0}
-                style={[s.stat, s.border]}
-                onPress={() => c.open({ feed: p.id, people: kind })}
-              >
-                <Text style={s.value}>{count}</Text>
-                <Text style={s.label}>{name}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </LinearGradient>
+              <Text style={s.value}>{count}</Text>
+              <Text style={s.label}>{name}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Text accessibilityRole="header" style={s.name}>
+        {p.nickname}
+      </Text>
+      {!!p.bio && <Text style={s.bio}>{p.bio}</Text>}
       {c.mine ? (
         <View style={s.toolbar}>
           <View style={s.flex}>
@@ -233,10 +221,12 @@ function Story({
   post,
   c,
   own,
+  close,
 }: {
   post: CreatorPost;
   c: CreatorState;
   own: boolean;
+  close: () => void;
 }) {
   return (
     <View style={s.card}>
@@ -246,7 +236,10 @@ function Story({
           accessibilityRole="button"
           accessibilityLabel={post.author.nickname + ' 채널 보기'}
           disabled={c.panel.feed === post.author.id}
-          onPress={() => c.showProfile(post.author.id)}
+          onPress={() => {
+            close();
+            c.showProfile(post.author.id);
+          }}
         >
           <Avatar person={post.author} />
           <Text style={[s.strong, s.flex]}>{post.author.nickname}</Text>
@@ -266,7 +259,10 @@ function Story({
             title="수정"
             soft
             disabled={c.busy}
-            onPress={() => c.compose(post)}
+            onPress={() => {
+              close();
+              c.compose(post);
+            }}
           />
           <Action
             title="삭제"
@@ -497,6 +493,7 @@ function Settings({ c }: { c: CreatorState }) {
 
 export function CreatorScreen(props: CreatorProps) {
   const c = useCreator(props);
+  const inset = useSafeAreaInsets();
   useEffect(() => {
     if (!c.resumeOnReconnect) return;
     const subscription = AppState.addEventListener('change', (state) => {
@@ -556,156 +553,161 @@ export function CreatorScreen(props: CreatorProps) {
           <View style={{ width: 44 }} />
         )}
       </View>
-      {c.showTabs && (
-        <View style={s.tabs}>
-          {c.tabs.map((tab) => (
-            <Pressable
-              key={tab.feed}
-              onPress={() => c.open({ feed: tab.feed }, true)}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: c.panel.feed === tab.feed }}
-              hitSlop={0}
-              style={[s.tab, c.panel.feed === tab.feed && s.selected]}
-            >
-              <Text style={s.strong}>{tab.label}</Text>
-            </Pressable>
-          ))}
-        </View>
-      )}
-      <KeyboardAvoidingView
-        style={s.page}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <ScrollView
-          key={contentKey}
-          refreshControl={
-            c.canOpenSettings && !c.busy ? (
-              <RefreshControl
-                refreshing={c.loading}
-                onRefresh={c.reload}
-                tintColor={ink}
-              />
-            ) : undefined
-          }
-          contentContainerStyle={[
-            s.content,
-            c.root && { paddingBottom: dockSpace },
-          ]}
-          keyboardDismissMode="on-drag"
-          keyboardShouldPersistTaps="handled"
+      <ChannelPager c={c}>
+        <KeyboardAvoidingView
+          style={s.page}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          {props.account.isDemo && !c.settings && (
-            <Text style={s.note}>
-              미리보기 · 게시물과 팔로우는 다른 회원에게 보이지 않아요.
-            </Text>
-          )}
-          {c.editor?.kind === 'post' ? (
-            <PostEditor api={props.api} post={c.editor.post} c={c} />
-          ) : c.editor?.kind === 'bio' ? (
-            <View style={s.card}>
-              <Field
-                label="한 줄 소개"
-                value={c.bio}
-                set={c.setBio}
-                limit={120}
-                hint="어떤 여행을 좋아하세요?"
-                large
-              />
-              <Text style={s.note}>{visibility}</Text>
-              {!!c.error && <Text style={s.error}>{c.error}</Text>}
-              <Action title="소개 저장" onPress={c.saveBio} disabled={c.busy} />
-            </View>
-          ) : c.settings ? (
-            <Settings c={c} />
-          ) : c.loading ? (
-            <ActivityIndicator color={ink} />
-          ) : (
-            <>
-              {!!c.error && (
-                <View style={s.card}>
-                  <Text accessibilityRole="alert" style={s.error}>
-                    {c.error}
-                  </Text>
-                  <Action title="다시 불러오기" soft onPress={c.reload} />
-                </View>
-              )}
-              {c.profile && !c.panel.people && (
-                <Channel profile={c.profile} c={c} />
-              )}
-              {c.panel.people ? (
-                c.users.map((person) => (
-                  <Pressable
-                    key={person.id}
-                    accessibilityRole="button"
-                    style={[s.card, s.row]}
-                    onPress={() => c.showProfile(person.id)}
-                  >
-                    <Avatar person={person} />
-                    <Text style={[s.strong, s.flex]}>{person.nickname}</Text>
-                    <Ionicons name="chevron-forward" size={18} color={ink} />
-                  </Pressable>
-                ))
-              ) : (
-                <>
-                  {(!c.error || c.posts.length > 0) && (
-                    <Text style={s.sub}>{c.feedTitle}</Text>
-                  )}
-                  {c.posts.map((post) => (
-                    <Story
-                      key={post.id}
-                      post={post}
-                      c={c}
-                      own={post.author.id === props.account.user.id}
-                    />
-                  ))}
-                </>
-              )}
-              {!c.error && !c.users.length && !c.posts.length && (
-                <View style={[s.card, s.empty]}>
-                  <Ionicons name="trail-sign-outline" color={ink} size={30} />
-                  <Text style={[s.body, { textAlign: 'center' }]}>
-                    {c.empty}
-                  </Text>
-                  {c.panel.feed === 'following' && (
+          <ScrollView
+            key={contentKey}
+            refreshControl={
+              c.canOpenSettings && !c.busy ? (
+                <RefreshControl
+                  refreshing={c.loading}
+                  onRefresh={c.reload}
+                  tintColor={ink}
+                />
+              ) : undefined
+            }
+            contentContainerStyle={[
+              s.content,
+              c.root && { paddingBottom: dockSpace },
+            ]}
+            keyboardDismissMode="on-drag"
+            keyboardShouldPersistTaps="handled"
+          >
+            {props.account.isDemo && !c.settings && (
+              <Text style={s.note}>
+                미리보기 · 게시물과 팔로우는 다른 회원에게 보이지 않아요.
+              </Text>
+            )}
+            {c.editor?.kind === 'post' ? (
+              <PostEditor api={props.api} post={c.editor.post} c={c} />
+            ) : c.editor?.kind === 'bio' ? (
+              <View style={s.card}>
+                <Field
+                  label="한 줄 소개"
+                  value={c.bio}
+                  set={c.setBio}
+                  limit={120}
+                  hint="어떤 여행을 좋아하세요?"
+                  large
+                />
+                <Text style={s.note}>{visibility}</Text>
+                {!!c.error && <Text style={s.error}>{c.error}</Text>}
+                <Action
+                  title="소개 저장"
+                  onPress={c.saveBio}
+                  disabled={c.busy}
+                />
+              </View>
+            ) : c.settings ? (
+              <Settings c={c} />
+            ) : c.loading ? (
+              <ActivityIndicator color={ink} />
+            ) : (
+              <>
+                {!!c.error && (
+                  <View style={s.card}>
+                    <Text accessibilityRole="alert" style={s.error}>
+                      {c.error}
+                    </Text>
+                    <Action title="다시 불러오기" soft onPress={c.reload} />
+                  </View>
+                )}
+                {c.profile && !c.panel.people && (
+                  <Channel profile={c.profile} c={c} />
+                )}
+                {c.panel.people ? (
+                  c.users.map((person) => (
+                    <Pressable
+                      key={person.id}
+                      accessibilityRole="button"
+                      style={[s.card, s.row]}
+                      onPress={() => c.showProfile(person.id)}
+                    >
+                      <Avatar person={person} />
+                      <Text style={[s.strong, s.flex]}>{person.nickname}</Text>
+                      <Ionicons name="chevron-forward" size={18} color={ink} />
+                    </Pressable>
+                  ))
+                ) : (
+                  <>
+                    {(!c.error || c.posts.length > 0) && (
+                      <PostGallery
+                        title={c.feedTitle}
+                        posts={c.posts}
+                        story={(post, close) => (
+                          <Story
+                            post={post}
+                            close={close}
+                            c={c}
+                            own={post.author.id === props.account.user.id}
+                          />
+                        )}
+                      />
+                    )}
+                  </>
+                )}
+                {!c.error && !c.users.length && !c.posts.length && (
+                  <View style={[s.card, s.empty]}>
+                    <Ionicons name="trail-sign-outline" color={ink} size={30} />
+                    <Text style={[s.body, { textAlign: 'center' }]}>
+                      {c.empty}
+                    </Text>
+                    {(c.panel.feed === 'following' || c.mine) &&
+                      !c.panel.people && (
+                        <Action
+                          title="동선 둘러보기"
+                          soft
+                          onPress={() => c.open({ feed: 'all' }, true)}
+                        />
+                      )}
+                  </View>
+                )}
+                {c.pages > 1 && (
+                  <View style={[s.row, { justifyContent: 'center' }]}>
                     <Action
-                      title="동선 둘러보기"
                       soft
-                      onPress={() => c.open({ feed: 'all' }, true)}
+                      title="이전"
+                      disabled={c.page === 1}
+                      onPress={() => c.changePage(c.page - 1)}
                     />
-                  )}
-                </View>
-              )}
-              {c.pages > 1 && (
-                <View style={[s.row, { justifyContent: 'center' }]}>
-                  <Action
-                    soft
-                    title="이전"
-                    disabled={c.page === 1}
-                    onPress={() => c.changePage(c.page - 1)}
-                  />
-                  <Text style={s.note}>
-                    {c.page} / {c.pages}
-                  </Text>
-                  <Action
-                    soft
-                    title="다음"
-                    disabled={c.page === c.pages}
-                    onPress={() => c.changePage(c.page + 1)}
-                  />
-                </View>
-              )}
-            </>
-          )}
-        </ScrollView>
-      </KeyboardAvoidingView>
+                    <Text style={s.note}>
+                      {c.page} / {c.pages}
+                    </Text>
+                    <Action
+                      soft
+                      title="다음"
+                      disabled={c.page === c.pages}
+                      onPress={() => c.changePage(c.page + 1)}
+                    />
+                  </View>
+                )}
+              </>
+            )}
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </ChannelPager>
       {c.root && (
-        <TravelNav
-          current="creator"
-          busy={c.busy}
-          onHome={props.onBack}
-          onCreate={props.onCreateTrip}
-          onCreator={() => c.open({ feed: props.account.user.id }, true)}
-        />
+        <View
+          pointerEvents="box-none"
+          style={{
+            position: 'absolute',
+            height: dockSpace,
+            left: inset.left,
+            right: inset.right,
+            bottom: inset.bottom,
+          }}
+        >
+          <TravelNav
+            current="creator"
+            busy={c.busy}
+            onHome={props.onBack}
+            onCreate={props.onCreateTrip}
+            onCreator={() => c.open({ feed: props.account.user.id }, true)}
+          />
+        </View>
       )}
     </SwipeScreen>
   );
@@ -728,7 +730,7 @@ export function CreatorScreen(props: CreatorProps) {
   );
 }
 const s = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#F5F1E8' },
+  page: { flex: 1, backgroundColor: '#F9FAF6' },
   tabsPage: { flex: 1, backgroundColor: paper },
   flex: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -755,35 +757,15 @@ const s = StyleSheet.create({
     textAlign: 'center',
     flex: 1,
   },
-  tabs: {
-    flexDirection: 'row',
-    backgroundColor: paper,
-    paddingHorizontal: 20,
-    gap: 10,
+  content: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    gap: 12,
+    paddingBottom: 55,
   },
-  tab: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flex: 1,
-    minHeight: 48,
-    borderBottomColor: 'transparent',
-    borderBottomWidth: 3,
-  },
-  selected: { borderBottomColor: '#ED734B' },
-  content: { padding: 16, gap: 14, paddingBottom: 55 },
-  channel: { borderRadius: 24, backgroundColor: paper, overflow: 'hidden' },
-  banner: { padding: 21, gap: 16, overflow: 'hidden' },
-  arc: {
-    position: 'absolute',
-    width: 230,
-    height: 230,
-    borderRadius: 115,
-    borderColor: '#FFFFFF18',
-    borderWidth: 1,
-    right: -80,
-    top: -113,
-  },
-  toolbar: { padding: 13, gap: 9, flexDirection: 'row' },
+  channel: { paddingHorizontal: 3, paddingTop: 4, gap: 7 },
+  ring: { padding: 3, borderRadius: 45 },
+  toolbar: { paddingVertical: 6, gap: 9, flexDirection: 'row' },
   avatar: {
     height: 38,
     width: 38,
@@ -792,26 +774,37 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: lime,
   },
-  bigAvatar: { height: 60, width: 60, borderRadius: 30, marginRight: 5 },
+  bigAvatar: {
+    height: 78,
+    width: 78,
+    borderRadius: 39,
+    borderWidth: 3,
+    borderColor: paper,
+    backgroundColor: '#E5EFD4',
+  },
   initial: { fontSize: 16, fontWeight: '800', color: ink },
-  eyebrow: { fontSize: 12, color: lime, fontWeight: '700' },
-  name: { fontSize: 22, color: paper, fontWeight: '800', marginTop: 3 },
-  bio: { fontSize: 14, color: paper, lineHeight: 21 },
+  name: { fontSize: 20, color: ink, fontWeight: '800', letterSpacing: -0.5 },
+  bio: { fontSize: 14, color: '#38594B', lineHeight: 21 },
   stats: {
     flexDirection: 'row',
-    paddingTop: 16,
-    borderTopWidth: 1,
-    borderColor: '#FFFFFF35',
+    alignItems: 'center',
+    gap: 5,
+    marginBottom: 3,
   },
-  stat: { alignItems: 'center', gap: 5, flex: 1, minHeight: 48 },
-  border: { borderLeftWidth: 1, borderColor: '#FFFFFF35' },
+  stat: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    flex: 1,
+    minHeight: 54,
+  },
   value: {
     fontSize: 22,
     fontWeight: '800',
-    color: paper,
+    color: ink,
     fontVariant: ['tabular-nums'],
   },
-  label: { fontSize: 13, color: '#E1EDE5', fontWeight: '600' },
+  label: { fontSize: 13, color: '#49675D', fontWeight: '600' },
   action: {
     minHeight: 46,
     paddingHorizontal: 15,
@@ -828,17 +821,15 @@ const s = StyleSheet.create({
   actionText: { fontWeight: '800', color: paper, fontSize: 14, flexShrink: 1 },
   green: { color: ink },
   strong: { fontSize: 15, fontWeight: '700', color: ink },
-  sub: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: ink,
-    marginLeft: 4,
-    marginTop: 8,
-  },
   body: { fontSize: 15, color: '#364E44', lineHeight: 24 },
   note: { fontSize: 13, color: '#52695E', lineHeight: 20 },
   card: { padding: 18, backgroundColor: paper, borderRadius: 21, gap: 13 },
-  empty: { alignItems: 'center', paddingHorizontal: 30, paddingVertical: 32 },
+  empty: {
+    alignItems: 'center',
+    paddingHorizontal: 24,
+    paddingVertical: 24,
+    backgroundColor: '#EEF3E8',
+  },
   title: { fontSize: 21, fontWeight: '800', lineHeight: 29, color: ink },
   stops: {
     borderRadius: 16,

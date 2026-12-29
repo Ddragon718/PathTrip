@@ -42,14 +42,11 @@ export const covers = [
   ),
 ];
 export function coverIndex(region: string, id: number): number {
-  if (
-    /제주|인천|강릉|속초|울릉|경주|전주|서울|부산|여수|순천|보성/.test(region)
-  ) {
-    if (/경주|전주/.test(region)) return 1;
-    if (/서울/.test(region)) return 3;
-    if (/부산|여수/.test(region)) return 4;
-    if (/순천|보성/.test(region)) return 5;
-    return 0;
-  }
+  if (/제주|인천|강릉|속초|울릉/.test(region)) return 0;
+  if (/경주|전주/.test(region)) return 1;
+  if (/평창|설악|지리산|정선|태백/.test(region)) return 2;
+  if (/서울/.test(region)) return 3;
+  if (/부산|여수/.test(region)) return 4;
+  if (/순천|보성/.test(region)) return 5;
   return Math.abs(id) % covers.length;
 }

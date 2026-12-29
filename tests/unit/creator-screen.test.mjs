@@ -89,7 +89,18 @@ test('미리보기 안에서 팔로우·목록·피드와 내 게시물 작성�
   const author = (await api.creatorPosts()).items[0].author;
   assert.equal((await api.creatorPosts('following')).items.length, 0);
   await api.setFollowing(author.id, true);
-  assert.equal((await api.creatorPosts('following')).items.length, 1);
+  const following = (await api.creatorPosts('following')).items;
+  assert.equal(following.length, 6);
+  assert.equal(
+    (await api.creatorProfile(author.id)).postCount,
+    following.length
+  );
+  assert.equal(new Set(following.map((p) => p.id)).size, following.length);
+  assert.ok(
+    following.every(
+      (p) => p.author.id === author.id && !('profilePhoto' in p.author)
+    )
+  );
   assert.equal((await api.creatorProfile(author.id)).followerCount, 1);
   assert.equal(
     (await api.creatorPeople(user.id, 'following')).items[0].id,

@@ -133,7 +133,6 @@ export function previewCreators(
   };
   let bio = '';
   let following = false;
-  let serial = 1;
   let posts: CreatorPost[] = [
     {
       id: 1,
@@ -145,12 +144,60 @@ export function previewCreators(
         '아침에는 함덕에서 바다를 보고, 점심 무렵에는 그늘진 숲길을 걸어요. 서우봉에 오르면 해변이 한눈에 보여요.',
       stops: ['함덕해수욕장', '서우봉', '사려니숲길'],
     },
+    {
+      id: 2,
+      author,
+      title: '황리단길의 저녁',
+      region: '경주',
+      createdAt: '2026-10-16T08:00:00.000Z',
+      description:
+        '황리단길 골목을 천천히 돌아보고 해 질 무렵 월정교에 도착했어요.',
+      stops: ['대릉원', '황리단길', '월정교'],
+    },
+    {
+      id: 3,
+      author,
+      title: '전나무 숲 사이로',
+      region: '평창',
+      createdAt: '2026-10-12T02:00:00.000Z',
+      description: '숲길에서 물소리를 듣다가 월정사에 들러 잠시 쉬었어요.',
+      stops: ['월정사 전나무숲길', '월정사'],
+    },
+    {
+      id: 4,
+      author,
+      title: '남산 야경 산책',
+      region: '서울',
+      createdAt: '2026-10-02T11:00:00.000Z',
+      description: '저녁 산책을 마치고 서울 야경을 한눈에 담았어요.',
+      stops: ['백범광장', '남산도서관', '남산서울타워'],
+    },
+    {
+      id: 5,
+      author,
+      title: '해 질 무렵의 바다',
+      region: '부산',
+      createdAt: '2026-09-22T09:00:00.000Z',
+      description: '민락수변공원에서 광안리까지 해변을 따라 걸어요.',
+      stops: ['민락수변공원', '광안리해수욕장'],
+    },
+    {
+      id: 6,
+      author,
+      title: '초록으로 물든 하루',
+      region: '보성',
+      createdAt: '2026-09-18T05:00:00.000Z',
+      description:
+        '차밭 전망대에서 시작해 소나무 숲이 있는 해변까지 다녀왔어요.',
+      stops: ['대한다원', '한국차박물관', '율포솔밭해수욕장'],
+    },
   ];
+  let serial = Math.max(...posts.map((post) => post.id));
   async function creatorProfile(id: number): Promise<CreatorProfile> {
     const mine = id === me.id;
     return {
       ...(mine ? me : author),
-      bio: mine ? bio : '제주를 천천히 걸으며 만난 풍경을 기록해요.',
+      bio: mine ? bio : '바다와 골목을 천천히 걸으며 만난 풍경을 기록해요.',
       postCount: posts.filter((p) => p.author.id === id).length,
       followerCount: !mine && following ? 1 : 0,
       followingCount: mine && following ? 1 : 0,
