@@ -276,6 +276,11 @@ function Settings({ c }: { c: CreatorState }) {
 export function CreatorScreen(props: CreatorProps) {
   const c = useCreator(props);
   useEffect(() => {
+    if (!c.resumeOnReconnect) return;
+    window.addEventListener('online', c.reload);
+    return () => window.removeEventListener('online', c.reload);
+  }, [c.resumeOnReconnect, c.reload]);
+  useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [c.panel, c.editor, c.page, c.settings]);
   if (c.settings === 'account')
@@ -375,13 +380,7 @@ export function CreatorScreen(props: CreatorProps) {
                 ))
               ) : (
                 <>
-                  <h2>
-                    {c.profile
-                      ? '동선 게시물'
-                      : c.panel.feed === 'all'
-                        ? '새로 올라온 동선'
-                        : '팔로우한 여행자의 동선'}
-                  </h2>
+                  {(!c.error || c.posts.length > 0) && <h2>{c.feedTitle}</h2>}
                   {c.posts.map((p) => (
                     <Story
                       key={p.id}

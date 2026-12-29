@@ -198,3 +198,94 @@ test('오래된 빌드의 JWT는 원래 만료 시점까지만 사용하며 인�
   assert.equal(x.invalidations(), 1);
   assert.equal(await x.store.read(), null);
 });
+
+test('여행 상세와 채널은 일시적인 통신 장애나 502 뒤 한 번만 복구하고 로그인을 유지한다', async (t) => {
+  const x = setup(t);
+  await x.api.login(creds);
+  const saved = await x.store.read();
+  let detail = 0,
+    channel = 0;
+  x.serve((path) => {
+    if (path.endsWith('/trips/8')) {
+      if (!detail++) throw new Error('The network connection was lost.');
+      return ok({ id: 8 });
+    }
+    if (!channel++) return new Response(null, { status: 502 });
+    return ok({ id: 1 });
+  });
+  const [trip, profile] = await Promise.all([
+    x.api.getTrip(8),
+    x.api.creatorProfile(1),
+  ]);
+  assert.equal(trip.id, 8);
+  assert.equal(profile.id, 1);
+  assert.equal(detail, 2);
+  assert.equal(channel, 2);
+  assert.equal(await x.store.read(), saved);
+  assert.equal(x.invalidations(), 0);
+});
+
+test('로컬 서버가 꺼져 있어도 대기를 종료하고 채널과 여행 조회만 한 차례 더 요청한다', async (t) => {
+  const api = createPathTripClient({ baseUrl: 'http://pathtrip.local:3113' });
+  const counts = new Map();
+  t.mock.method(global, 'fetch', async (path) => {
+    counts.set(path, (counts.get(path) ?? 0) + 1);
+    throw new TypeError('Network request failed');
+  });
+  await Promise.all(
+    [
+      api.getTrip(7),
+      api.creatorPosts('following'),
+      api.creatorPeople(1, 'followers'),
+    ].map((p) =>
+      assert.rejects(p, { code: 'NETWORK_UNAVAILABLE', message: /Mac/ })
+    )
+  );
+  assert.deepEqual([...counts.values()], [2, 2, 2]);
+  await assert.rejects(api.publishPost({}));
+  await assert.rejects(api.addPlaces(7, []));
+  assert.deepEqual([...counts.values()], [2, 2, 2, 1, 1]);
+});
+
+test('여행 상세 조회의 시간 제한이 지나면 요청을 중단하고 재시도에도 별도 제한을 둔다', async (t) => {
+  const api = createPathTripClient({ baseUrl: url });
+  const signals = [];
+  const delays = [];
+  t.mock.method(global, 'setTimeout', (cb, ms) => {
+    delays.push(ms);
+    queueMicrotask(cb);
+  });
+  t.mock.method(
+    global,
+    'fetch',
+    (_path, { signal }) =>
+      new Promise((_, reject) => {
+        signals.push(signal);
+        signal.addEventListener('abort', () => reject(new Error('cancelled')));
+      })
+  );
+  await assert.rejects(api.getTrip(3), {
+    code: 'REQUEST_TIMEOUT',
+    message: /서버 응답/,
+  });
+  assert.deepEqual(delays, [6000, 400, 6000]);
+  assert.ok(signals.every((s) => s.aborted));
+  assert.notEqual(signals[0], signals[1]);
+});
+
+test('권한·삭제·요청 한도와 외부 주소 조회는 네트워크 재시도 대상에서 제외한다', async (t) => {
+  const api = createPathTripClient({ baseUrl: url });
+  let count = 0,
+    status;
+  t.mock.method(global, 'fetch', async () => {
+    count++;
+    return new Response(null, { status });
+  });
+  for (status of [401, 403, 404, 429])
+    await assert.rejects(api.getTrip(7), { status });
+  status = 503;
+  await assert.rejects(api.pinAddress({ latitude: 37.4, longitude: 126.6 }), {
+    status,
+  });
+  assert.equal(count, 5);
+});

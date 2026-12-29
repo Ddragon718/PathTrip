@@ -1,6 +1,7 @@
-import { useState, type ComponentProps } from 'react';
+import { useEffect, useState, type ComponentProps } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   KeyboardAvoidingView,
   Platform,
   RefreshControl,
@@ -459,6 +460,13 @@ function Settings({ c }: { c: CreatorState }) {
 
 export function CreatorScreen(props: CreatorProps) {
   const c = useCreator(props);
+  useEffect(() => {
+    if (!c.resumeOnReconnect) return;
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') c.reload();
+    });
+    return () => subscription.remove();
+  }, [c.resumeOnReconnect, c.reload]);
   const accountOpen = c.settings === 'account';
   const contentKey = [
     c.panel.feed,
@@ -599,13 +607,9 @@ export function CreatorScreen(props: CreatorProps) {
                 ))
               ) : (
                 <>
-                  <Text style={s.sub}>
-                    {c.profile
-                      ? '동선 게시물'
-                      : c.panel.feed === 'all'
-                        ? '새로 올라온 동선'
-                        : '팔로우한 여행자의 동선'}
-                  </Text>
+                  {(!c.error || c.posts.length > 0) && (
+                    <Text style={s.sub}>{c.feedTitle}</Text>
+                  )}
                   {c.posts.map((post) => (
                     <Story
                       key={post.id}

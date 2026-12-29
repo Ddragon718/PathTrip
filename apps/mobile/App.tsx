@@ -1,5 +1,6 @@
 import {
   ApiError,
+  canRetryRead,
   createPathTripClient,
   mapProviderLabel,
   type CreateTripInput,
@@ -255,6 +256,7 @@ function AppContent({ preview = false }: { preview?: boolean }) {
     () => (isDemo && user ? previewCreators(user, trips, demoPlaces) : api),
     [isDemo, user, trips]
   );
+  const opening = useRef(false);
   const loadTrips = useCallback(async () => {
     const result = await api.listTrips();
     setTrips(result.items);
@@ -293,6 +295,8 @@ function AppContent({ preview = false }: { preview?: boolean }) {
   };
 
   const openTrip = async (trip: Trip) => {
+    if (opening.current) return;
+    opening.current = true;
     lightTap();
     setLoading(true);
     try {
@@ -306,8 +310,22 @@ function AppContent({ preview = false }: { preview?: boolean }) {
       setSelectedTrip(detail);
       setScreen('trip');
     } catch (error) {
-      Alert.alert('여행을 열지 못했어요', apiErrorText(error));
+      if (canRetryRead(error)) {
+        Alert.alert(trip.title + ' 여행을 열 수 없어요', apiErrorText(error), [
+          { text: '닫기', style: 'cancel' },
+          { text: '다시 시도', onPress: () => void openTrip(trip) },
+        ]);
+      } else if (
+        !(
+          error instanceof ApiError &&
+          error.status === 401 &&
+          error.code === 'UNAUTHORIZED'
+        )
+      ) {
+        Alert.alert('여행을 열지 못했어요', apiErrorText(error));
+      }
     } finally {
+      opening.current = false;
       setLoading(false);
     }
   };

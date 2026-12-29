@@ -33,6 +33,7 @@ import { PlaceExplorer } from './PlaceExplorer';
 
 import {
   ApiError,
+  canRetryRead,
   createPathTripClient,
   type CreateTripInput,
   type MapProvider,
@@ -224,6 +225,8 @@ export function PathTripApp() {
   const [showCreate, setShowCreate] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [trips, setTrips] = useState<Trip[]>([]);
+  const [retryTrip, setRetryTrip] = useState<Trip | null>(null);
+  const opening = useRef(false);
   const [selectedTrip, setSelectedTrip] = useState<TripDetail | null>(null);
   const [isDemo, setIsDemo] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
@@ -243,6 +246,7 @@ export function PathTripApp() {
     setUser(null);
     setTrips([]);
     setSelectedTrip(null);
+    setRetryTrip(null);
     setIsDemo(false);
     setNotice(null);
     setScreen('auth');
@@ -284,6 +288,9 @@ export function PathTripApp() {
   };
 
   const openTrip = async (trip: Trip) => {
+    if (opening.current) return;
+    opening.current = true;
+    setRetryTrip(null);
     setIsBusy(true);
     setNotice(null);
     try {
@@ -298,8 +305,11 @@ export function PathTripApp() {
       setScreen('trip');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (error) {
+      if (canRetryRead(error)) setRetryTrip(trip);
       setNotice(errorMessage(error));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } finally {
+      opening.current = false;
       setIsBusy(false);
     }
   };
@@ -412,7 +422,11 @@ export function PathTripApp() {
             isDemo={isDemo}
             isBusy={isBusy}
             notice={notice}
-            onDismissNotice={() => setNotice(null)}
+            onRetry={retryTrip ? () => void openTrip(retryTrip) : undefined}
+            onDismissNotice={() => {
+              setNotice(null);
+              setRetryTrip(null);
+            }}
             onOpenTrip={openTrip}
             onCreator={() => setScreen('creator')}
             onCreate={openCreate}
@@ -886,6 +900,7 @@ function Dashboard({
   isBusy,
   notice,
   onDismissNotice,
+  onRetry,
   onOpenTrip,
   onCreator,
   onLogout,
@@ -897,6 +912,7 @@ function Dashboard({
   isBusy: boolean;
   notice: string | null;
   onDismissNotice: () => void;
+  onRetry?: () => void;
   onOpenTrip: (trip: Trip) => void;
   onCreator: () => void;
   onLogout: () => void;
@@ -907,7 +923,9 @@ function Dashboard({
     <main className="app-background">
       <AppHeader isDemo={isDemo} onLogout={onLogout} />
       <section className="dashboard page-shell">
-        {notice && <Notice text={notice} onClose={onDismissNotice} />}
+        {notice && (
+          <Notice text={notice} onClose={onDismissNotice} onRetry={onRetry} />
+        )}
         <div className="dashboard-heading">
           <div>
             <span className="eyebrow">나의 여행 서랍</span>
@@ -1935,10 +1953,23 @@ function RouteView({
   );
 }
 
-function Notice({ text, onClose }: { text: string; onClose: () => void }) {
+function Notice({
+  text,
+  onClose,
+  onRetry,
+}: {
+  text: string;
+  onClose: () => void;
+  onRetry?: () => void;
+}) {
   return (
     <div className="notice" role="status">
       <span>{text}</span>
+      {onRetry && (
+        <button className="retry-trip" onClick={onRetry}>
+          다시 시도
+        </button>
+      )}
       <button onClick={onClose} aria-label="알림 닫기">
         <CloseIcon />
       </button>

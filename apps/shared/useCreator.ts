@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ApiError,
+  canRetryRead,
   type CreatorFeed,
   type CreatorPost,
   type CreatorIdentity,
@@ -39,6 +40,7 @@ export function useCreator({ api, account, onBack }: CreatorProps) {
   const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [connectionFailed, setConnectionFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [settings, setSettings] = useState<'menu' | 'account' | null>(null);
@@ -48,6 +50,7 @@ export function useCreator({ api, account, onBack }: CreatorProps) {
   useEffect(() => {
     let current = true;
     setLoading(true);
+    setConnectionFailed(false);
     setError('');
     async function load() {
       const [creator, result] = await Promise.all([
@@ -68,7 +71,10 @@ export function useCreator({ api, account, onBack }: CreatorProps) {
     }
     void load()
       .catch((e) => {
-        if (current) setError(message(e));
+        if (current) {
+          setConnectionFailed(canRetryRead(e));
+          setError(message(e));
+        }
       })
       .finally(() => {
         if (current) setLoading(false);
@@ -77,15 +83,19 @@ export function useCreator({ api, account, onBack }: CreatorProps) {
       current = false;
     };
   }, [api, feed, people, page, refresh]);
+  function refreshPanel() {
+    setError('');
+    setConnectionFailed(false);
+    setLoading(true);
+    setRefresh((n) => n + 1);
+  }
   function reset() {
     setProfile(null);
     setPosts([]);
     setUsers([]);
     setPage(1);
     setPages(1);
-    setError('');
-    setLoading(true);
-    setRefresh((n) => n + 1);
+    refreshPanel();
   }
   function open(next: Panel, root = false) {
     if (writing.current) return;
@@ -175,9 +185,23 @@ export function useCreator({ api, account, onBack }: CreatorProps) {
     page,
     pages,
     changePage: (n: number) => {
-      if (!writing.current && n > 0 && n <= pages) setPage(n);
+      if (!writing.current && n > 0 && n <= pages && n !== page) {
+        setPosts([]);
+        setUsers([]);
+        setPage(n);
+      }
     },
-    reload: reset,
+    reload: () => {
+      if (!writing.current && !loading) refreshPanel();
+    },
+    resumeOnReconnect:
+      connectionFailed && !!error && !busy && !loading && !editor && !settings,
+    feedTitle:
+      feed === 'following'
+        ? '팔로우한 여행자의 동선'
+        : feed === 'all'
+          ? '새로 올라온 동선'
+          : '동선 게시물',
     tabs: [
       { label: '내 채널', feed: userId },
       { label: '둘러보기', feed: 'all' },

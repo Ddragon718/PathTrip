@@ -1563,6 +1563,13 @@ svg {
   background: transparent;
   cursor: pointer;
 }
+.notice .retry-trip {
+  width: auto;
+  min-height: 44px;
+  flex-shrink: 0;
+  text-decoration: underline;
+  font-weight: 700;
+}
 .notice svg {
   width: 15px;
 }

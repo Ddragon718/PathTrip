@@ -1,3 +1,5 @@
+import { connectionFailure, loadView } from './connection.js';
+export { canRetryRead } from './connection.js';
 import { ApiError, createSession, type SessionStore } from './session.js';
 export { ApiError, type SessionStore };
 
@@ -369,6 +371,13 @@ export const createPathTripClient = ({
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...options.headers,
       },
+    }).catch((error: unknown) => {
+      if (
+        options.signal?.aborted ||
+        (options.method && path !== '/api/v1/auth/refresh')
+      )
+        throw error;
+      throw connectionFailure(baseUrl);
     });
 
     if (response.status === 204) return { success: true, data: undefined as T };
@@ -396,7 +405,11 @@ export const createPathTripClient = ({
             )?.message
           : undefined;
       throw new ApiError(
-        validation ?? error?.message ?? '서버 요청을 처리하지 못했습니다.',
+        validation ??
+          error?.message ??
+          ([502, 503, 504].includes(response.status)
+            ? '서버가 일시적으로 응답하지 않아요. 잠시 후 다시 시도해 주세요.'
+            : '서버 요청을 처리하지 못했습니다.'),
         response.status,
         error?.code
       );
@@ -426,6 +439,10 @@ export const createPathTripClient = ({
         null
       );
       return result.data;
+    } catch (error) {
+      if (name === 'refresh' && controller.signal.aborted)
+        throw connectionFailure(baseUrl, true);
+      throw error;
     } finally {
       clearTimeout(timeout);
     }
@@ -438,7 +455,17 @@ export const createPathTripClient = ({
     : null;
 
   const protectedRequest = async <T>(path: string, options: RequestInit) => {
-    const execute = (token: string | null) => send<T>(path, options, token);
+    const recover =
+      !options.method &&
+      !options.signal &&
+      (path.startsWith('/api/v1/creators/') ||
+        /^\/api\/v1\/trips\/\d+$/.test(path));
+    const execute = (token: string | null) =>
+      recover
+        ? loadView(baseUrl, (signal) =>
+            send<T>(path, { ...options, signal }, token)
+          )
+        : send<T>(path, options, token);
     if (path.startsWith('/api/v1/auth/') || path === '/health')
       return execute(null);
     if (session) return session.run(execute);

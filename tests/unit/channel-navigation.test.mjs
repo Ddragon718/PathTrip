@@ -98,3 +98,15 @@ test('다른 채널과 피드, 팔로워 목록, 게시물 작성 중에는 계�
   channel().openSettings();
   assert.equal(channel().settings, null);
 });
+
+test('프로필을 받지 못해도 내 채널 제목이 팔로잉으로 바뀌지 않는다', () => {
+  const channel = mount('useCreator', { account });
+  assert.equal(channel().profile, null);
+  assert.equal(channel().feedTitle, '동선 게시물');
+  channel().open({ feed: 'all' }, true);
+  assert.equal(channel().feedTitle, '새로 올라온 동선');
+  channel().open({ feed: 'following' }, true);
+  assert.equal(channel().feedTitle, '팔로우한 여행자의 동선');
+  channel().open({ feed: 3 });
+  assert.equal(channel().feedTitle, '동선 게시물');
+});
