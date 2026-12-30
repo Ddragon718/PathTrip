@@ -139,4 +139,8 @@ test('내 동선만 명시적으로 공개하고 두 회원의 피드, 팔로우
     });
     assert.equal((await reader.creatorPosts(id)).meta.total, 0);
     assert.equal((await reader.creatorProfile(id)).postCount, 0);
+    await api.restoreTrip(tripId);
+    assert.equal((await reader.creatorProfile(id)).postCount, 1);
+    assert.equal((await api.listRoutes(tripId))[0].id, routeId);
+    assert.equal((await api.getTrip(tripId)).places.length, places.length - 1);
   }));

@@ -15,15 +15,25 @@ export const tripRepository = {
     return prisma.trip.create({ data });
   },
 
-  async findManyByUser(userId: number, page: number, limit: number) {
-    const where: Prisma.TripWhereInput = { userId, deletedAt: null };
+  async findManyByUser(
+    userId: number,
+    page: number,
+    limit: number,
+    trash = false
+  ) {
+    const where: Prisma.TripWhereInput = {
+      userId,
+      deletedAt: trash ? { not: null } : null,
+    };
     const [items, total] = await prisma.$transaction([
       prisma.trip.findMany({
         where,
         include: {
           _count: { select: { places: { where: { deletedAt: null } } } },
         },
-        orderBy: [{ startDate: 'asc' }, { id: 'asc' }],
+        orderBy: trash
+          ? [{ deletedAt: 'desc' }, { id: 'desc' }]
+          : [{ startDate: 'asc' }, { id: 'asc' }],
         skip: (page - 1) * limit,
         take: limit,
       }),
@@ -55,10 +65,17 @@ export const tripRepository = {
     return prisma.trip.update({ where: { id }, data });
   },
 
-  softDelete(id: number) {
-    return prisma.trip.update({
-      where: { id },
+  softDelete(id: number, userId: number) {
+    return prisma.trip.updateMany({
+      where: { id, userId, deletedAt: null },
       data: { deletedAt: new Date() },
+    });
+  },
+
+  restore(id: number, userId: number) {
+    return prisma.trip.updateMany({
+      where: { id, userId, deletedAt: { not: null } },
+      data: { deletedAt: null },
     });
   },
 };

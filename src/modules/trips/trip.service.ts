@@ -61,16 +61,18 @@ export const tripService = {
     return { tripId: trip.id };
   },
 
-  async list(userId: number, query: TripListQuery) {
+  async list(userId: number, query: TripListQuery, trash = false) {
     const { items, total } = await tripRepository.findManyByUser(
       userId,
       query.page,
-      query.limit
+      query.limit,
+      trash
     );
     return {
       items: items.map((trip) => ({
         ...serializeTrip(trip),
         placeCount: trip._count.places,
+        ...(trip.deletedAt && { deletedAt: trip.deletedAt.toISOString() }),
       })),
       meta: {
         page: query.page,
@@ -128,7 +130,25 @@ export const tripService = {
 
   async remove(userId: number, tripId: number) {
     assertOwner(await tripRepository.findById(tripId), userId);
-    await tripRepository.softDelete(tripId);
+    const { count } = await tripRepository.softDelete(tripId, userId);
+    if (!count) {
+      throw new AppError(
+        404,
+        ERROR_CODE.TRIP_NOT_FOUND,
+        '여행을 찾을 수 없습니다.'
+      );
+    }
+  },
+
+  async restore(userId: number, tripId: number) {
+    const { count } = await tripRepository.restore(tripId, userId);
+    if (!count) {
+      throw new AppError(
+        404,
+        ERROR_CODE.TRIP_NOT_FOUND,
+        '삭제 보관함에서 여행을 찾을 수 없습니다.'
+      );
+    }
   },
 
   assertOwner,

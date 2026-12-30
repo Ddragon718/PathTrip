@@ -24,6 +24,16 @@ tripRouter.get(
   asyncHandler(tripController.list)
 );
 tripRouter.get(
+  '/trash',
+  validate(tripListQuerySchema, 'query'),
+  asyncHandler(tripController.trash)
+);
+tripRouter.post(
+  '/:tripId/restore',
+  validate(tripIdParamsSchema, 'params'),
+  asyncHandler(tripController.restore)
+);
+tripRouter.get(
   '/:tripId',
   validate(tripIdParamsSchema, 'params'),
   asyncHandler(tripController.detail)

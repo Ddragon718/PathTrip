@@ -33,6 +33,23 @@ export const tripController = {
     return sendList(response, result.items, result.meta);
   },
 
+  async trash(request: Request, response: Response) {
+    const result = await tripService.list(
+      userIdFrom(request),
+      request.query as unknown as TripListQuery,
+      true
+    );
+    return sendList(response, result.items, result.meta);
+  },
+
+  async restore(request: Request, response: Response) {
+    await tripService.restore(
+      userIdFrom(request),
+      Number(request.params.tripId)
+    );
+    return response.status(204).send();
+  },
+
   async detail(request: Request, response: Response) {
     const result = await tripService.detail(
       userIdFrom(request),

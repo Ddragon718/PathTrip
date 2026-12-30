@@ -98,6 +98,10 @@ export interface Trip {
   mapPreference?: MapPreference;
 }
 
+export interface DeletedTrip extends Trip {
+  deletedAt: string;
+}
+
 export type DestinationType = 'DOMESTIC' | 'INTERNATIONAL';
 export type MapProvider = 'KAKAO' | 'GOOGLE';
 export type MapPreference = 'AUTO' | MapProvider;
@@ -589,6 +593,16 @@ export const createPathTripClient = ({
       ),
     listTrips: (page = 1, limit = 20, signal?: AbortSignal) =>
       list<Trip>('/api/v1/trips?page=' + page + '&limit=' + limit, signal),
+    listDeletedTrips: (page = 1, limit = 20, signal?: AbortSignal) =>
+      list<DeletedTrip>(
+        `/api/v1/trips/trash?page=${page}&limit=${limit}`,
+        signal
+      ),
+    restoreTrip: (tripId: number, signal?: AbortSignal) =>
+      request<void>(`/api/v1/trips/${tripId}/restore`, {
+        method: 'POST',
+        ...(signal ? { signal } : {}),
+      }),
     createTrip: (input: CreateTripInput) =>
       request<{ tripId: number }>('/api/v1/trips', {
         method: 'POST',
