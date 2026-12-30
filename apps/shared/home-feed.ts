@@ -107,5 +107,14 @@ export function previewTrips(): Trip[] {
       endDate: date(22),
       placeCount: 0,
     },
+    {
+      id: 3,
+      title: '휴양지로 여행',
+      region: '오키나와',
+      destinationType: 'INTERNATIONAL',
+      startDate: date(25),
+      endDate: date(31),
+      placeCount: 0,
+    },
   ];
 }

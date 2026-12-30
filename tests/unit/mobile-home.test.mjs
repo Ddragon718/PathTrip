@@ -18,8 +18,17 @@ async function load(name) {
   );
 }
 
-const { expandPanel, clampPanel, panelTravel } = await load('travel-motion');
+const { expandPanel, clampPanel, panelTravel, revealDelete, swipeWidth } =
+  await load('travel-motion');
 const { mapStops, findTrips } = await load('home-map');
+
+test('해외 여행을 왼쪽으로 밀면 삭제 버튼만 열리고 짧은 이동과 반대 방향은 닫는다', () => {
+  assert.equal(revealDelete(9, -2000), false);
+  assert.equal(revealDelete(30, -450), true);
+  assert.equal(revealDelete(45, 0), true);
+  assert.equal(revealDelete(swipeWidth - 20, 600), false);
+  assert.equal(revealDelete(-20, 0), false);
+});
 
 test('패널의 위치와 손을 뗀 속도로 펼침을 결정하고 역방향은 취소한다', () => {
   assert.equal(clampPanel(-15, 400), 0);

@@ -1,5 +1,12 @@
 import { colors, textStyle } from '../lib/appearance';
-import { useCallback, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import {
   Keyboard,
   ScrollView,
@@ -10,8 +17,18 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import Animated from 'react-native-reanimated';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import Animated, {
+  cancelAnimation,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
+import {
+  Gesture,
+  GestureDetector,
+  GestureHandlerRootView,
+} from 'react-native-gesture-handler';
+import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurView } from 'expo-blur';
@@ -20,7 +37,12 @@ import { period, tripLength, homeFeed } from '../../shared/home-feed';
 import { useHomeFeed } from '../../shared/use-home-feed';
 import type { TripManager } from '../../shared/use-trip-manager';
 import { findTrips } from '../lib/home-map';
-import { panelTravel } from '../lib/travel-motion';
+import {
+  panelTravel,
+  revealDelete,
+  settle,
+  swipeWidth,
+} from '../lib/travel-motion';
 import { MapBackdrop, StopStrip, useHomeMap } from './home-map';
 import { TravelNav, dockSpace } from './travel-nav';
 import { TripDrawer } from './trip-drawer';
@@ -37,6 +59,7 @@ type Props = {
   open: (trip: Trip) => void;
   onDiscover: () => void;
   onSaved: () => void;
+  onTrash: () => void;
   onCreator: (explore?: boolean) => void;
   onCreate: () => void;
 };
@@ -52,10 +75,13 @@ export function HomeHub({
   open,
   onDiscover,
   onSaved,
+  onTrash,
   onCreator,
   onCreate,
 }: Props) {
   const scroll = useRef<ScrollView>(null);
+  const [revealed, setRevealed] = useState<number | null>(null);
+  const closeRow = useCallback(() => setRevealed(null), []);
   const { height, fontScale } = useWindowDimensions();
   const inset = useSafeAreaInsets();
   const [showList, setShowList] = useState(false);
@@ -71,11 +97,12 @@ export function HomeHub({
   const fixed = !travel || !featured || (!map.pending && !map.all.length);
   const expanded = fixed || showList || managing;
   const reset = useCallback(() => {
+    closeRow();
     Keyboard.dismiss();
     setQuery('');
     setManaging(false);
     scroll.current?.scrollTo({ y: 0, animated: false });
-  }, [setManaging]);
+  }, [setManaging, closeRow]);
   const expand = useCallback(
     (up: boolean) => {
       if (!up) reset();
@@ -89,6 +116,7 @@ export function HomeHub({
     setManaging(!managing);
   }
   function leave(action: () => void) {
+    closeRow();
     Keyboard.dismiss();
     if (managing) reset();
     action();
@@ -127,6 +155,23 @@ export function HomeHub({
           />
         )}
         {!!badge && <Text style={s.badge}>{badge}</Text>}
+      </Button>
+      <Button
+        disabled={busy}
+        accessibilityRole="button"
+        accessibilityLabel="삭제 보관함"
+        style={s.manage}
+        onPress={() => {
+          closeRow();
+          Keyboard.dismiss();
+          onTrash();
+        }}
+      >
+        {managing || !trips.length ? (
+          <Text style={s.manageText}>삭제 보관함</Text>
+        ) : (
+          <Ionicons name="trash-outline" size={20} color={colors.text} />
+        )}
       </Button>
       {!!trips.length && (
         <Button
@@ -177,10 +222,12 @@ export function HomeHub({
                   value={query}
                   returnKeyType="search"
                   onFocus={() => {
+                    closeRow();
                     setShowList(true);
                     scroll.current?.scrollTo({ y: 0, animated: false });
                   }}
                   onChangeText={(value) => {
+                    closeRow();
                     setQuery(value);
                     setShowList(true);
                     scroll.current?.scrollTo({ y: 0, animated: false });
@@ -235,6 +282,7 @@ export function HomeHub({
               style={s.flex}
               ref={scroll}
               scrollEnabled={expanded}
+              onScrollBeginDrag={closeRow}
               showsVerticalScrollIndicator={false}
               contentContainerStyle={{
                 paddingBottom: inset.bottom + dockSpace,
@@ -326,18 +374,31 @@ export function HomeHub({
                     )}
                     {group.trips.map((t) => {
                       const body = (
-                        <>
-                          <View style={s.flex}>
-                            <Text style={s.region} numberOfLines={1}>
-                              {t.region} · {tripLength(t)}
-                            </Text>
-                            <Text style={s.strong} numberOfLines={2}>
-                              {t.title}
-                            </Text>
-                            <Text style={s.date}>{period(t, today)}</Text>
-                          </View>
-                        </>
+                        <View style={s.flex}>
+                          <Text style={s.region} numberOfLines={1}>
+                            {t.region} · {tripLength(t)}
+                          </Text>
+                          <Text style={s.strong} numberOfLines={2}>
+                            {t.title}
+                          </Text>
+                          <Text style={s.date}>{period(t, today)}</Text>
+                        </View>
                       );
+                      if (!managing && t.destinationType === 'INTERNATIONAL') {
+                        return (
+                          <ArchivedRow
+                            key={t.id}
+                            trip={t}
+                            disabled={busy || !expanded}
+                            shown={revealed === t.id}
+                            reveal={setRevealed}
+                            onDelete={() => manager.select(t)}
+                            onOpen={() => open(t)}
+                          >
+                            {body}
+                          </ArchivedRow>
+                        );
+                      }
                       return managing ? (
                         <View key={t.id} style={s.trip}>
                           {body}
@@ -412,9 +473,117 @@ export function HomeHub({
         />
       </View>
       {notice && (
-        <View style={[s.notice, { top: inset.top + 68 }]}>{notice}</View>
+        <View style={[s.notice, { bottom: inset.bottom + dockSpace }]}>
+          {notice}
+        </View>
       )}
     </GestureHandlerRootView>
+  );
+}
+
+function ArchivedRow({
+  trip,
+  disabled,
+  shown,
+  reveal,
+  onDelete,
+  onOpen,
+  children,
+}: {
+  trip: Trip;
+  disabled: boolean;
+  shown: boolean;
+  reveal: (id: number | null) => void;
+  onDelete: () => void;
+  onOpen: () => void;
+  children: ReactNode;
+}) {
+  const offset = useSharedValue(0);
+  const start = useSharedValue(0);
+  const id = trip.id;
+  useEffect(() => {
+    offset.value = withSpring(shown ? swipeWidth : 0, settle);
+  }, [shown, offset]);
+  const swipe = useMemo(
+    () =>
+      Gesture.Pan()
+        .enabled(!disabled)
+        .maxPointers(1)
+        .enableTrackpadTwoFingerGesture(true)
+        .activeOffsetX([-12, 12])
+        .failOffsetY([-10, 10])
+        .onStart(() => {
+          cancelAnimation(offset);
+          start.value = offset.value;
+        })
+        .onUpdate((e) => {
+          offset.value = Math.min(
+            swipeWidth,
+            Math.max(0, start.value - e.translationX)
+          );
+        })
+        .onEnd((e, success) => {
+          const open = success
+            ? revealDelete(start.value - e.translationX, e.velocityX)
+            : shown;
+          offset.value = withSpring(open ? swipeWidth : 0, settle);
+          if (open !== shown) scheduleOnRN(reveal, open ? id : null);
+        }),
+    [disabled, offset, reveal, shown, start, id]
+  );
+  const action = useAnimatedStyle(() => ({
+    transform: [{ translateX: swipeWidth - offset.value }],
+  }));
+  const row = useAnimatedStyle(() => ({ marginRight: offset.value }));
+  const arrow = useAnimatedStyle(() => ({
+    opacity: 1 - offset.value / swipeWidth,
+  }));
+  const remove = () => {
+    reveal(null);
+    onDelete();
+  };
+  return (
+    <View style={s.archived}>
+      <Animated.View
+        style={[s.action, action]}
+        pointerEvents={shown ? 'auto' : 'none'}
+      >
+        <Button
+          style={s.swipeDelete}
+          hitSlop={0}
+          accessibilityRole="button"
+          accessibilityLabel={trip.title + ' 여행 삭제'}
+          accessibilityElementsHidden={!shown}
+          importantForAccessibility={shown ? 'yes' : 'no-hide-descendants'}
+          disabled={disabled || !shown}
+          onPress={remove}
+        >
+          <Ionicons name="trash-outline" color={colors.paper} size={21} />
+          <Text style={s.swipeText}>삭제</Text>
+        </Button>
+      </Animated.View>
+      <GestureDetector gesture={swipe}>
+        <Animated.View style={row}>
+          <Button
+            style={s.trip}
+            accessibilityRole="button"
+            accessibilityLabel={trip.title + ', ' + trip.region + ' 여행 열기'}
+            accessibilityHint="왼쪽으로 밀면 삭제 버튼이 나타나요."
+            accessibilityActions={[{ name: 'delete', label: '여행 삭제' }]}
+            onAccessibilityAction={({ nativeEvent }) => {
+              if (nativeEvent.actionName === 'delete' && !disabled) remove();
+            }}
+            disabled={disabled}
+            onPress={shown ? () => reveal(null) : onOpen}
+          >
+            {children}
+            <Animated.View style={arrow}>
+              <Ionicons name="chevron-forward" color={ink} size={19} />
+            </Animated.View>
+          </Button>
+        </Animated.View>
+      </GestureDetector>
+    </View>
   );
 }
 
@@ -561,6 +730,23 @@ const s = StyleSheet.create({
   },
   date: { fontSize: 12, color: colors.muted, marginTop: 4 },
   remove: { fontSize: 15, color: colors.danger, fontWeight: '700' },
+  archived: { overflow: 'hidden' },
+  action: {
+    position: 'absolute',
+    top: 5,
+    bottom: 5,
+    right: 0,
+    width: swipeWidth,
+  },
+  swipeDelete: {
+    flex: 1,
+    backgroundColor: colors.danger,
+    gap: 5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 10,
+  },
+  swipeText: { ...textStyle.label, color: colors.paper },
   explore: {
     marginTop: 20,
     padding: 18,

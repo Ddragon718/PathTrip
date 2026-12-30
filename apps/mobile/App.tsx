@@ -55,6 +55,8 @@ import {
   type DiscoverProps,
 } from './components/discover';
 import { HomeHub } from './components/home-hub';
+import { TripTrashScreen } from './components/trip-trash-screen';
+import { useTripTrash } from '../shared/use-trip-trash';
 import { CreatorScreen } from './components/creator-screen';
 import { previewTrips, tripLength } from '../shared/home-feed';
 import Animated, { FadeInRight, ReduceMotion } from 'react-native-reanimated';
@@ -209,6 +211,7 @@ function AppContent({ preview = false }: { preview?: boolean }) {
   );
   const [selectedTrip, setSelectedTrip] = useState<TripDetail | null>(null);
   const [isDemo, setIsDemo] = useState(preview);
+  const trash = useTripTrash(api, user?.id, isDemo, trips, setTrips);
   const [loading, setLoading] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -402,8 +405,9 @@ function AppContent({ preview = false }: { preview?: boolean }) {
       message={message}
       onDismissMessage={() => setMessage(null)}
       onOpenTrip={openTrip}
+      trash={trash}
       onRemoved={(id, notice) => {
-        setTrips((current) => current.filter((trip) => trip.id !== id));
+        trash.removed(id);
         setSelectedTrip((trip) => (trip?.id === id ? null : trip));
         setMessage(notice);
         successTap();
@@ -746,6 +750,7 @@ function HomeScreen({
   message,
   onDismissMessage,
   onOpenTrip,
+  trash,
   onRemoved,
   onCreator,
   onCreate,
@@ -757,6 +762,7 @@ function HomeScreen({
   message: string | null;
   onDismissMessage: () => void;
   onOpenTrip: (trip: Trip) => void;
+  trash: ReturnType<typeof useTripTrash>;
   onRemoved: (id: number, message: string) => void;
 } & Omit<DiscoverProps, 'account'>) {
   const manager = useTripManager(api, isDemo, onRemoved);
@@ -791,6 +797,10 @@ function HomeScreen({
           nickname={user?.nickname ?? '여행자'}
           badge={isDemo ? '미리보기' : user?.role === 'ADMIN' ? '관리자' : ''}
           manager={manager}
+          onTrash={() => {
+            onDismissMessage();
+            void trash.open();
+          }}
           open={onOpenTrip}
           load={load}
           busy={loading}
@@ -801,6 +811,7 @@ function HomeScreen({
           }
         />
       )}
+      {trash.phase !== 'closed' && <TripTrashScreen trash={trash} />}
       {manager.candidate && (
         <DeleteTripSheet trip={manager.candidate} manager={manager} />
       )}
@@ -823,7 +834,7 @@ function DeleteTripSheet({
   const cancel = () => manager.select(null);
   return (
     <Modal visible transparent animationType="fade" onRequestClose={cancel}>
-      <View style={styles.removeBackdrop}>
+      <SafeAreaProvider style={styles.removeBackdrop}>
         <Pressable
           style={StyleSheet.absoluteFill}
           accessible={false}
@@ -842,7 +853,7 @@ function DeleteTripSheet({
             <Text style={styles.removeMeta}>
               {trip.region} · {trip.startDate} – {trip.endDate}
             </Text>
-            <Text style={styles.removeWarning}>{deletionWarning}</Text>
+            <Text style={styles.removeWarning}>{deletionWarning(trip)}</Text>
             {manager.error && (
               <Text accessibilityRole="alert" style={styles.removeError}>
                 {manager.error}
@@ -872,7 +883,7 @@ function DeleteTripSheet({
             </Pressable>
           </View>
         </SafeAreaView>
-      </View>
+      </SafeAreaProvider>
     </Modal>
   );
 }

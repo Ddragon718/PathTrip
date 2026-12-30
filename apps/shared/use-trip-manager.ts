@@ -1,8 +1,13 @@
 import { ApiError, type PathTripClient, type Trip } from '@pathtrip/api-client';
 import { useEffect, useRef, useState } from 'react';
 
-export const deletionWarning =
-  '담은 장소와 동선을 다시 열 수 없고, 이 여행으로 쓴 채널 게시물도 숨겨져요. 앱에서 복구할 수 없어요.';
+export function deletionWarning(trip: Trip) {
+  const message =
+    '삭제 보관함에서 여행과 담은 장소, 동선을 함께 복원할 수 있어요.';
+  return trip.destinationType === 'INTERNATIONAL'
+    ? message
+    : message + ' 복원 전까지 관련 채널 게시물은 숨겨져요.';
+}
 
 export function useTripManager(
   api: Pick<PathTripClient, 'deleteTrip'>,
@@ -35,7 +40,7 @@ export function useTripManager(
     const timer = setTimeout(() => controller.abort(), 12000);
     setPending(true);
     setError('');
-    let message = '여행을 삭제했어요.';
+    let message = '삭제 보관함으로 옮겼어요.';
     try {
       if (!demo) await api.deleteTrip(candidate.id, controller.signal);
     } catch (cause) {

@@ -7,6 +7,14 @@ export const settle = {
   overshootClamping: true,
 };
 
+export const swipeWidth = 84;
+
+export function revealDelete(distance: number, velocityX: number): boolean {
+  'worklet';
+  const projected = distance - Math.max(-600, Math.min(600, velocityX)) * 0.05;
+  return projected >= swipeWidth / 2;
+}
+
 export function clampPanel(y: number, travel: number): number {
   'worklet';
   return Math.max(0, Math.min(y, travel));

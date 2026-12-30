@@ -27,6 +27,8 @@ import {
   archiveDescription,
 } from '../../../shared/travelArchive';
 import { OrderedPlaces } from './ordered-places';
+import { useTripTrash, type TripTrash } from '../../../shared/use-trip-trash';
+import { ArchivedTrip, TripTrashDialog } from './trip-trash';
 import { savePlaceOrder, previewOrder } from '../../../shared/placeOrder';
 import { previewCreators } from '../../../shared/creator';
 import { TravelNav } from './travel-nav';
@@ -213,6 +215,7 @@ export function PathTripApp() {
   const opening = useRef(false);
   const [selectedTrip, setSelectedTrip] = useState<TripDetail | null>(null);
   const [isDemo, setIsDemo] = useState(false);
+  const trash = useTripTrash(api, user?.id, isDemo, trips, setTrips);
   const [isBusy, setIsBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -405,6 +408,7 @@ export function PathTripApp() {
         ) : (
           <Dashboard
             user={user}
+            trash={trash}
             trips={trips}
             isDemo={isDemo}
             isBusy={isBusy}
@@ -416,7 +420,7 @@ export function PathTripApp() {
             }}
             onOpenTrip={openTrip}
             onRemoved={(id, message) => {
-              setTrips((current) => current.filter((trip) => trip.id !== id));
+              trash.removed(id);
               setSelectedTrip((trip) => (trip?.id === id ? null : trip));
               setRetryTrip(null);
               setNotice(message);
@@ -894,6 +898,7 @@ type NewTripInput = CreateTripInput;
 
 function Dashboard({
   user,
+  trash,
   trips,
   isDemo,
   isBusy,
@@ -907,6 +912,7 @@ function Dashboard({
   onCreate,
 }: {
   user: User | null;
+  trash: TripTrash;
   trips: Trip[];
   isDemo: boolean;
   isBusy: boolean;
@@ -1022,6 +1028,7 @@ function Dashboard({
                   key={trip.id}
                   trip={trip}
                   today={today}
+                  onSwipeDelete={() => manager.select(trip)}
                   onRemove={
                     manager.managing ? () => manager.select(trip) : null
                   }
@@ -1031,6 +1038,17 @@ function Dashboard({
             </div>
           </section>
         ))}
+        <button
+          className="open-trip-trash"
+          onClick={() => {
+            onDismissNotice();
+            void trash.open();
+          }}
+          disabled={isBusy}
+          aria-haspopup="dialog"
+        >
+          <TrashIcon /> 삭제 보관함
+        </button>
         {!manager.managing && (
           <button
             className="home-explore"
@@ -1064,6 +1082,9 @@ function Dashboard({
       />
       {manager.candidate && (
         <DeleteTripDialog trip={manager.candidate} manager={manager} />
+      )}
+      {trash.phase !== 'closed' && (
+        <TripTrashDialog trash={trash} today={today} />
       )}
     </main>
   );
@@ -1103,11 +1124,13 @@ function TripCard({
   today,
   onClick,
   onRemove,
+  onSwipeDelete,
 }: {
   trip: Trip;
   today: string;
   onClick: () => void;
   onRemove: (() => void) | null;
+  onSwipeDelete: () => void;
 }) {
   const palettes = ['orange', 'blue', 'rose', 'green'];
   const contents = (
@@ -1141,11 +1164,18 @@ function TripCard({
         </button>
       </article>
     );
-  return (
+  const card = (
     <button className="trip-card" onClick={onClick}>
       {contents}
       <ArrowIcon className="trip-card-arrow" />
     </button>
+  );
+  return trip.destinationType === 'INTERNATIONAL' ? (
+    <ArchivedTrip title={trip.title} onDelete={onSwipeDelete}>
+      {card}
+    </ArchivedTrip>
+  ) : (
+    card
   );
 }
 
@@ -1180,7 +1210,7 @@ function DeleteTripDialog({
         <small>
           {trip.region} · {trip.startDate} – {trip.endDate}
         </small>
-        <p>{deletionWarning}</p>
+        <p>{deletionWarning(trip)}</p>
       </div>
       {manager.error && <p role="alert">{manager.error}</p>}
       <footer>
