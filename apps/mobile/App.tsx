@@ -1,3 +1,23 @@
+import type { SavedRoute } from '@pathtrip/api-client';
+import { arrival } from '../shared/routeDisplay';
+import {
+  applySchedule,
+  dayStart,
+  daysIn,
+  departure,
+  hhmm,
+  orderedStops,
+  reorderDay,
+  resizeTrip,
+  timedRoute,
+} from '../shared/itinerary';
+import {
+  ItineraryEditor,
+  type ItineraryEdit,
+} from './components/itinerary-editor';
+import { ItineraryDays } from './components/itinerary-days';
+import { SavedRoutes } from './components/saved-routes';
+import { useSavedRoutes, reopenRoute } from './lib/use-saved-routes';
 import { colors, textStyle, field } from './lib/appearance';
 import {
   ApiError,
@@ -46,7 +66,7 @@ import {
 import { useAuthForm, passwordHint } from '../shared/useAuthForm';
 import DateTimePicker from './components/AppDatePicker';
 import { PlaceScroll } from './components/place-scroll';
-import { savePlaceOrder, previewOrder } from '../shared/placeOrder';
+import { previewOrder } from '../shared/placeOrder';
 import { previewCreators } from '../shared/creator';
 import {
   Discover,
@@ -928,27 +948,100 @@ function TripScreen({
   isDemo,
   onBack,
   onChange,
+  onRoutesChange,
 }: {
   trip: TripDetail;
+  onRoutesChange?: (routes: SavedRoute[]) => void;
   isDemo: boolean;
   onBack: () => void;
   onChange: (trip: TripDetail) => void;
 }) {
-  const [tab, setTab] = useState<'places' | 'route'>('places');
+  const [tab, setTab] = useState<'places' | 'route' | 'saved'>('places');
   const [focus, setFocus] = useState<{
     id: number;
     from: 'map' | 'list';
   } | null>(null);
   const [showPlace, setShowPlace] = useState<boolean | PinStart>(false);
   const [recommendation, setRecommendation] =
-    useState<RouteRecommendation | null>(
-      isDemo && trip.id === 1 ? previewOrder(trip.places) : null
-    );
+    useState<RouteRecommendation | null>(null);
   const [transport, setTransport] = useState<TransportType>('CAR');
   const [optimization, setOptimization] = useState<OptimizationType>(
     trip.hasCustomOrder ? 'MANUAL' : 'TIME'
   );
   const [busy, setBusy] = useState(false);
+  const [day, setDay] = useState(daysIn(trip) === 1 ? 1 : -1);
+  const [editor, setEditor] = useState<ItineraryEdit | null>(null);
+  const [guidance, setGuidance] = useState<{
+    places: Place[];
+    index: number;
+    mode: 'CAR' | 'BICYCLE' | 'WALK' | 'MIXED';
+  } | null>(null);
+  const [details, setDetails] = useState<ReturnType<typeof timedRoute> | null>(
+    null
+  );
+  const [savedTitle, setSavedTitle] = useState('');
+  const [savedMessage, setSavedMessage] = useState('');
+  const saved = useSavedRoutes(
+    api,
+    trip.id,
+    !isDemo && trip.destinationType !== 'INTERNATIONAL',
+    onRoutesChange
+  );
+  const visible = useMemo(
+    () =>
+      day < 0 || daysIn(trip) === 1
+        ? trip.places
+        : trip.places.filter((p) => (p.visitDay ?? 0) === day),
+    [trip, day]
+  );
+  const plan = departure(trip, day);
+  const origin = trip.places.find((p) => p.id === plan.originId);
+  const stops = origin
+    ? [origin, ...visible.filter((p) => p.id !== origin.id)]
+    : visible;
+  const canRecommend = day > 0 && stops.length > 1;
+  function clearPlan() {
+    setRecommendation(null);
+    setSavedTitle('');
+    setSavedMessage('');
+    setDetails(null);
+  }
+  function switchDay(n: number) {
+    if (n === day) return;
+    setDay(n);
+    setFocus(null);
+    clearPlan();
+  }
+  function direct(place: Place) {
+    if (isDemo) {
+      Alert.alert(
+        '미리보기 모드',
+        '로그인 후 현재 위치에서 길안내를 시작할 수 있어요.'
+      );
+      return;
+    }
+    setGuidance({
+      places: [place],
+      index: 0,
+      mode: transport === 'PUBLIC_TRANSIT' ? 'MIXED' : transport,
+    });
+  }
+  async function openSaved(route: SavedRoute) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const result = await reopenRoute(api, trip.id, route, trip.places);
+      setRecommendation(result.route);
+      setDetails(null);
+      setSavedTitle(route.name || '저장한 동선');
+      setSavedMessage(result.message);
+      setTab('route');
+    } catch (error) {
+      Alert.alert('동선을 열지 못했어요', apiErrorText(error));
+    } finally {
+      setBusy(false);
+    }
+  }
   const provider: MapProvider = 'KAKAO';
   if (trip.destinationType === 'INTERNATIONAL')
     return (
@@ -1000,23 +1093,27 @@ function TripScreen({
     optimizations.find((item) => item.value === optimization)?.label ?? '추천';
 
   const recommend = async () => {
-    if (trip.places.length < 2) {
-      Alert.alert(
-        '장소가 더 필요해요',
-        '동선 추천을 위해 최소 두 곳을 담아주세요.'
-      );
+    if (!canRecommend || busy) {
+      setTab('places');
       return;
     }
     setBusy(true);
     try {
+      const startTime = dayStart(trip, day, plan.startMinute);
       const result = isDemo
-        ? previewOrder(trip.places)
+        ? previewOrder(stops)
         : await api.recommendRoute(trip.id, {
-            startTime: new Date().toISOString(),
+            startTime,
+            placeIds: stops.map((p) => p.id),
+            ...(origin ? { originId: origin.id } : {}),
             transportType: transport,
             optimizationType: optimization,
           });
-      setRecommendation(result);
+      const schedule = timedRoute(result, stops, startTime, origin?.id);
+      setSavedTitle('');
+      setSavedMessage('');
+      setDetails(schedule);
+      setRecommendation(schedule.route);
       setTab('route');
       successTap();
     } catch (error) {
@@ -1025,7 +1122,6 @@ function TripScreen({
       setBusy(false);
     }
   };
-
   const saveRoute = async () => {
     if (!recommendation) return;
     if (isDemo) {
@@ -1039,12 +1135,18 @@ function TripScreen({
     try {
       await api.saveRoute(trip.id, {
         name:
-          trip.title + (optimization === 'MANUAL' ? ' 내 동선' : ' 추천 동선'),
+          trip.title +
+          ' ' +
+          day +
+          '일차' +
+          (optimization === 'MANUAL' ? ' 내 동선' : ' 추천 동선'),
         optimizationType: optimization,
         ...routePayload(recommendation),
       });
       successTap();
-      Alert.alert('저장했어요', '추천 동선을 여행에 저장했습니다.');
+      setSavedTitle(day + '일차 동선');
+      setTab('saved');
+      void saved.refresh();
     } catch (error) {
       Alert.alert('저장하지 못했어요', apiErrorText(error));
     } finally {
@@ -1054,7 +1156,7 @@ function TripScreen({
 
   return (
     <SwipeScreen
-      enabled={!busy && !showPlace}
+      enabled={!busy && !showPlace && !guidance && !editor}
       onBack={onBack}
       style={styles.screen}
     >
@@ -1069,14 +1171,21 @@ function TripScreen({
         >
           <Ionicons name="chevron-back" size={22} color={colors.ink} />
         </Pressable>
-        <View style={styles.tripHeaderCopy}>
+        <Pressable
+          disabled={busy}
+          accessibilityRole="button"
+          accessibilityLabel={trip.title + ' 여행 이름과 날짜 수정'}
+          style={[styles.tripHeaderCopy, { minHeight: 44 }]}
+          onPress={() => setEditor({ kind: 'trip' })}
+        >
           <Text style={styles.tripHeaderRegion} numberOfLines={1}>
             {trip.region} · {tripLength(trip)}
           </Text>
           <Text style={styles.tripHeaderTitle} numberOfLines={2}>
-            {trip.title}
+            {trip.title}{' '}
+            <Ionicons name="pencil-outline" size={14} color={colors.muted} />
           </Text>
-        </View>
+        </Pressable>
         <Pressable
           style={styles.circleButton}
           onPress={() => setShowPlace(true)}
@@ -1112,132 +1221,271 @@ function TripScreen({
             추천 동선
           </Text>
         </Pressable>
-        <Text style={styles.mapCredit}>카카오맵</Text>
+        <Pressable
+          style={[styles.tab, tab === 'saved' && styles.tabActive]}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: tab === 'saved' }}
+          onPress={() => setTab('saved')}
+        >
+          <Text
+            style={[styles.tabText, tab === 'saved' && styles.tabTextActive]}
+          >
+            저장 동선{saved.routes.length ? ' ' + saved.routes.length : ''}
+          </Text>
+        </Pressable>
       </View>
 
-      {tab === 'places' ? (
-        <PlaceScroll
-          focus={focus}
+      {tab === 'saved' ? (
+        <SavedRoutes
+          routes={saved.routes}
           places={trip.places}
-          busy={busy}
-          onMove={async (from, to) => {
-            if (busy) return;
-            setBusy(true);
-            setRecommendation(null);
-            try {
-              await savePlaceOrder(api, isDemo, trip, from, to, onChange);
-              setOptimization('MANUAL');
-              successTap();
-            } catch (error) {
-              Alert.alert('순서를 저장하지 못했어요', apiErrorText(error));
-            } finally {
-              setBusy(false);
-            }
+          loading={saved.loading}
+          error={saved.error}
+          onRefresh={saved.refresh}
+          onOpen={openSaved}
+          onRename={saved.rename}
+          onDelete={saved.remove}
+          onGuide={(route, index) => {
+            const places = orderedStops(route, trip.places);
+            if (places[index])
+              setGuidance({
+                places,
+                index,
+                mode: route.transportType ?? 'MIXED',
+              });
           }}
-          header={
-            <ExpandableMap
-              selectedPlaceId={focus?.id}
-              onSelectPlace={(id) => setFocus({ id, from: 'map' })}
-              onStartPin={setShowPlace}
-              provider={provider}
-              destination={trip.destinationType ?? 'DOMESTIC'}
-              points={trip.places}
-            />
-          }
-          renderRow={(place, handle) => (
-            <PlaceCard
-              key={place.id}
-              place={place}
-              handle={handle}
-              selected={focus?.id === place.id}
-              onFocus={() => setFocus({ id: place.id, from: 'list' })}
-              onEditPin={() => setShowPlace({ place })}
-              onDelete={async () => {
-                setBusy(true);
-                try {
-                  if (!isDemo) await api.deletePlace(place.id);
-                  onChange({
-                    ...trip,
-                    places: trip.places.filter((item) => item.id !== place.id),
-                  });
-                  setRecommendation(null);
-                } catch (error) {
-                  Alert.alert('삭제하지 못했어요', apiErrorText(error));
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            />
-          )}
-        >
-          {trip.places.length === 0 && (
-            <EmptyState
-              icon="⌖"
-              title="가고 싶은 곳을 담아보세요"
-              text="동선을 추천하려면 최소 두 곳이 필요해요."
-              action="첫 장소 추가"
-              onPress={() => setShowPlace(true)}
-            />
-          )}
-          <View style={styles.routeBuilder}>
-            <Text style={styles.routeBuilderTitle}>
-              {optimization === 'MANUAL'
-                ? '이 순서로 이동할까요?'
-                : '최적의 순서를 찾아볼까요?'}
-            </Text>
-            <Text style={styles.routeBuilderDescription}>
-              {trip.places.length < 2
-                ? `장소를 ${2 - trip.places.length}곳 더 추가해 주세요.`
-                : optimization === 'MANUAL'
-                  ? '방문 순서를 유지하고 구간별 거리와 시간을 계산해요.'
-                  : `${trip.places.length}개 장소의 거리와 우선순위를 계산해요.`}
-            </Text>
-            <Text style={styles.inputLabel}>이동 수단</Text>
-            <View style={styles.chipRow}>
-              {transports.map((item) => (
-                <ChoiceChip
-                  key={item.value}
-                  label={item.label}
-                  active={transport === item.value}
-                  onPress={() => {
-                    if (!busy && item.value !== transport) {
-                      setTransport(item.value);
-                      setRecommendation(null);
-                    }
-                  }}
-                />
-              ))}
-            </View>
-            <Text style={styles.inputLabel}>여행 스타일</Text>
-            <View style={styles.chipRow}>
-              {optimizations.map((item) => (
-                <ChoiceChip
-                  key={item.value}
-                  label={item.label}
-                  active={optimization === item.value}
-                  onPress={() => {
-                    if (!busy && item.value !== optimization) {
-                      setOptimization(item.value);
-                      setRecommendation(null);
-                    }
-                  }}
-                />
-              ))}
-            </View>
-            <PrimaryButton
-              label={
-                busy
-                  ? '계산 중…'
-                  : optimization === 'MANUAL'
-                    ? '이 순서로 동선 보기'
-                    : '동선 추천받기'
+        />
+      ) : tab === 'places' ? (
+        <>
+          <ItineraryDays
+            trip={trip}
+            day={day}
+            onDay={switchDay}
+            onEdit={setEditor}
+          />
+          <PlaceScroll
+            focus={focus}
+            key={day}
+            places={visible}
+            busy={busy}
+            onMove={async (from, to) => {
+              if (busy) return;
+              setBusy(true);
+              clearPlan();
+              try {
+                const places = reorderDay(trip.places, visible, from, to);
+                if (!isDemo)
+                  await api.reorderPlaces(
+                    trip.id,
+                    trip.places.map((p) => p.id),
+                    places.map((p) => p.id)
+                  );
+                onChange({ ...trip, places, hasCustomOrder: true });
+                setOptimization('MANUAL');
+                successTap();
+              } catch (error) {
+                Alert.alert('순서를 저장하지 못했어요', apiErrorText(error));
+              } finally {
+                setBusy(false);
               }
-              onPress={recommend}
-              disabled={busy || trip.places.length < 2}
-            />
-          </View>
-          <View style={styles.bottomSpace} />
-        </PlaceScroll>
+            }}
+            header={
+              <ExpandableMap
+                selectedPlaceId={focus?.id}
+                onSelectPlace={(id) => setFocus({ id, from: 'map' })}
+                onStartPin={setShowPlace}
+                provider={provider}
+                destination={trip.destinationType ?? 'DOMESTIC'}
+                points={visible}
+              />
+            }
+            renderRow={(place, handle) => (
+              <PlaceCard
+                key={place.id}
+                place={place}
+                handle={handle}
+                selected={focus?.id === place.id}
+                onFocus={() => setFocus({ id: place.id, from: 'list' })}
+                actions={
+                  !place.locationUnavailable &&
+                  !place.googlePlaceId && (
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        columnGap: 13,
+                      }}
+                    >
+                      <Pressable
+                        hitSlop={0}
+                        accessibilityRole="button"
+                        accessibilityLabel={
+                          place.name + ' 방문 날짜와 시간 수정'
+                        }
+                        style={styles.turnToggle}
+                        onPress={() => setEditor({ kind: 'visit', place })}
+                      >
+                        <Ionicons
+                          name="calendar-outline"
+                          color={colors.ink}
+                          size={16}
+                        />
+                        <Text style={styles.turnLabel}>
+                          {place.visitDay
+                            ? place.visitDay + '일차'
+                            : daysIn(trip) === 1
+                              ? '일정 수정'
+                              : '날짜 정하기'}
+                          {place.reservationMinute != null
+                            ? ' · ' + hhmm(place.reservationMinute) + ' 예약'
+                            : ''}
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        hitSlop={0}
+                        accessibilityRole="button"
+                        accessibilityLabel={
+                          '현재 위치에서 ' + place.name + '까지 길안내'
+                        }
+                        style={styles.turnToggle}
+                        onPress={() => direct(place)}
+                      >
+                        <Ionicons
+                          name="navigate-outline"
+                          color={colors.ink}
+                          size={16}
+                        />
+                        <Text style={styles.turnLabel}>
+                          {visible.length === 1
+                            ? '현재 위치에서 여기로'
+                            : '길안내'}
+                        </Text>
+                      </Pressable>
+                    </View>
+                  )
+                }
+                onEditPin={() => setShowPlace({ place })}
+                onDelete={async () => {
+                  setBusy(true);
+                  try {
+                    if (!isDemo) await api.deletePlace(place.id);
+                    onChange({
+                      ...trip,
+                      days: (trip.days ?? []).map((d) =>
+                        d.originId === place.id ? { ...d, originId: null } : d
+                      ),
+                      places: trip.places.filter(
+                        (item) => item.id !== place.id
+                      ),
+                    });
+                    setFocus(null);
+                    clearPlan();
+                  } catch (error) {
+                    const fresh = await api.getTrip(trip.id).catch(() => null);
+                    if (fresh && !fresh.places.some((p) => p.id === place.id)) {
+                      onChange(fresh);
+                      setFocus(null);
+                      clearPlan();
+                      return;
+                    }
+                    Alert.alert(
+                      '장소 삭제를 확인하지 못했어요',
+                      apiErrorText(error)
+                    );
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              />
+            )}
+          >
+            {visible.length === 0 && (
+              <EmptyState
+                icon="⌖"
+                title={
+                  day > 0
+                    ? day + '일차에 갈 곳을 정해 보세요'
+                    : '가고 싶은 곳을 담아보세요'
+                }
+                text={
+                  trip.places.length
+                    ? '전체에서 장소별 방문 날짜를 바꿀 수 있어요.'
+                    : '한 곳만 담아도 현재 위치에서 길안내를 받을 수 있어요.'
+                }
+                action={trip.places.length ? '전체 장소 보기' : '첫 장소 추가'}
+                onPress={() =>
+                  trip.places.length ? switchDay(-1) : setShowPlace(true)
+                }
+              />
+            )}
+            {visible.length > 0 && !canRecommend && (
+              <Text style={[styles.mapHelpText, { paddingHorizontal: 20 }]}>
+                {day <= 0
+                  ? '날짜를 정한 뒤 해당 일차를 선택하면 하루 동선을 계산할 수 있어요.'
+                  : '지금 바로 안내받거나 출발지를 지정해 첫 이동 구간을 계산하세요.'}
+              </Text>
+            )}
+            {canRecommend && (
+              <View style={styles.routeBuilder}>
+                <Text style={styles.routeBuilderTitle}>
+                  {optimization === 'MANUAL'
+                    ? '이 순서로 이동할까요?'
+                    : '최적의 순서를 찾아볼까요?'}
+                </Text>
+                <Text style={styles.routeBuilderDescription}>
+                  {optimization === 'MANUAL'
+                    ? '방문 순서를 유지하고 구간별 거리와 시간을 계산해요.'
+                    : `${stops.length}개 장소의 거리와 우선순위를 계산해요.`}
+                </Text>
+                <Text style={styles.inputLabel}>이동 수단</Text>
+                <View style={styles.chipRow}>
+                  {transports.map((item) => (
+                    <ChoiceChip
+                      key={item.value}
+                      label={item.label}
+                      active={transport === item.value}
+                      onPress={() => {
+                        if (!busy && item.value !== transport) {
+                          setTransport(item.value);
+                          clearPlan();
+                        }
+                      }}
+                    />
+                  ))}
+                </View>
+                <Text style={styles.inputLabel}>여행 스타일</Text>
+                <View style={styles.chipRow}>
+                  {optimizations.map((item) => (
+                    <ChoiceChip
+                      key={item.value}
+                      label={item.label}
+                      active={optimization === item.value}
+                      onPress={() => {
+                        if (!busy && item.value !== optimization) {
+                          setOptimization(item.value);
+                          clearPlan();
+                        }
+                      }}
+                    />
+                  ))}
+                </View>
+                <PrimaryButton
+                  label={
+                    busy
+                      ? '계산 중…'
+                      : optimization === 'MANUAL'
+                        ? '이 순서로 동선 보기'
+                        : '동선 추천받기'
+                  }
+                  onPress={recommend}
+                  disabled={busy}
+                />
+              </View>
+            )}
+            <View style={styles.bottomSpace} />
+          </PlaceScroll>
+        </>
       ) : (
         <RouteResult
           tripId={trip.id}
@@ -1247,7 +1495,15 @@ function TripScreen({
           places={trip.places}
           recommendation={recommendation}
           recommendationLabel={recommendationLabel}
-          canRecommend={trip.places.length >= 2}
+          savedTitle={savedTitle}
+          savedMessage={savedMessage}
+          onEdit={() => setTab('places')}
+          onSaved={() => setTab('saved')}
+          day={day}
+          details={details}
+          origin={origin}
+          startTime={day > 0 ? dayStart(trip, day, plan.startMinute) : ''}
+          canRecommend={canRecommend}
           busy={busy}
           onRecommend={recommend}
           onSave={saveRoute}
@@ -1257,6 +1513,49 @@ function TripScreen({
         <View style={styles.busyOverlay}>
           <ActivityIndicator color={colors.ink} />
         </View>
+      )}
+      {guidance && (
+        <Guidance
+          api={api}
+          tripId={trip.id}
+          {...guidance}
+          onClose={() => setGuidance(null)}
+          onNext={() =>
+            setGuidance((current) =>
+              current && current.index + 1 < current.places.length
+                ? { ...current, index: current.index + 1 }
+                : null
+            )
+          }
+        />
+      )}
+      {editor && (
+        <ItineraryEditor
+          trip={trip}
+          edit={editor}
+          onClose={() => setEditor(null)}
+          onSchedule={async (change) => {
+            if (!isDemo) await api.setSchedule(trip.id, change);
+            onChange(applySchedule(trip, change));
+            clearPlan();
+            setFocus(null);
+            setTab('places');
+            setDay(daysIn(trip) === 1 ? 1 : (change.day ?? 0));
+            setEditor(null);
+            successTap();
+          }}
+          onEditTrip={async (change) => {
+            if (!isDemo) await api.updateTrip(trip.id, change);
+            const next = resizeTrip(trip, change);
+            onChange(next);
+            clearPlan();
+            setDay(daysIn(next) === 1 ? 1 : day > daysIn(next) ? 0 : day);
+            setFocus(null);
+            setTab('places');
+            setEditor(null);
+            successTap();
+          }}
+        />
       )}
       {showPlace && (
         <AddPlaceModal
@@ -1271,9 +1570,16 @@ function TripScreen({
                 (p) => !trip.places.some((old) => p.id === old.id)
               ) ?? (showPlace !== true ? showPlace.place : undefined);
             setFocus(latest ? { id: latest.id, from: 'list' } : null);
+            if (
+              day >= 0 &&
+              daysIn(next) > 1 &&
+              latest &&
+              (latest.visitDay ?? 0) !== day
+            )
+              setDay(-1);
             onChange(next);
             successTap();
-            setRecommendation(null);
+            clearPlan();
             setShowPlace(false);
           }}
         />
@@ -1321,7 +1627,11 @@ function PlaceCard({
         >
           <Text style={styles.placeCategory}>
             {category?.label ?? '장소'} ·{' '}
-            {place.priority === 'HIGH' ? '꼭 가기' : '가고 싶어요'}
+            {place.priority === 'HIGH'
+              ? '꼭 가기'
+              : place.priority === 'LOW'
+                ? '시간이 되면'
+                : '가고 싶어요'}
           </Text>
           <Text style={styles.placeName}>
             {place.name}{' '}
@@ -1395,6 +1705,14 @@ function RouteResult({
   places,
   recommendation,
   recommendationLabel,
+  savedTitle,
+  savedMessage,
+  onEdit,
+  onSaved,
+  day,
+  details,
+  origin,
+  startTime,
   canRecommend,
   busy,
   onRecommend,
@@ -1407,6 +1725,14 @@ function RouteResult({
   isDemo: boolean;
   tripId: number;
   recommendationLabel: string;
+  savedTitle: string;
+  savedMessage: string;
+  onEdit: () => void;
+  onSaved: () => void;
+  day: number;
+  details: ReturnType<typeof timedRoute> | null;
+  origin: Place | undefined;
+  startTime: string;
   canRecommend: boolean;
   busy: boolean;
   onRecommend: () => void;
@@ -1428,14 +1754,28 @@ function RouteResult({
         <EmptyState
           icon="↝"
           title="아직 추천 동선이 없어요"
-          text="담은 장소를 가장 자연스러운 순서로 정리해 드릴게요."
-          action="동선 추천받기"
-          onPress={onRecommend}
-          disabled={!canRecommend || busy}
+          text={
+            canRecommend
+              ? day + '일차에 갈 장소의 이동 시간을 계산해요.'
+              : '방문 날짜를 정해 주세요. 한 곳이면 담은 장소에서 바로 길안내를 받을 수 있어요.'
+          }
+          action={canRecommend ? '동선 추천받기' : '담은 장소 보기'}
+          onPress={canRecommend ? onRecommend : onEdit}
+          disabled={busy}
         />
       </ScrollView>
     );
   }
+  const first =
+    details && origin ? recommendation.recommendedPlaces[1] : undefined;
+  const firstSeconds = first
+    ? (first.moveTimeFromPreviousSeconds ??
+      first.moveTimeFromPreviousMinutes * 60)
+    : 0;
+  const totalSeconds =
+    recommendation.totalMoveTimeSeconds ??
+    recommendation.totalMoveTimeMinutes * 60;
+  const approximate = !recommendation.transportType;
   const mode =
     !isDemo &&
     routeCoordinates.length === recommendation.recommendedPlaces.length
@@ -1477,37 +1817,75 @@ function RouteResult({
           {routeNote(recommendation, isDemo)}
         </Text>
         <Text style={styles.kicker}>
-          {recommendationLabel === '담은 순서대로'
-            ? recommendationLabel
-            : recommendationLabel + ' 추천'}
+          {savedTitle
+            ? '저장한 동선'
+            : recommendationLabel === '담은 순서대로'
+              ? recommendationLabel
+              : recommendationLabel + ' 추천'}
         </Text>
-        <Text style={styles.routeTitle}>오늘의 동선</Text>
+        <Text style={styles.routeTitle}>
+          {savedTitle || (details ? day + '일차 동선' : '예시 동선')}
+        </Text>
+        {!!savedMessage && (
+          <Text style={styles.mapHelpText}>{savedMessage}</Text>
+        )}
         <View style={styles.metrics}>
           <View style={styles.metric}>
             <Text style={styles.metricValue}>
+              {approximate ? '약 ' : ''}
               {distance(recommendation.totalDistanceMeters)}
             </Text>
-            <Text style={styles.metricLabel}>총 이동 거리</Text>
+            <Text style={styles.metricLabel}>
+              {details && origin ? '출발지 포함 거리' : '장소 간 거리'}
+            </Text>
           </View>
           <View style={styles.metric}>
             <Text style={styles.metricValue}>
               {recommendation.totalMoveTimeSeconds == null
-                ? recommendation.totalMoveTimeMinutes + '분'
+                ? '약 ' + recommendation.totalMoveTimeMinutes + '분'
                 : duration(recommendation.totalMoveTimeSeconds)}
             </Text>
-            <Text style={styles.metricLabel}>예상 이동</Text>
+            <Text style={styles.metricLabel}>
+              {approximate
+                ? isDemo
+                  ? '예시 이동'
+                  : '대중교통 · 직선 추산'
+                : '예상 이동'}
+            </Text>
           </View>
         </View>
+        {details && (
+          <View style={{ gap: 6, paddingBottom: 18 }}>
+            <Text style={textStyle.heading}>
+              {arrival(startTime, startTime, false)} 출발 · 약{' '}
+              {arrival(details.end, startTime, false)} 종료
+            </Text>
+            <Text style={textStyle.meta}>
+              {origin
+                ? origin.name + ' → 첫 방문지 ' + duration(firstSeconds) + ' · '
+                : '첫 장소까지 이동은 제외돼요. '}
+              장소 간 {duration(Math.max(0, totalSeconds - firstSeconds))}
+            </Text>
+            <Text style={textStyle.meta}>
+              체류 {details.stay}분 · 예약 대기 {details.waiting}분
+            </Text>
+            {details.warnings.map((label, i) => (
+              <Text key={i} style={[textStyle.label, { color: colors.danger }]}>
+                {label}
+              </Text>
+            ))}
+          </View>
+        )}
         {mode && (
           <View style={{ marginBottom: 18 }}>
             <PrimaryButton
               label="길안내 · 이동 수단 선택"
-              onPress={() => setGuiding(0)}
+              onPress={() => setGuiding(details && origin ? 1 : 0)}
               disabled={busy}
             />
             <Text style={styles.mapHelpText}>
-              현재 위치 → {routeCoordinates[0]?.name} · 구간마다 이동 수단을
-              바꿀 수 있어요.
+              현재 위치 → {routeCoordinates[details && origin ? 1 : 0]?.name} ·
+              구간마다 이동 수단을 바꿀 수 있어요.
             </Text>
           </View>
         )}
@@ -1595,8 +1973,14 @@ function RouteResult({
           ))}
         </View>
         <PrimaryButton
-          label={busy ? '저장 중…' : '이 동선 저장하기'}
-          onPress={onSave}
+          label={
+            savedTitle
+              ? '저장 동선 목록으로'
+              : busy
+                ? '저장 중…'
+                : '이 동선 저장하기'
+          }
+          onPress={savedTitle ? onSaved : onSave}
           disabled={busy}
         />
         <View style={styles.bottomSpace} />
