@@ -290,3 +290,35 @@ test('주소 조회 실패나 주소 없음은 이름과 좌표로 저장할 수
     assert.equal(basket().items[0].name, '등대');
   }
 });
+
+test('핀 뒤로가기는 지금 화면에서 지워질 변경만 확인한다', async () => {
+  const { pin } = mount({ demo: true });
+  pin().begin();
+  assert.equal(pin().discard, null);
+  pin().enterCoords();
+  pin().setManual('37.4, 126.7');
+  assert.equal(pin().discard, '입력한 좌표');
+  await pin().confirm();
+  pin().setNote('계단을 지나 왼쪽');
+  assert.equal(pin().discard, '작성 중인 핀 정보');
+  pin().enterMap();
+  assert.equal(pin().discard, null);
+  pin().choose({ latitude: 37.3, longitude: 126.8 });
+  assert.equal(pin().discard, '선택한 위치');
+  pin().back();
+  assert.equal(pin().note, '계단을 지나 왼쪽');
+  assert.equal(pin().point.latitude, 37.4);
+  const edit = mount({
+    start: {
+      place: {
+        name: '도로',
+        category: 'OTHER',
+        latitude: 37.4,
+        longitude: 126.7,
+      },
+    },
+  }).pin;
+  assert.equal(edit().discard, null);
+  edit().setName('새 도로');
+  assert.equal(edit().discard, '작성 중인 핀 정보');
+});

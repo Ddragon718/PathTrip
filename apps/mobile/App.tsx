@@ -900,6 +900,10 @@ function TripScreen({
   onChange: (trip: TripDetail) => void;
 }) {
   const [tab, setTab] = useState<'places' | 'route'>('places');
+  const [focus, setFocus] = useState<{
+    id: number;
+    from: 'map' | 'list';
+  } | null>(null);
   const [showPlace, setShowPlace] = useState<boolean | PinStart>(false);
   const [recommendation, setRecommendation] =
     useState<RouteRecommendation | null>(
@@ -1078,6 +1082,7 @@ function TripScreen({
 
       {tab === 'places' ? (
         <PlaceScroll
+          focus={focus}
           places={trip.places}
           busy={busy}
           onMove={async (from, to) => {
@@ -1096,6 +1101,8 @@ function TripScreen({
           }}
           header={
             <ExpandableMap
+              selectedPlaceId={focus?.id}
+              onSelectPlace={(id) => setFocus({ id, from: 'map' })}
               onStartPin={setShowPlace}
               provider={provider}
               destination={trip.destinationType ?? 'DOMESTIC'}
@@ -1107,6 +1114,8 @@ function TripScreen({
               key={place.id}
               place={place}
               handle={handle}
+              selected={focus?.id === place.id}
+              onFocus={() => setFocus({ id: place.id, from: 'list' })}
               onEditPin={() => setShowPlace({ place })}
               onDelete={async () => {
                 setBusy(true);
@@ -1222,6 +1231,11 @@ function TripScreen({
           isDemo={isDemo}
           onClose={() => setShowPlace(false)}
           onSaved={(next) => {
+            const latest =
+              next.places.find(
+                (p) => !trip.places.some((old) => p.id === old.id)
+              ) ?? (showPlace !== true ? showPlace.place : undefined);
+            setFocus(latest ? { id: latest.id, from: 'list' } : null);
             onChange(next);
             successTap();
             setRecommendation(null);
@@ -1234,11 +1248,17 @@ function TripScreen({
 }
 
 function PlaceCard({
+  selected,
+  onFocus,
+  actions,
   onEditPin,
   place,
   handle,
   onDelete,
 }: {
+  selected?: boolean;
+  onFocus?: () => void;
+  actions?: ReactNode;
   place: Place;
   handle: ReactNode;
   onEditPin: () => void;
@@ -1248,14 +1268,37 @@ function PlaceCard({
     (item) => item.value === place.category
   );
   return (
-    <View style={styles.placeCard}>
+    <View
+      style={[styles.placeCard, selected && { backgroundColor: colors.subtle }]}
+    >
       {handle}
       <View style={styles.placeCopy}>
-        <Text style={styles.placeCategory}>
-          {category?.label ?? '장소'} ·{' '}
-          {place.priority === 'HIGH' ? '꼭 가기' : '가고 싶어요'}
-        </Text>
-        <Text style={styles.placeName}>{place.name}</Text>
+        <Pressable
+          disabled={
+            !onFocus || !!place.locationUnavailable || !!place.googlePlaceId
+          }
+          accessibilityRole="button"
+          accessibilityLabel={place.name + ' 지도에서 보기'}
+          accessibilityState={{ selected: !!selected }}
+          hitSlop={0}
+          style={{ minHeight: 44, justifyContent: 'center' }}
+          onPress={onFocus}
+        >
+          <Text style={styles.placeCategory}>
+            {category?.label ?? '장소'} ·{' '}
+            {place.priority === 'HIGH' ? '꼭 가기' : '가고 싶어요'}
+          </Text>
+          <Text style={styles.placeName}>
+            {place.name}{' '}
+            {onFocus && !place.locationUnavailable && !place.googlePlaceId && (
+              <Ionicons
+                name={selected ? 'location' : 'location-outline'}
+                color={selected ? colors.ink : colors.muted}
+                size={16}
+              />
+            )}
+          </Text>
+        </Pressable>
         {place.googlePlaceId && (
           <Text style={{ color: '#5E5E5E', fontSize: 12, fontWeight: '400' }}>
             Google Maps
@@ -1289,6 +1332,7 @@ function PlaceCard({
             </Pressable>
           </>
         )}
+        {actions}
       </View>
       <Pressable
         onPress={() =>
@@ -1668,8 +1712,20 @@ function AddPlaceModal({
 }) {
   const basket = usePlaceBasket(trip, api, isDemo, onSaved);
   const pin = useMapPin(start, trip, api, isDemo, basket, onSaved, onClose);
+  const fields = useRef<ScrollView>(null);
   function close() {
     if (basket.saving || pin.saving) return;
+    if (pin.discard) {
+      Alert.alert(
+        `${pin.discard}를 버릴까요?`,
+        '저장하지 않은 변경 사항이 사라져요.',
+        [
+          { text: '계속 작성', style: 'cancel' },
+          { text: '버리기', style: 'destructive', onPress: pin.back },
+        ]
+      );
+      return;
+    }
     if (pin.step) return pin.back();
     if (basket.review) return basket.browse();
     if (!basket.size) return onClose();
@@ -1700,9 +1756,10 @@ function AddPlaceModal({
               (isDemo ? '미리보기 샘플' : mapProviderLabel[provider])
       }
       panel={pin.step}
+      fields={fields}
       receipt={
         pin.step ? (
-          <PinEditor pin={pin} places={trip.places} />
+          <PinEditor pin={pin} places={trip.places} fields={fields} />
         ) : basket.review ? (
           <PlaceReceipt basket={basket} />
         ) : null
@@ -1726,6 +1783,7 @@ function AddPlaceModal({
 }
 
 function Sheet({
+  fields,
   panel,
   receipt,
   footer,
@@ -1736,6 +1794,7 @@ function Sheet({
   subtitle,
   children,
 }: {
+  fields?: React.RefObject<ScrollView | null>;
   busy: boolean;
   visible: boolean;
   onClose: () => void;
@@ -1805,6 +1864,8 @@ function Sheet({
             {receipt && (
               <ScrollView
                 key={panel ?? 'receipt'}
+                ref={fields}
+                keyboardDismissMode="on-drag"
                 scrollEnabled={panel !== 'map'}
                 keyboardShouldPersistTaps="handled"
                 contentContainerStyle={styles.sheetContent}

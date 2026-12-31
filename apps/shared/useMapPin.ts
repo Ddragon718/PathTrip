@@ -45,6 +45,27 @@ export function useMapPin(
   const [saving, setSaving] = useState(false);
   const submitting = useRef(false);
   const request = useRef(0);
+  // Ask only about the changes the current back action would actually discard.
+  // Returning from the map to the details keeps the name and access note.
+  const discard =
+    step === 'coords'
+      ? manual !== (point ? pinLabel(point) : '')
+        ? '입력한 좌표'
+        : null
+      : step === 'map'
+        ? (point ? pinLabel(point) : '') !==
+          (confirmed ? pinLabel(confirmed) : '')
+          ? '선택한 위치'
+          : null
+        : step === 'details' &&
+            (!edit ||
+              name !== edit.name ||
+              address !== (edit.address ?? '') ||
+              note !== (edit.accessNote ?? '') ||
+              category !== edit.category ||
+              (point && pinLabel(point) !== pinLabel(edit)))
+          ? '작성 중인 핀 정보'
+          : null;
   function choose(raw: GeoPoint) {
     const picked = pinPosition(raw);
     setError(picked ? '' : '국내 지도 범위에서 위치를 선택해 주세요.');
@@ -158,6 +179,7 @@ export function useMapPin(
     }
   }
   return {
+    discard,
     step,
     edit,
     name,

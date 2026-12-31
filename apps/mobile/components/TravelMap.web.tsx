@@ -19,6 +19,8 @@ export function TravelMap({
   paths,
   fill,
 }: PickProps & {
+  selectedPlaceId?: number | undefined;
+  onSelectPlace?: ((id: number) => void) | undefined;
   provider: MapProvider;
   destination: DestinationType;
   points: { name: string; latitude: number; longitude: number }[];

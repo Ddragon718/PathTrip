@@ -7,6 +7,79 @@
   let payload = { points: [], paths: [] };
   let tracker;
   let selected;
+  let markers = [];
+  let markerLayout;
+  function clearMarkers() {
+    for (const marker of markers) marker.setMap(null);
+    markers = [];
+    markerLayout = undefined;
+  }
+  // Compare actual screen positions after the SDK fits or zooms the map.
+  // Keep the true coordinates even for several places in a single building.
+  function drawMarkers() {
+    if (config.provider !== 'KAKAO' || !map || !payload.points.length) return;
+    const sdk = window.kakao.maps;
+    const projection = map.getProjection?.();
+    const groups = [];
+    const order = payload.points.map((_, index) => index);
+    if (payload.focus >= 0) order.unshift(...order.splice(payload.focus, 1));
+    for (const index of order) {
+      const point = payload.points[index];
+      const position = new sdk.LatLng(point.latitude, point.longitude);
+      const pixel = projection?.containerPointFromCoords?.(position);
+      const group =
+        payload.selectable &&
+        groups.find((other) =>
+          pixel && other.pixel
+            ? Math.hypot(pixel.x - other.pixel.x, pixel.y - other.pixel.y) < 44
+            : point.latitude === other.point.latitude &&
+              point.longitude === other.point.longitude
+        );
+      if (group) group.indices.push(index);
+      else groups.push({ point, position, pixel, indices: [index] });
+    }
+    const signature = JSON.stringify(groups.map(({ indices }) => indices));
+    if (markerLayout === signature) return;
+    clearMarkers();
+    markerLayout = signature;
+    for (const { point, position, indices } of groups) {
+      const index = indices[0];
+      const active = index === payload.focus;
+      const content = document.createElement('div');
+      content.className = 'pin';
+      const number = Number.isInteger(point.number) ? point.number : index + 1;
+      content.textContent =
+        indices.length > 1 && !active ? indices.length + '곳' : String(number);
+      content.title = indices.map((i) => payload.points[i].name).join(', ');
+      if (payload.selectable) {
+        content.setAttribute?.('role', 'button');
+        content.setAttribute?.('aria-label', content.title);
+        content.tabIndex = 0;
+        content.style &&
+          Object.assign(content.style, {
+            cursor: 'pointer',
+            width: '38px',
+            height: '38px',
+            backgroundColor: active ? '#C94720' : '#121313',
+            borderRadius: indices.length > 1 ? '14px' : '50%',
+          });
+        content.onclick = () => notify('PATHTRIP_MAP_SELECT', { indices });
+        content.onkeydown = (e) => {
+          if (e.key === 'Enter' || e.key === ' ') content.onclick();
+        };
+      }
+      markers.push(
+        new sdk.CustomOverlay({
+          map,
+          position,
+          content,
+          yAnchor: 1,
+          clickable: payload.selectable,
+          zIndex: active ? 15 : 1,
+        })
+      );
+    }
+  }
   function showSelection(position) {
     selected?.setMap(null);
     selected = undefined;
@@ -134,6 +207,7 @@
   };
   function render() {
     if (!map) return;
+    clearMarkers();
     overlays.forEach((overlay) => {
       if (typeof overlay.setMap === 'function') overlay.setMap(null);
       else overlay.map = null;
@@ -158,16 +232,8 @@
       const path = points.map(
         (point) => new sdk.LatLng(point.latitude, point.longitude)
       );
-      path.forEach((position, index) => {
-        bounds.extend(position);
-        const content = document.createElement('div');
-        content.className = 'pin';
-        content.textContent = String(index + 1);
-        content.title = points[index].name;
-        overlays.push(
-          new sdk.CustomOverlay({ map, position, content, yAnchor: 1 })
-        );
-      });
+      path.forEach((position) => bounds.extend(position));
+      drawMarkers();
       for (const line of payload.paths) {
         const shape = line.map(([lng, lat]) => new sdk.LatLng(lat, lng));
         shape.forEach((p) => bounds.extend(p));
@@ -183,6 +249,11 @@
         );
       }
       if (tracker) return;
+      if (payload.focus >= 0) {
+        map.setLevel(3);
+        map.setCenter(path[payload.focus]);
+        return;
+      }
       const view = payload.camera;
       if (
         validLocation(view) &&
@@ -195,13 +266,20 @@
         return;
       }
       if (!path.length) return;
-      if (path.length === 1 && !payload.paths.length) {
-        map.setCenter(path[0]);
+      if (
+        !payload.paths.length &&
+        points.every(
+          (point) =>
+            point.latitude === points[0].latitude &&
+            point.longitude === points[0].longitude
+        )
+      ) {
         map.setLevel(4);
+        map.setCenter(path[0]);
       } else {
         // Reserve the top controls plus the full height of the bottom-anchored numbered markers.
         // The pin picker has no controls over its map.
-        const top = payload.picking ? 45 : 104;
+        const top = payload.picking ? 45 : 112;
         map.setBounds(bounds, top, 35, 40, 35);
       }
     } else {
@@ -293,8 +371,17 @@
       )
     )
       return;
+    const selectable = data.selectable === true && !data.picking && !tracker;
     payload = {
       points: data.points,
+      selectable,
+      focus:
+        selectable &&
+        Number.isInteger(data.focus) &&
+        data.focus >= 0 &&
+        data.focus < data.points.length
+          ? data.focus
+          : -1,
       paths,
       camera: data.camera,
       initialPin: data.initialPin,
@@ -321,6 +408,7 @@
           level: 13,
         });
         window.kakao.maps.event?.addListener(map, 'idle', () => {
+          if (payload.selectable) drawMarkers();
           if (!tracker) notify('PATHTRIP_MAP_CAMERA', { camera: camera() });
         });
         window.kakao.maps.event?.addListener(map, 'click', ({ latLng }) => {

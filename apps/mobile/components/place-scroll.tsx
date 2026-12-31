@@ -113,6 +113,7 @@ type Drag = {
   frame: number;
 };
 export function PlaceScroll({
+  focus,
   places,
   busy,
   header,
@@ -120,6 +121,7 @@ export function PlaceScroll({
   renderRow,
   onMove,
 }: {
+  focus?: { id: number; from: 'map' | 'list' } | null;
   places: Place[];
   busy: boolean;
   header: ReactNode;
@@ -131,6 +133,22 @@ export function PlaceScroll({
   const bounds = useRef({ offset: 0, viewport: 0, top: 0 });
   const sizes = useRef(new Map<number, number>());
   const drag = useRef<Drag | null>(null);
+  useEffect(() => {
+    if (!focus || drag.current) return;
+    const index = places.findIndex((place) => place.id === focus.id);
+    if (index < 0) return;
+    const target =
+      focus.from === 'list'
+        ? 0
+        : bounds.current.top +
+          places
+            .slice(0, index)
+            .reduce(
+              (sum, item) => sum + (sizes.current.get(item.id) ?? 104),
+              0
+            );
+    scroll.current?.scrollTo({ y: Math.max(0, target - 12), animated: true });
+  }, [focus]);
   const y = useRef(new Animated.Value(0)).current;
   const [lift, setLift] = useState<{
     from: number;

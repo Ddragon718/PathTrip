@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Platform,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -23,6 +24,8 @@ import type { Region } from 'react-native-maps';
 
 export type MapCamera = (GeoPoint & { level: number }) | Region;
 type Point = {
+  id?: number;
+  number?: number;
   name: string;
   latitude: number;
   longitude: number;
@@ -34,6 +37,8 @@ const webBase =
   process.env.EXPO_PUBLIC_MAP_WEB_BASE_URL ?? 'http://localhost:3000';
 
 function NativeMap({
+  focus,
+  onChoose,
   onPick,
   initialPin,
   initialCamera,
@@ -46,6 +51,8 @@ function NativeMap({
   position,
   destination,
 }: PickProps & {
+  focus: number;
+  onChoose?: ((indices: number[]) => void) | undefined;
   nativeTopPadding?: number | undefined;
   initialCamera?: MapCamera | undefined;
   onExpand?: (() => void) | undefined;
@@ -58,6 +65,33 @@ function NativeMap({
 }) {
   const ref = useRef<MapView>(null);
   const [selected, setSelected] = useState(initialPin);
+  const [region, setRegion] = useState<Region | undefined>();
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const groups = useMemo(() => {
+    const result: { point: Point; indices: number[] }[] = [];
+    const order = points.map((_, index) => index);
+    if (focus >= 0) order.unshift(...order.splice(focus, 1));
+    for (const i of order) {
+      const point = points[i]!;
+      const group =
+        onChoose &&
+        result.find(({ point: other }) => {
+          const dx = point.longitude - other.longitude;
+          const dy = point.latitude - other.latitude;
+          if (!dx && !dy) return true;
+          if (!region || !size.width || !size.height) return false;
+          return (
+            Math.hypot(
+              (dx * size.width) / region.longitudeDelta,
+              (dy * size.height) / region.latitudeDelta
+            ) < 44
+          );
+        });
+      if (group) group.indices.push(i);
+      else result.push({ point, indices: [i] });
+    }
+    return result;
+  }, [points, focus, !!onChoose, region, size]);
   const lines = useMemo(
     () =>
       paths.map((path) =>
@@ -69,6 +103,13 @@ function NativeMap({
     if (position) {
       ref.current?.animateToRegion(
         { ...position, latitudeDelta: 0.005, longitudeDelta: 0.005 },
+        200
+      );
+      return;
+    }
+    if (points[focus]) {
+      ref.current?.animateToRegion(
+        { ...points[focus], latitudeDelta: 0.005, longitudeDelta: 0.005 },
         200
       );
       return;
@@ -85,7 +126,14 @@ function NativeMap({
       );
       return;
     }
-    if (points.length > 1 || lines.length)
+    if (
+      lines.length ||
+      points.some(
+        (point) =>
+          point.latitude !== points[0]?.latitude ||
+          point.longitude !== points[0]?.longitude
+      )
+    )
       ref.current?.fitToCoordinates([...points, ...lines.flat()], {
         edgePadding: { top: nativeTopPadding, right: 35, bottom: 45, left: 35 },
         animated: false,
@@ -96,7 +144,14 @@ function NativeMap({
         200
       );
   };
-  useEffect(fit, [points, lines, position, initialCamera, nativeTopPadding]);
+  useEffect(fit, [
+    points,
+    lines,
+    position,
+    initialCamera,
+    nativeTopPadding,
+    focus,
+  ]);
   return (
     <MapView
       ref={ref}
@@ -109,7 +164,11 @@ function NativeMap({
         setSelected(nativeEvent.coordinate);
         onPick(nativeEvent.coordinate);
       }}
-      onRegionChangeComplete={(region) => onCamera?.(region)}
+      onLayout={({ nativeEvent }) => setSize(nativeEvent.layout)}
+      onRegionChangeComplete={(region) => {
+        if (onChoose) setRegion(region);
+        onCamera?.(region);
+      }}
       initialRegion={
         destination === 'DOMESTIC'
           ? {
@@ -130,17 +189,33 @@ function NativeMap({
         google ? 'Google Maps 여행 지도' : 'Apple 지도 · 카카오맵 연결 대기 중'
       }
     >
-      {points.map((point, index) => (
-        <Marker
-          key={`${index}-${point.latitude}-${point.longitude}`}
-          coordinate={point}
-          title={`${index + 1}. ${point.name}`}
-        >
-          <View style={styles.pin}>
-            <Text style={styles.pinText}>{index + 1}</Text>
-          </View>
-        </Marker>
-      ))}
+      {groups.map(({ point, indices }) => {
+        const index = indices[0]!;
+        const number = point.number ?? index + 1;
+        return (
+          <Marker
+            key={`${index}-${point.latitude}-${point.longitude}`}
+            coordinate={point}
+            title={`${number}. ${point.name}`}
+            {...(onChoose ? { onPress: () => onChoose(indices) } : {})}
+            zIndex={index === focus ? 15 : 1}
+          >
+            <View
+              style={[
+                styles.pin,
+                !!onChoose && styles.interactive,
+                index === focus && styles.active,
+              ]}
+            >
+              <Text style={styles.pinText}>
+                {indices.length > 1 && index !== focus
+                  ? indices.length + '곳'
+                  : number}
+              </Text>
+            </View>
+          </Marker>
+        );
+      })}
       {lines.map((coordinates, i) => (
         <Polyline
           key={i}
@@ -160,6 +235,8 @@ function NativeMap({
 }
 
 export function TravelMap({
+  selectedPlaceId,
+  onSelectPlace,
   onStartPin,
   onPick,
   initialPin,
@@ -174,6 +251,8 @@ export function TravelMap({
   onExpand,
   initialCamera,
 }: PickProps & {
+  selectedPlaceId?: number | undefined;
+  onSelectPlace?: ((id: number) => void) | undefined;
   provider: MapProvider;
   destination: DestinationType;
   points: Point[];
@@ -196,13 +275,36 @@ export function TravelMap({
   const [attempt, setAttempt] = useState(0);
   const visiblePoints = useMemo(
     () =>
-      points.filter(
-        (point) =>
-          !point.locationUnavailable &&
-          (provider === 'GOOGLE' || !point.googlePlaceId)
-      ),
+      points
+        .map((point, index) => ({ ...point, number: index + 1 }))
+        .filter(
+          (point) =>
+            !point.locationUnavailable &&
+            (provider === 'GOOGLE' || !point.googlePlaceId)
+        ),
     [points, provider]
   );
+  const [overlap, setOverlap] = useState<Point[]>([]);
+  const selectable = !!onSelectPlace && !onPick && !position;
+  const focus =
+    selectable && selectedPlaceId !== undefined
+      ? visiblePoints.findIndex((p) => p.id === selectedPlaceId)
+      : -1;
+  const choose = (indices: number[]) => {
+    if (
+      !selectable ||
+      !indices.length ||
+      indices.length > visiblePoints.length ||
+      !indices.every(
+        (i) => Number.isInteger(i) && visiblePoints[i]?.id !== undefined
+      )
+    )
+      return;
+    const group = indices.map((i) => visiblePoints[i]!);
+    if (group.length === 1) onSelectPlace?.(group[0]!.id!);
+    else setOverlap(group.sort((a, b) => a.number - b.number));
+  };
+  useEffect(() => setOverlap([]), [visiblePoints, focus]);
   const payload = useMemo(
     () =>
       JSON.stringify({
@@ -210,14 +312,26 @@ export function TravelMap({
         camera: initialCamera,
         picking: !!onPick,
         initialPin,
-        points: visiblePoints.map(({ name, latitude, longitude }) => ({
+        selectable,
+        focus,
+        points: visiblePoints.map(({ name, latitude, longitude, number }) => ({
+          number,
           name,
           latitude,
           longitude,
         })),
         paths: visiblePoints.length === points.length ? paths : [],
       }),
-    [visiblePoints, points.length, paths, initialCamera, onPick, initialPin]
+    [
+      visiblePoints,
+      points.length,
+      paths,
+      initialCamera,
+      onPick,
+      initialPin,
+      selectable,
+      focus,
+    ]
   );
   const send = () => web.current?.postMessage(payload);
   const gps = JSON.stringify({
@@ -262,6 +376,8 @@ export function TravelMap({
       )}
       {provider === 'GOOGLE' && googleConfigured ? (
         <NativeMap
+          focus={focus}
+          onChoose={selectable ? choose : undefined}
           google
           initialCamera={initialCamera}
           onCamera={cameraChanged}
@@ -282,7 +398,9 @@ export function TravelMap({
         Platform.OS === 'ios' ? (
           <>
             <NativeMap
-              nativeTopPadding={nativeTopPadding}
+              focus={focus}
+              onChoose={selectable ? choose : undefined}
+              nativeTopPadding={nativeTopPadding ?? (onPick ? 45 : 105)}
               initialCamera={initialCamera}
               onPick={onPick}
               initialPin={initialPin}
@@ -340,7 +458,16 @@ export function TravelMap({
                 type,
                 camera: view,
                 point,
+                indices,
               } = JSON.parse(event.nativeEvent.data);
+              if (
+                type === 'PATHTRIP_MAP_SELECT' &&
+                Array.isArray(indices) &&
+                event.nativeEvent.url?.startsWith(origin + '/')
+              ) {
+                choose(indices);
+                return;
+              }
               if (
                 type === 'PATHTRIP_MAP_PIN' &&
                 event.nativeEvent.url?.startsWith(origin + '/') &&
@@ -403,6 +530,38 @@ export function TravelMap({
         >
           <Text style={styles.expandText}>⤢ 크게 보기</Text>
         </Pressable>
+      )}
+      {overlap.length > 0 && (
+        <View style={[styles.choices, fill && { top: '25%', bottom: '20%' }]}>
+          <View style={styles.choiceHeader}>
+            <Text style={styles.expandText}>겹친 장소 {overlap.length}곳</Text>
+            <Pressable
+              onPress={() => setOverlap([])}
+              accessibilityRole="button"
+              hitSlop={0}
+            >
+              <Text style={styles.retry}>닫기</Text>
+            </Pressable>
+          </View>
+          <ScrollView nestedScrollEnabled>
+            {overlap.map((item) => (
+              <Pressable
+                key={item.id}
+                accessibilityRole="button"
+                hitSlop={0}
+                style={styles.choice}
+                onPress={() => {
+                  setOverlap([]);
+                  onSelectPlace?.(item.id!);
+                }}
+              >
+                <Text style={styles.expandText}>
+                  {item.number} · {item.name}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
       )}
     </View>
   );
@@ -478,4 +637,27 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pinText: { color: '#fff', fontSize: 12, fontWeight: '700' },
+  interactive: { width: 44, height: 44, borderRadius: 22 },
+  active: { backgroundColor: '#C94720' },
+  choices: {
+    position: 'absolute',
+    top: 8,
+    bottom: 8,
+    left: 8,
+    right: 8,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    backgroundColor: colors.paper,
+  },
+  choiceHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  choice: {
+    minHeight: 48,
+    justifyContent: 'center',
+    borderTopWidth: 1,
+    borderColor: colors.line,
+  },
 });

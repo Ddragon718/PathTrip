@@ -395,3 +395,55 @@ test('카카오 지도는 상단 버튼 아래에 장소 번호가 들어오며 
   m.receive([], { data: { type: 'PATHTRIP_MAP_DATA', points, picking: true } });
   assert.equal(m.maps[0].topPadding, 45);
 });
+
+test('첫 장소만 있을 때 확대하고, 한 건물의 핀을 묶어 목록 순서와 연결한다', async () => {
+  const m = harness('KAKAO', 'test', '', true, 'https:', 'DOMESTIC');
+  await m.ready();
+  const first = { name: '시장', latitude: 37, longitude: 126, number: 2 };
+  const second = { ...first, name: '식당', number: 3 };
+  const update = (points, focus = -1) =>
+    m.receive([], {
+      data: { type: 'PATHTRIP_MAP_DATA', selectable: true, points, focus },
+    });
+  update([first]);
+  const view = m.maps[0];
+  assert.equal(view.center.lat, 37);
+  assert.equal(view.level, 4);
+  assert.equal(m.overlays.at(-1).content.textContent, '2');
+  update([first, second]);
+  const grouped = m.overlays.at(-1);
+  assert.equal(grouped.content.textContent, '2곳');
+  grouped.content.onclick();
+  assert.deepEqual(m.nativeMessages.at(-1), {
+    type: 'PATHTRIP_MAP_SELECT',
+    indices: [0, 1],
+  });
+  update([first, second], 1);
+  assert.equal(grouped.map, null);
+  assert.equal(view.level, 3);
+  assert.equal(m.overlays.at(-1).content.textContent, '3');
+  update([]);
+  assert.ok(m.overlays.every((overlay) => !overlay.map));
+});
+
+test('카카오맵의 확대 후 떨어진 마커는 개별 선택할 수 있고 지도를 다시 맞추지 않는다', async () => {
+  const m = harness('KAKAO', 'test', '', true, 'https:', 'DOMESTIC');
+  await m.ready();
+  let scale = 1;
+  const view = m.maps[0];
+  view.getProjection = () => ({
+    containerPointFromCoords: (p) => ({ x: p.lat * scale, y: 0 }),
+  });
+  m.receive([], {
+    data: { type: 'PATHTRIP_MAP_DATA', selectable: true, points },
+  });
+  assert.equal(m.overlays.length, 1);
+  const initial = view.bounds;
+  scale = 10000;
+  m.events.idle();
+  assert.equal(m.overlays.length, 3);
+  assert.equal(m.overlays[0].map, null);
+  assert.equal(view.bounds, initial);
+  m.overlays[2].content.onclick();
+  assert.deepEqual(m.nativeMessages.at(-1).indices, [1]);
+});

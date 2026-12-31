@@ -66,6 +66,14 @@ export function ExpandableMap(props: Props) {
             <FullMap
               {...props}
               initialCamera={expanded.camera}
+              onSelectPlace={
+                props.onSelectPlace
+                  ? (id) => {
+                      close();
+                      props.onSelectPlace?.(id);
+                    }
+                  : undefined
+              }
               close={close}
               onStartPin={
                 props.onStartPin

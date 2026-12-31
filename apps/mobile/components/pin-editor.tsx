@@ -1,8 +1,11 @@
 import { colors, field } from '../lib/appearance';
+import { useEffect, useRef, type RefObject } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { discoveryCategories, type Place } from '@pathtrip/api-client';
 import {
   Keyboard,
+  type ScrollView,
+  type FocusEvent,
   StyleSheet,
   Text,
   TextInput,
@@ -35,11 +38,38 @@ export function PinButton({ onPress }: { onPress: () => void }) {
 export function PinEditor({
   pin: p,
   places,
+  fields,
 }: {
   pin: MapPinState;
   places: Place[];
+  fields: RefObject<ScrollView | null>;
 }) {
   const { height } = useWindowDimensions();
+  const focused = useRef<number | null>(null);
+  function revealField() {
+    // Leave room between the keyboard and field for the fixed submit button.
+    if (focused.current !== null)
+      fields.current
+        ?.getScrollResponder?.()
+        ?.scrollResponderScrollNativeHandleToKeyboard?.(
+          focused.current,
+          104,
+          true
+        );
+  }
+  useEffect(() => {
+    const sub = Keyboard.addListener('keyboardDidShow', revealField);
+    return () => sub.remove();
+  }, [fields]);
+  const focusEvents = {
+    onFocus: (event: FocusEvent) => {
+      focused.current = event.nativeEvent.target;
+      if (Keyboard.isVisible?.()) revealField();
+    },
+    onBlur: () => {
+      focused.current = null;
+    },
+  };
   if (p.step === 'map')
     return (
       <View>
@@ -73,6 +103,7 @@ export function PinEditor({
       <View style={s.fields}>
         <Text style={s.label}>위도, 경도</Text>
         <TextInput
+          {...focusEvents}
           accessibilityLabel="위도, 경도"
           style={s.field}
           autoCapitalize="none"
@@ -106,6 +137,7 @@ export function PinEditor({
       </View>
       <Text style={s.label}>장소 이름</Text>
       <TextInput
+        {...focusEvents}
         accessibilityLabel="장소 이름"
         style={s.field}
         value={p.name}
@@ -131,6 +163,7 @@ export function PinEditor({
       </View>
       <Text style={s.label}>주소 (선택)</Text>
       <TextInput
+        {...focusEvents}
         accessibilityLabel="주소"
         style={s.field}
         value={p.address}
@@ -155,6 +188,7 @@ export function PinEditor({
         <Text style={s.help}>{p.note.length}/1000</Text>
       </View>
       <TextInput
+        {...focusEvents}
         accessibilityLabel="찾아가는 방법과 주의사항"
         style={[s.field, s.note]}
         value={p.note}
