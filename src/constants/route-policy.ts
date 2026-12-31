@@ -69,10 +69,13 @@ export const haversineDistanceMeters = (
 
 export const initialSort = (
   places: RoutablePlace[],
-  optimizationType: OptimizationType
+  optimizationType: OptimizationType,
+  fixedOriginId?: number
 ): RoutablePlace[] => {
   const preferred = preferenceCategory[optimizationType];
   return [...places].sort((a, b) => {
+    if (a.id === fixedOriginId || b.id === fixedOriginId)
+      return Number(b.id === fixedOriginId) - Number(a.id === fixedOriginId);
     const categoryA = preferred && a.category === preferred ? 0 : 1;
     const categoryB = preferred && b.category === preferred ? 0 : 1;
     return (
@@ -87,7 +90,8 @@ export const recommendRoute = (
   places: RoutablePlace[],
   startTime: Date,
   transportType: TransportType,
-  optimizationType: OptimizationType
+  optimizationType: OptimizationType,
+  fixedOriginId?: number
 ): {
   recommendedPlaces: RecommendedPlace[];
   totalMoveTimeMinutes: number;
@@ -98,7 +102,9 @@ export const recommendRoute = (
   }
 
   const manual = optimizationType === 'MANUAL';
-  const remaining = manual ? [] : initialSort(places, optimizationType);
+  const remaining = manual
+    ? []
+    : initialSort(places, optimizationType, fixedOriginId);
   const ordered = manual ? places : [remaining.shift()!];
 
   while (remaining.length > 0) {

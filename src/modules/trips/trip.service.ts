@@ -105,9 +105,21 @@ export const tripService = {
       await tripRepository.findById(tripId, true),
       userId
     );
-    const withPlaces = trip as Trip & { places?: Place[] };
+    const withPlaces = trip as Trip & {
+      places?: Place[];
+      days?: { day: number; startMinute: number; originId: number | null }[];
+    };
+    const ids = new Set(withPlaces.places?.map((p) => p.id));
     return {
       ...serializeTrip(trip),
+      ...(withPlaces.days?.length
+        ? {
+            days: withPlaces.days.map((d) => ({
+              ...d,
+              originId: d.originId && ids.has(d.originId) ? d.originId : null,
+            })),
+          }
+        : {}),
       hasCustomOrder:
         withPlaces.places?.some((p) => p.position != null) ?? false,
       places: await Promise.all(

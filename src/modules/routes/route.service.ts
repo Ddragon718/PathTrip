@@ -63,7 +63,29 @@ export const routeService = {
 
   async recommend(userId: number, tripId: number, input: RecommendRouteInput) {
     const trip = await assertTripOwner(tripId, userId);
-    const places = await placeRepository.findManyByTrip(tripId);
+    const available = await placeRepository.findManyByTrip(tripId);
+    const byId = new Map(available.map((p) => [p.id, p]));
+    const resolve = (id: number) => {
+      const place = byId.get(id);
+      if (!place)
+        throw new AppError(
+          404,
+          ERROR_CODE.PLACE_NOT_FOUND,
+          '여행에 없는 장소가 있어요. 목록을 새로 불러와 주세요.'
+        );
+      return place;
+    };
+    const stops = input.placeIds?.map(resolve) ?? available;
+    const places = input.originId
+      ? [
+          {
+            ...resolve(input.originId),
+            stayTimeMinutes: 0,
+            reservationMinute: null,
+          },
+          ...stops.filter((p) => p.id !== input.originId),
+        ]
+      : stops;
     if (
       trip.destinationType !== 'DOMESTIC' ||
       places.some((p) => p.googlePlaceId)
@@ -81,14 +103,17 @@ export const routeService = {
         places,
         new Date(input.startTime),
         input.transportType,
-        input.optimizationType
+        input.optimizationType,
+        undefined,
+        input.originId
       );
     }
     return recommendRoute(
       places as RoutablePlace[],
       new Date(input.startTime),
       input.transportType as TransportType,
-      input.optimizationType as PolicyOptimizationType
+      input.optimizationType as PolicyOptimizationType,
+      input.originId
     );
   },
 

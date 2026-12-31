@@ -144,6 +144,7 @@ model Trip {
   deletedAt       DateTime?       @map("deleted_at")
   user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   places          Place[]
+  days            TripDay[]
   routes          Route[]
   travelEvents    TravelEvent[]
   creatorPosts    CreatorPost[]
@@ -155,25 +156,28 @@ model Trip {
 }
 
 model Place {
-  id              Int           @id @default(autoincrement())
-  tripId          Int           @map("trip_id")
-  name            String
-  googlePlaceId   String?       @map("google_place_id")
-  category        PlaceCategory
-  address         String?
-  isMapPin        Boolean       @default(false) @map("is_map_pin")
-  accessNote      String?       @map("access_note")
-  latitude        Float
-  longitude       Float
-  priority        PlacePriority @default(MEDIUM)
-  stayTimeMinutes Int           @default(60) @map("stay_time_minutes")
-  position        Int?
-  createdAt       DateTime      @default(now()) @map("created_at")
-  updatedAt       DateTime      @updatedAt @map("updated_at")
-  deletedAt       DateTime?     @map("deleted_at")
-  trip            Trip          @relation(fields: [tripId], references: [id], onDelete: Cascade)
-  routePlaces     RoutePlace[]
-  travelEvent     TravelEvent?
+  id                Int           @id @default(autoincrement())
+  tripId            Int           @map("trip_id")
+  name              String
+  googlePlaceId     String?       @map("google_place_id")
+  category          PlaceCategory
+  address           String?
+  isMapPin          Boolean       @default(false) @map("is_map_pin")
+  accessNote        String?       @map("access_note")
+  latitude          Float
+  longitude         Float
+  priority          PlacePriority @default(MEDIUM)
+  stayTimeMinutes   Int           @default(60) @map("stay_time_minutes")
+  visitDay          Int?          @map("visit_day")
+  reservationMinute Int?          @map("reservation_minute")
+  departures        TripDay[]
+  position          Int?
+  createdAt         DateTime      @default(now()) @map("created_at")
+  updatedAt         DateTime      @updatedAt @map("updated_at")
+  deletedAt         DateTime?     @map("deleted_at")
+  trip              Trip          @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  routePlaces       RoutePlace[]
+  travelEvent       TravelEvent?
 
   @@index([tripId, deletedAt])
   @@index([category])
@@ -221,6 +225,18 @@ model RoutePlace {
   @@unique([routeId, placeId])
   @@index([placeId])
   @@map("route_places")
+}
+
+model TripDay {
+  tripId      Int    @map("trip_id")
+  day         Int
+  startMinute Int    @map("start_minute")
+  originId    Int?   @map("origin_id")
+  trip        Trip   @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  origin      Place? @relation(fields: [originId], references: [id], onDelete: SetNull)
+
+  @@id([tripId, day])
+  @@map("trip_days")
 }
 
 model RegionVisit {

@@ -4,6 +4,7 @@ import {
   type MapPreference,
 } from '@prisma/client';
 import { prisma } from '../../lib/prisma.js';
+import { span } from './schedule.js';
 import { placeOrder } from '../places/place.repository.js';
 
 export const tripRepository = {
@@ -68,6 +69,9 @@ export const tripRepository = {
       ...(includePlaces
         ? {
             include: {
+              days: {
+                select: { day: true, startMinute: true, originId: true },
+              },
               places: {
                 where: { deletedAt: null },
                 orderBy: placeOrder,
@@ -80,9 +84,33 @@ export const tripRepository = {
 
   update(
     id: number,
-    data: { title?: string; region?: string; startDate?: Date; endDate?: Date; destinationType?: DestinationType; mapPreference?: MapPreference }
+    data: {
+      title?: string;
+      region?: string;
+      startDate?: Date;
+      endDate?: Date;
+      destinationType?: DestinationType;
+      mapPreference?: MapPreference;
+    }
   ) {
-    return prisma.trip.update({ where: { id }, data });
+    // Day numbers move with the start date. Shortening a trip never removes a place.
+    return prisma.$transaction(async (tx) => {
+      const updated = await tx.trip.update({
+        where: { id, deletedAt: null },
+        data,
+      });
+      if (data.startDate || data.endDate) {
+        const last = span(updated.startDate, updated.endDate);
+        await tx.place.updateMany({
+          where: { tripId: id, visitDay: { gt: last } },
+          data: { visitDay: null, reservationMinute: null },
+        });
+        await tx.tripDay.deleteMany({
+          where: { tripId: id, day: { gt: last } },
+        });
+      }
+      return updated;
+    });
   },
 
   softDelete(id: number, userId: number) {

@@ -16,6 +16,9 @@ export async function resolvePlaceData(place: Place, strict = false) {
     longitude: place.longitude,
     priority: place.priority,
     stayTimeMinutes: place.stayTimeMinutes,
+    ...(place.visitDay
+      ? { visitDay: place.visitDay, reservationMinute: place.reservationMinute }
+      : {}),
   };
   if (!place.googlePlaceId) return base;
   try {

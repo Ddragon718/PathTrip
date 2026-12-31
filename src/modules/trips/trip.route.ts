@@ -1,3 +1,4 @@
+import { scheduleSchema, saveSchedule } from './schedule.js';
 import { Router } from 'express';
 import { requireAuth } from '../../middlewares/auth.middleware.js';
 import { validate } from '../../middlewares/validate.middleware.js';
@@ -37,6 +38,15 @@ tripRouter.get(
   '/:tripId',
   validate(tripIdParamsSchema, 'params'),
   asyncHandler(tripController.detail)
+);
+tripRouter.put(
+  '/:tripId/schedule',
+  validate(tripIdParamsSchema, 'params'),
+  validate(scheduleSchema),
+  asyncHandler(async (req, res) => {
+    await saveSchedule(req.user!.id, Number(req.params.tripId), req.body);
+    res.status(204).send();
+  })
 );
 tripRouter.patch(
   '/:tripId',

@@ -117,7 +117,14 @@ export function resolveMapProvider(
   return trip.destinationType === 'INTERNATIONAL' ? 'GOOGLE' : 'KAKAO';
 }
 
+export interface DayPlan { day:number; startMinute:number; originId:number|null }
+export type ScheduleChange =
+ | ({ kind:'departure' } & DayPlan)
+ | {kind:'assign'; day:number|null; placeIds:number[]}
+ | {kind:'visit'; day:number|null; placeId:number; stayTimeMinutes:number; reservationMinute:number|null; priority:PlacePriority};
 export interface Place {
+  visitDay?: number | null;
+  reservationMinute?: number | null;
   id: number;
   isMapPin?: boolean;
   accessNote?: string | null;
@@ -134,6 +141,7 @@ export interface Place {
 }
 
 export interface TripDetail extends Trip {
+  days?: DayPlan[];
   hasCustomOrder?: boolean;
   places: Place[];
 }
@@ -321,6 +329,8 @@ export function discoveryPlaceInput(place: DiscoveryPlace): CreatePlaceInput {
 }
 
 export interface RecommendRouteInput {
+  placeIds?:number[];
+  originId?:number;
   startTime: string;
   transportType: TransportType;
   optimizationType: OptimizationType;
@@ -640,6 +650,8 @@ export const createPathTripClient = ({
         method: 'DELETE',
         ...(signal ? { signal } : {}),
       }),
+    setSchedule: (tripId:number, input:ScheduleChange) =>
+      request<void>(`/api/v1/trips/${tripId}/schedule`,{method:'PUT',body:JSON.stringify(input)}),
     listPlaces: (tripId: number) =>
       request<Place[]>(`/api/v1/trips/${tripId}/places`),
     createPlace: (tripId: number, input: CreatePlaceInput) =>

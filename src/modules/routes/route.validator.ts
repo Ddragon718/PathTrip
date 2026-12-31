@@ -31,6 +31,13 @@ export type TransitInput = z.infer<typeof transitSchema>;
 
 export const recommendRouteSchema = z
   .object({
+    placeIds: z
+      .array(databaseIdSchema)
+      .min(2)
+      .max(500)
+      .refine((a) => new Set(a).size === a.length)
+      .optional(),
+    originId: databaseIdSchema.optional(),
     startTime: z.string().datetime({ offset: true }),
     transportType: z.enum(['CAR', 'PUBLIC_TRANSIT', 'BICYCLE', 'WALK']),
     optimizationType: z.enum([
