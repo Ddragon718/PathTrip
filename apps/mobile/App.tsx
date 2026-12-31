@@ -91,6 +91,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { SpringButton } from './components/spring-button';
 import * as SecureStore from './lib/token-store';
+import { createOfflineTrips, type OfflineTrip } from './lib/offline-trips';
+import { OfflineTrips } from './components/offline-trips';
 import { Alert } from './lib/dialogs';
 import {
   useCallback,
@@ -120,14 +122,23 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 const API_BASE_URL =
   process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://localhost:3113';
 const TOKEN_KEY = 'pathtrip-access-token';
+const offline = createOfflineTrips(SecureStore, TOKEN_KEY);
 
 const api = createPathTripClient({
   baseUrl: API_BASE_URL,
   sessionStore: {
     client: 'mobile',
     read: () => SecureStore.getItemAsync(TOKEN_KEY),
-    write: (value) => SecureStore.setItemAsync(TOKEN_KEY, value),
-    clear: () => SecureStore.deleteItemAsync(TOKEN_KEY),
+    write: async (value) => {
+      await offline.clear();
+      await SecureStore.setItemAsync(TOKEN_KEY, value);
+    },
+    clear: async () => {
+      await Promise.all([
+        SecureStore.deleteItemAsync(TOKEN_KEY),
+        offline.clear(),
+      ]);
+    },
   },
 });
 
@@ -230,6 +241,9 @@ function AppContent({ preview = false }: { preview?: boolean }) {
     preview ? previewTrips() : []
   );
   const [selectedTrip, setSelectedTrip] = useState<TripDetail | null>(null);
+  const [recent, setRecent] = useState<OfflineTrip[]>([]);
+  const [offlineId, setOfflineId] = useState<number | null>(null);
+  const accountGeneration = useRef(0);
   const [isDemo, setIsDemo] = useState(preview);
   const trash = useTripTrash(api, user?.id, isDemo, trips, setTrips);
   const [loading, setLoading] = useState(false);
@@ -248,6 +262,9 @@ function AppContent({ preview = false }: { preview?: boolean }) {
   const [createdId, setCreatedId] = useState<number | null>(null);
 
   const resetAccount = useCallback(() => {
+    accountGeneration.current++;
+    setOfflineId(null);
+    setRecent([]);
     creating.current?.abort();
     creating.current = null;
     setCreatedId(null);
@@ -261,18 +278,49 @@ function AppContent({ preview = false }: { preview?: boolean }) {
     select('home');
     setScreen('auth');
   }, []);
-  const enter = useCallback((profile: User, items: Trip[]) => {
+  const enter = useCallback((profile: User, items: Trip[], partial = false) => {
+    void offline.bind(profile.id, items, partial);
+    setOfflineId(null);
+    setRecent([]);
+    setSelectedTrip(null);
     setUser(profile);
     setTrips(items);
     setScreen('home');
   }, []);
   const session = useAppSession(api, preview, enter, resetAccount);
+  const accountId = isDemo ? undefined : user?.id;
+  const detailId = selectedTrip?.id;
+  const onRoutesChange = useCallback(
+    (routes: import('@pathtrip/api-client').SavedRoute[]) => {
+      if (accountId && detailId)
+        void offline.routes(accountId, detailId, routes);
+    },
+    [accountId, detailId]
+  );
+  useEffect(() => {
+    if (accountId && selectedTrip)
+      void offline.remember(accountId, selectedTrip);
+  }, [accountId, selectedTrip]);
+  useEffect(() => {
+    if (session.phase !== 'retry' || isDemo) return;
+    let active = true;
+    void offline.recent(accountId).then((items) => {
+      if (active) setRecent(items);
+    });
+    return () => {
+      active = false;
+    };
+  }, [session.phase, accountId, isDemo]);
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') session.resume();
+      if (
+        state === 'active' &&
+        (offlineId === null || session.phase === 'ready')
+      )
+        session.resume();
     });
     return () => subscription.remove();
-  }, [session.resume]);
+  }, [session.resume, session.phase, offlineId]);
 
   const showDemo = () => {
     successTap();
@@ -285,6 +333,7 @@ function AppContent({ preview = false }: { preview?: boolean }) {
 
   const openTrip = async (trip: Trip) => {
     if (opening.current) return;
+    const generation = accountGeneration.current;
     opening.current = true;
     lightTap();
     setLoading(true);
@@ -296,10 +345,19 @@ function AppContent({ preview = false }: { preview?: boolean }) {
               (trip as TripDetail).places ?? (trip.id === 1 ? demoPlaces : []),
           }
         : await api.getTrip(trip.id);
+      if (generation !== accountGeneration.current) return;
       setSelectedTrip(detail);
       setScreen('trip');
     } catch (error) {
+      if (generation !== accountGeneration.current) return;
       if (canRetryRead(error)) {
+        const saved = accountId ? await offline.recent(accountId) : [];
+        if (generation !== accountGeneration.current) return;
+        if (saved.some((item) => item.id === trip.id)) {
+          setRecent(saved);
+          setOfflineId(trip.id);
+          return;
+        }
         Alert.alert(trip.title + ' 여행을 열 수 없어요', apiErrorText(error), [
           { text: '닫기', style: 'cancel' },
           { text: '다시 시도', onPress: () => void openTrip(trip) },
@@ -311,6 +369,12 @@ function AppContent({ preview = false }: { preview?: boolean }) {
           error.code === 'UNAUTHORIZED'
         )
       ) {
+        if (
+          accountId &&
+          error instanceof ApiError &&
+          [403, 404].includes(error.status)
+        )
+          void offline.remove(accountId, trip.id);
         Alert.alert('여행을 열지 못했어요', apiErrorText(error));
       }
     } finally {
@@ -337,6 +401,18 @@ function AppContent({ preview = false }: { preview?: boolean }) {
 
   if (session.phase === 'checking' || (loading && !user))
     return <LoadingScreen />;
+  if (offlineId !== null && recent.length)
+    return (
+      <OfflineTrips
+        trips={recent}
+        initialId={offlineId}
+        onClose={() => setOfflineId(null)}
+        onRetry={() => {
+          setOfflineId(null);
+          session.check();
+        }}
+      />
+    );
   if (session.phase === 'retry')
     return (
       <SafeAreaView style={styles.loadingScreen}>
@@ -344,7 +420,11 @@ function AppContent({ preview = false }: { preview?: boolean }) {
         <View style={{ padding: 24, width: '100%' }}>
           <EmptyState
             icon="↻"
-            title={session.tripsFailed ? '여행 목록을 불러오지 못했어요' : restoreTitle}
+            title={
+              session.tripsFailed
+                ? '여행 목록을 불러오지 못했어요'
+                : restoreTitle
+            }
             text={
               session.tripsFailed
                 ? '로그인은 확인했어요. 연결을 확인하고 목록을 다시 불러오세요.'
@@ -353,6 +433,17 @@ function AppContent({ preview = false }: { preview?: boolean }) {
             action="다시 시도"
             onPress={session.check}
           />
+          {!!recent.length && (
+            <Pressable
+              accessibilityRole="button"
+              style={styles.smallButton}
+              onPress={() => setOfflineId(0)}
+            >
+              <Text style={styles.turnLabel}>
+                오프라인 일정 {recent.length}개 보기
+              </Text>
+            </Pressable>
+          )}
         </View>
         <Pressable
           accessibilityRole="button"
@@ -401,6 +492,7 @@ function AppContent({ preview = false }: { preview?: boolean }) {
       />
     ) : screen === 'trip' && selectedTrip ? (
       <TripScreen
+        onRoutesChange={onRoutesChange}
         trip={selectedTrip}
         isDemo={isDemo}
         onBack={() => setScreen('home')}
@@ -418,34 +510,57 @@ function AppContent({ preview = false }: { preview?: boolean }) {
     ) : null;
 
   const home = (
-    <HomeScreen
-      key={user?.id}
-      createdId={createdId}
-      user={user}
-      api={creatorApi}
-      tab={tab}
-      select={select}
-      visible={screen === 'home'}
-      trips={trips}
-      isDemo={isDemo}
-      loading={loading}
-      message={message}
-      onDismissMessage={() => setMessage(null)}
-      onOpenTrip={openTrip}
-      trash={trash}
-      onRemoved={(id, notice) => {
-        trash.removed(id);
-        setSelectedTrip((trip) => (trip?.id === id ? null : trip));
-        setMessage(notice);
-        successTap();
-      }}
-      onCreator={(discover = false, id) => {
-        setAuthor(id);
-        setExplore(discover);
-        setScreen('creator');
-      }}
-      onCreate={() => setShowCreate(true)}
-    />
+    <>
+      {session.partial && screen === 'home' && tab === 'trips' && (
+        <SafeAreaView
+          edges={['top']}
+          style={{ backgroundColor: colors.subtle }}
+        >
+          <Pressable
+            accessibilityRole="button"
+            onPress={session.retryPartial}
+            style={{
+              minHeight: 44,
+              justifyContent: 'center',
+              alignItems: 'center',
+            }}
+          >
+            <Text style={textStyle.label}>
+              일부 여행만 불러왔어요 · 다시 불러오기
+            </Text>
+          </Pressable>
+        </SafeAreaView>
+      )}
+      <HomeScreen
+        key={user?.id}
+        createdId={createdId}
+        user={user}
+        api={creatorApi}
+        tab={tab}
+        select={select}
+        visible={screen === 'home'}
+        trips={trips}
+        isDemo={isDemo}
+        loading={loading}
+        message={message}
+        onDismissMessage={() => setMessage(null)}
+        onOpenTrip={openTrip}
+        trash={trash}
+        onRemoved={(id, notice) => {
+          if (accountId) void offline.remove(accountId, id);
+          trash.removed(id);
+          setSelectedTrip((trip) => (trip?.id === id ? null : trip));
+          setMessage(notice);
+          successTap();
+        }}
+        onCreator={(discover = false, id) => {
+          setAuthor(id);
+          setExplore(discover);
+          setScreen('creator');
+        }}
+        onCreate={() => setShowCreate(true)}
+      />
+    </>
   );
 
   const create = (
@@ -463,8 +578,16 @@ function AppContent({ preview = false }: { preview?: boolean }) {
             ? { tripId: Date.now() }
             : await api.createTrip(input, requestId, controller.signal);
           if (creating.current !== controller) return;
-          const next: TripDetail = { id: tripId, ...input, placeCount: 0, places: [] };
-          setTrips((current) => [next, ...current.filter((t) => t.id !== tripId)]);
+          const next: TripDetail = {
+            id: tripId,
+            ...input,
+            placeCount: 0,
+            places: [],
+          };
+          setTrips((current) => [
+            next,
+            ...current.filter((t) => t.id !== tripId),
+          ]);
           setSelectedTrip(next);
           setCreatedId(tripId);
           successTap();
@@ -473,7 +596,11 @@ function AppContent({ preview = false }: { preview?: boolean }) {
           setScreen('trip');
         } catch (error) {
           if (creating.current !== controller) return;
-          if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
+          if (
+            error instanceof ApiError &&
+            error.status >= 400 &&
+            error.status < 500
+          ) {
             Alert.alert('여행을 만들지 못했어요', apiErrorText(error));
           } else {
             Alert.alert(

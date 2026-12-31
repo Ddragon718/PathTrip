@@ -34,6 +34,7 @@ function mount(t, overrides = {}, preview = false) {
       ];
     },
     useCallback: (fn) => fn,
+    useRef: (current) => react.useState({ current })[0],
     useEffect(fn) {
       effect = fn;
     },
@@ -184,4 +185,92 @@ test('미리보기는 저장한 계정을 불러오지 않고 로그인 후에�
   app.attempt();
   await setImmediate();
   assert.equal(app.ready.mock.callCount(), 1);
+});
+
+test('둘째 페이지 실패 시 첫 페이지를 열고, 재시도는 새 목록이 완성되면 교체한다', async (t) => {
+  let attempt = 0;
+  const app = mount(t, {
+    me: async () => ({ id: 11 }),
+    listTrips: async (page) => {
+      if (page === 1) attempt++;
+      if (page === 2 && attempt < 3) throw new Error('offline');
+      return {
+        items: [{ id: page, title: '조회' + attempt }],
+        meta: { totalPages: 2 },
+      };
+    },
+  });
+  await setImmediate();
+  assert.equal(app.render().phase, 'ready');
+  assert.equal(app.render().partial, true);
+  const [profile, first, partial] = app.ready.mock.calls[0].arguments;
+  assert.equal(profile.id, 11);
+  assert.equal(partial, true);
+  assert.equal(first[0].title, '조회1');
+  app.render().retryPartial();
+  app.attempt();
+  await setImmediate();
+  assert.equal(app.render().partial, true);
+  assert.equal(app.ready.mock.callCount(), 1);
+  app.render().retryPartial();
+  app.attempt();
+  await setImmediate();
+  assert.equal(app.render().partial, false);
+  assert.equal(app.ready.mock.callCount(), 2);
+  assert.deepEqual(
+    Array.from(app.ready.mock.calls[1].arguments[1], (t) => t.title),
+    ['조회3', '조회3']
+  );
+});
+
+test('둘째 페이지 시간 초과 뒤 늦은 응답은 현재 목록을 덮지 않는다', async (t) => {
+  const later = Promise.withResolvers();
+  const app = mount(t, {
+    listTrips: async (page) =>
+      page === 1
+        ? { items: [{ id: 1 }], meta: { totalPages: 2 } }
+        : later.promise,
+  });
+  await setImmediate();
+  app.timeout();
+  assert.equal(app.render().partial, true);
+  assert.equal(app.ready.mock.calls[0].arguments[1].length, 1);
+  later.resolve({ items: [{ id: 2 }], meta: { totalPages: 2 } });
+  await setImmediate();
+  assert.equal(app.ready.mock.callCount(), 1);
+  app.expire();
+  assert.equal(app.render().partial, false);
+  assert.equal(app.expired.mock.callCount(), 1);
+});
+
+test('두 번째 페이지가 401이면 받은 여행도 보여 주지 않는다', async (t) => {
+  const app = mount(t, {
+    listTrips: async (page) => {
+      if (page === 2)
+        throw Object.assign(new Error('expired'), { status: 401 });
+      return { items: [{ id: 1 }], meta: { totalPages: 2 } };
+    },
+  });
+  await setImmediate();
+  assert.equal(app.ready.mock.callCount(), 0);
+  assert.equal(app.render().partial, false);
+  assert.equal(app.expired.mock.callCount(), 1);
+});
+
+test('목록 로딩 중 로그아웃하면 실패한 페이지와 타이머 모두 이전 계정을 표시하지 않는다', async (t) => {
+  const later = Promise.withResolvers();
+  const app = mount(t, {
+    listTrips: async (page) =>
+      page === 1
+        ? { items: [{ id: 1 }], meta: { totalPages: 2 } }
+        : later.promise,
+  });
+  await setImmediate();
+  await app.render().logout();
+  app.timeout();
+  later.reject(new Error('offline'));
+  await setImmediate();
+  assert.equal(app.ready.mock.callCount(), 0);
+  assert.equal(app.render().partial, false);
+  assert.equal(app.render().phase, 'ready');
 });

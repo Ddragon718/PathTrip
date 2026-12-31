@@ -325,8 +325,16 @@ export function PathTripApp() {
           <span className="loader" />
         ) : (
           <section className="session-retry">
-            <h1>{restoreTitle}</h1>
-            <p role="status">{restoreHint}</p>
+            <h1>
+              {session.tripsFailed
+                ? '여행 목록을 불러오지 못했어요'
+                : restoreTitle}
+            </h1>
+            <p role="status">
+              {session.tripsFailed
+                ? '로그인은 확인했어요. 연결을 확인하고 목록을 다시 불러오세요.'
+                : restoreHint}
+            </p>
             <button className="button button-primary" onClick={session.check}>
               다시 시도
             </button>
@@ -413,6 +421,7 @@ export function PathTripApp() {
             isDemo={isDemo}
             isBusy={isBusy}
             notice={notice}
+            reloadPartial={session.partial ? session.retryPartial : undefined}
             onRetry={retryTrip ? () => void openTrip(retryTrip) : undefined}
             onDismissNotice={() => {
               setNotice(null);
@@ -903,6 +912,7 @@ function Dashboard({
   isDemo,
   isBusy,
   notice,
+  reloadPartial,
   onDismissNotice,
   onRetry,
   onOpenTrip,
@@ -917,6 +927,7 @@ function Dashboard({
   isDemo: boolean;
   isBusy: boolean;
   notice: string | null;
+  reloadPartial: (() => void) | undefined;
   onDismissNotice: () => void;
   onRetry?: () => void;
   onOpenTrip: (trip: Trip) => void;
@@ -952,6 +963,20 @@ function Dashboard({
         )}
       </AppHeader>
       <section className="dashboard page-shell">
+        {reloadPartial && (
+          <div className="notice" role="status">
+            <span>
+              일부 여행만 불러왔어요. 연결을 확인한 뒤 다시 시도해 주세요.
+            </span>
+            <button
+              className="retry-trip"
+              disabled={isBusy || manager.pending || trash.phase !== 'closed'}
+              onClick={reloadPartial}
+            >
+              전체 다시 불러오기
+            </button>
+          </div>
+        )}
         {notice && (
           <Notice text={notice} onClose={onDismissNotice} onRetry={onRetry} />
         )}

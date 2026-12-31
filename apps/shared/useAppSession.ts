@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PathTripClient, Trip, User } from '@pathtrip/api-client';
 
 export const restoreTitle = '로그인을 확인할 수 없어요';
@@ -10,13 +10,14 @@ export const offlineLogoutHint =
 // Home must include every trip, even when the first page is full of past ones.
 export async function loadHomeTrips(
   api: Pick<PathTripClient, 'listTrips'>,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  trips = new Map<number, Trip>()
 ): Promise<Trip[]> {
-  const trips = new Map<number, Trip>();
   for (let page = 1; ; page++) {
     const { items, meta } = await api.listTrips(page, 100, signal);
+    if (signal?.aborted) break;
     for (const trip of items) trips.set(trip.id, trip);
-    if (page >= meta.totalPages || !items.length || signal?.aborted) break;
+    if (page >= meta.totalPages || !items.length) break;
   }
   return Array.from(trips.values());
 }
@@ -24,7 +25,7 @@ export async function loadHomeTrips(
 export function useAppSession(
   api: PathTripClient,
   preview: boolean,
-  onReady: (user: User, trips: Trip[]) => void,
+  onReady: (user: User, trips: Trip[], partial: boolean) => void,
   onExpired: () => void
 ) {
   const [phase, setPhase] = useState<'checking' | 'retry' | 'ready'>(
@@ -32,7 +33,11 @@ export function useAppSession(
   );
   const [attempt, setAttempt] = useState(0);
   const [tripsFailed, setTripsFailed] = useState(false);
+  const [partial, setPartial] = useState(false);
+  const partialOwner = useRef<User | null>(null);
+  const current = useRef<AbortController | null>(null);
   const check = useCallback(() => {
+    current.current?.abort();
     setPhase('checking');
     setAttempt((n) => n + 1);
   }, []);
@@ -40,36 +45,63 @@ export function useAppSession(
   useEffect(() => {
     if (preview && !attempt) return;
     const controller = new AbortController();
+    current.current = controller;
     const { signal } = controller;
-    let profileLoaded = false;
+    const pages = new Map<number, Trip>();
+    let profile: User | null = null;
+    const expire = () => {
+      if (current.current !== controller) return;
+      current.current = null;
+      controller.abort();
+      partialOwner.current = null;
+      setPartial(false);
+      setPhase('ready');
+      onExpired();
+    };
     const retry = () => {
       if (signal.aborted) return;
       controller.abort();
-      setTripsFailed(profileLoaded);
+      // A retry must not replay a stale prefix over an edited or deleted trip.
+      // Wait for a complete fresh list before replacing an existing partial one.
+      if (
+        partialOwner.current &&
+        (!profile || profile.id === partialOwner.current.id)
+      ) {
+        setPhase('ready');
+        return;
+      }
+      if (profile && pages.size) {
+        partialOwner.current = profile;
+        setPartial(true);
+        onReady(profile, Array.from(pages.values()), true);
+        setPhase('ready');
+        return;
+      }
+      setTripsFailed(!!profile);
       setPhase('retry');
     };
-    const unsubscribe = api.onSessionExpired(() => {
-      controller.abort();
-      setPhase('ready');
-      onExpired();
-    });
+    const unsubscribe = api.onSessionExpired(expire);
     const timeout = setTimeout(retry, 20000);
     async function restore() {
       try {
         const saved = await api.restoreSession();
         if (signal.aborted) return;
         if (saved) {
-          const user = await api.me(signal);
+          profile = await api.me(signal);
           if (signal.aborted) return;
-          profileLoaded = true;
-          const trips = await loadHomeTrips(api, signal);
+          const trips = await loadHomeTrips(api, signal, pages);
           if (signal.aborted) return;
-          onReady(user, trips);
+          onReady(profile, trips, false);
+        } else if (partialOwner.current) {
+          expire();
+          return;
         }
+        partialOwner.current = null;
+        setPartial(false);
         setPhase('ready');
-      } catch {
-        // Only the session manager can confirm expiry. Connectivity problems are retryable.
-        retry();
+      } catch (error) {
+        if ((error as { status?: number } | null)?.status === 401) expire();
+        else retry();
       } finally {
         clearTimeout(timeout);
       }
@@ -77,6 +109,7 @@ export function useAppSession(
     void restore();
     return () => {
       unsubscribe();
+      if (current.current === controller) current.current = null;
       clearTimeout(timeout);
       controller.abort();
     };
@@ -90,8 +123,20 @@ export function useAppSession(
       });
   }, [phase, check, preview, api]);
   function logout() {
+    current.current?.abort();
+    current.current = null;
+    partialOwner.current = null;
+    setPartial(false);
     setPhase('ready');
     return api.logout();
   }
-  return { phase, check, resume, logout, tripsFailed };
+  return {
+    phase,
+    check,
+    resume,
+    logout,
+    tripsFailed,
+    partial,
+    retryPartial: check,
+  };
 }
