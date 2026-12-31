@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import sharp from 'sharp';
 import ts from 'typescript';
 
 function load(path, imports = {}) {
@@ -66,6 +67,44 @@ test('입력란과 장소 분류 및 담기 버튼의 최소 터치 높이를 �
     assert.ok(control.minHeight >= 44);
   assert.notEqual(s.chip.backgroundColor, s.filled.backgroundColor);
   assert.notEqual(s.selected.borderBottomColor, s.tab.borderBottomColor);
+});
+
+test('Expo와 iOS의 앱 아이콘과 시작 로고는 같은 흰 바탕과 차콜 경로를 사용한다', async () => {
+  const { expo } = JSON.parse(readFileSync('apps/mobile/app.json', 'utf8'));
+  const root = 'apps/mobile/ios/PathTrip/Images.xcassets/';
+  const master = sharp('apps/mobile/' + expo.icon);
+  assert.equal((await master.metadata()).hasAlpha, false);
+  const { channels } = await master.stats();
+  const rgb = (key) =>
+    '#' +
+    Buffer.from(channels.map((c) => c[key]))
+      .toString('hex')
+      .toUpperCase();
+  assert.equal(rgb('min'), colors.ink);
+  assert.equal(rgb('max'), colors.paper);
+  const reference = await master.resize(160, 160).raw().toBuffer();
+  for (const set of ['AppIcon.appiconset', 'SplashScreenLogo.imageset']) {
+    const folder = root + set + '/';
+    const { images } = JSON.parse(
+      readFileSync(folder + 'Contents.json', 'utf8')
+    );
+    assert.equal(images.length, set === 'AppIcon.appiconset' ? 1 : 3);
+    for (const { filename, scale } of images) {
+      const asset = sharp(folder + filename);
+      const { width, height, hasAlpha } = await asset.metadata();
+      const size = scale ? 160 * parseInt(scale, 10) : 1024;
+      assert.equal(width, size);
+      assert.equal(height, size);
+      if (!scale) assert.equal(hasAlpha, false);
+      const pixels = await asset.flatten().resize(160, 160).raw().toBuffer();
+      // Allow small antialiasing differences between native sizes.
+      const delta = pixels.reduce(
+        (sum, v, i) => sum + Math.abs(v - reference[i]),
+        0
+      );
+      assert.ok(delta / pixels.length < 1, filename);
+    }
+  }
 });
 
 test('앱 시작 배경은 Expo와 iOS에서 첫 화면의 흰 바탕과 일치한다', () => {
