@@ -1,5 +1,5 @@
 import type { TripDetail } from '@pathtrip/api-client';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View, VirtualizedList } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { dayDate, daysIn, departure, hhmm } from '../../shared/itinerary';
@@ -20,23 +20,23 @@ export function ItineraryDays({
   onEdit: (edit: ItineraryEdit) => void;
 }) {
   const count = daysIn(trip);
+  const [width, setWidth] = useState(0);
   const pending = trip.places.filter((p) => !p.visitDay);
   const list = useRef<VirtualizedList<number>>(null);
   const plan = departure(trip, day);
   const origin = trip.places.find((p) => p.id === plan.originId);
   useEffect(() => {
-    if (count > 1)
-      list.current?.scrollToIndex({
-        index: day + 1,
-        animated: false,
-        viewPosition: 0.5,
-      });
-  }, [day, count]);
+    if (count > 1 && width > 0) {
+      const offset = Math.max(0, (day + 1) * 100 + 60 - width / 2);
+      list.current?.scrollToOffset({ offset, animated: false });
+    }
+  }, [day, count, width]);
   return (
     <View>
       {count > 1 && (
         <VirtualizedList<number>
           ref={list}
+          onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
           horizontal
           showsHorizontalScrollIndicator={false}
           style={{ flexGrow: 0 }}
@@ -58,6 +58,7 @@ export function ItineraryDays({
               <Pressable
                 style={s.date}
                 hitSlop={0}
+                accessibilityLabel={label}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: n === day }}
                 onPress={() => onDay(n)}
@@ -91,6 +92,7 @@ export function ItineraryDays({
       {day <= 0 && pending.length > 0 && (
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel={'미정 ' + pending.length + '곳 날짜 함께 정하기'}
           style={s.row}
           onPress={() =>
             onEdit({ kind: 'assign', placeIds: pending.map((p) => p.id) })
