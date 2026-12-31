@@ -17,7 +17,10 @@ export const tripIdParamsSchema = z.object({
 
 export const createTripSchema = z
   .object({
-    createRequestId: z.string().regex(/^[a-zA-Z0-9_-]{16,64}$/).optional(),
+    createRequestId: z
+      .string()
+      .regex(/^[a-zA-Z0-9_-]{16,64}$/)
+      .optional(),
     title: z.string().trim().min(1).max(100),
     region: z.string().trim().min(1).max(100),
     destinationType: z.enum(['DOMESTIC', 'INTERNATIONAL']).default('DOMESTIC'),

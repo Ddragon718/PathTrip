@@ -234,7 +234,8 @@ export function startGuidance(
     if (!path && target.transportType === 'WALK' && target.destination) {
       const lastStop = destinationStatus(fix, target.destination);
       if (lastStop.near) {
-        const message = '현재 위치가 목적지와 가까워요. 실제 출입구를 확인하세요.';
+        const message =
+          '현재 위치가 목적지와 가까워요. 실제 출입구를 확인하세요.';
         publish({ position, lastStop, message });
         announce('near', message);
         stopWatching();

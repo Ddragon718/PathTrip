@@ -473,16 +473,19 @@ test('위치 약화와 앱 종료 시 궤적을 저장하거나 경로 선택을
 });
 
 test('도보 재개 시 이미 실제 핀에 있다면 먼 도로로 되돌리는 경로를 요청하지 않는다', async (t) => {
-  const s = session(assert.fail, 'WALK', {latitude:37.002, longitude:126.002});
+  const s = session(assert.fail, 'WALK', {
+    latitude: 37.002,
+    longitude: 126.002,
+  });
   t.after(() => s.controller.close());
-  s.emit({...fix(126.002,37.002),accuracy:90});
-  assert.equal(s.states.at(-1).lastStop,undefined);
-  s.emit(fix(126.002,37.002));
+  s.emit({ ...fix(126.002, 37.002), accuracy: 90 });
+  assert.equal(s.states.at(-1).lastStop, undefined);
+  s.emit(fix(126.002, 37.002));
   await flush();
-  assert.equal(s.calls.length,0);
-  assert.equal(s.removed(),1);
-  assert.equal(s.states.at(-1).lastStop.near,true);
-  assert.match(s.spoken.at(-1),/출입구/);
+  assert.equal(s.calls.length, 0);
+  assert.equal(s.removed(), 1);
+  assert.equal(s.states.at(-1).lastStop.near, true);
+  assert.match(s.spoken.at(-1), /출입구/);
 });
 
 test('일시정지와 복귀 시 목적지, 이동 수단, 음소거를 유지하고 사용자가 이어서 안내를 눌러야 GPS를 재시작한다', async () => {
