@@ -69,19 +69,23 @@ test('입력란과 장소 분류 및 담기 버튼의 최소 터치 높이를 �
   assert.notEqual(s.selected.borderBottomColor, s.tab.borderBottomColor);
 });
 
-test('Expo와 iOS의 앱 아이콘과 시작 로고는 같은 흰 바탕과 차콜 경로를 사용한다', async () => {
+test('Expo와 iOS의 앱 아이콘과 시작 로고는 같은 흰 바탕과 순검정 경로를 사용한다', async () => {
   const { expo } = JSON.parse(readFileSync('apps/mobile/app.json', 'utf8'));
   const root = 'apps/mobile/ios/PathTrip/Images.xcassets/';
   const master = sharp('apps/mobile/' + expo.icon);
   assert.equal((await master.metadata()).hasAlpha, false);
-  const { channels } = await master.stats();
-  const rgb = (key) =>
-    '#' +
-    Buffer.from(channels.map((c) => c[key]))
-      .toString('hex')
-      .toUpperCase();
-  assert.equal(rgb('min'), colors.ink);
-  assert.equal(rgb('max'), colors.paper);
+  async function checkPalette(image) {
+    const rgb = await image.clone().flatten().raw().toBuffer();
+    // 안티앨리어싱으로 생기는 회색은 허용하고 유색 픽셀은 걸러낸다.
+    for (let i = 0; i < rgb.length; i += 3) {
+      if (rgb[i] !== rgb[i + 1] || rgb[i] !== rgb[i + 2]) {
+        assert.fail(`아이콘에 유색 픽셀이 있습니다 (위치 ${i / 3}).`);
+      }
+    }
+    assert.ok(rgb.includes(0));
+    assert.ok(rgb.includes(255));
+  }
+  await checkPalette(master);
   const reference = await master.resize(160, 160).raw().toBuffer();
   for (const set of ['AppIcon.appiconset', 'SplashScreenLogo.imageset']) {
     const folder = root + set + '/';
@@ -96,6 +100,7 @@ test('Expo와 iOS의 앱 아이콘과 시작 로고는 같은 흰 바탕과 차�
       assert.equal(width, size);
       assert.equal(height, size);
       if (!scale) assert.equal(hasAlpha, false);
+      await checkPalette(asset);
       const pixels = await asset.flatten().resize(160, 160).raw().toBuffer();
       // Allow small antialiasing differences between native sizes.
       const delta = pixels.reduce(
