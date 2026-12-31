@@ -1,10 +1,15 @@
-import type { Prisma, DestinationType, MapPreference } from '@prisma/client';
+import {
+  Prisma,
+  type DestinationType,
+  type MapPreference,
+} from '@prisma/client';
 import { prisma } from '../../lib/prisma.js';
 import { placeOrder } from '../places/place.repository.js';
 
 export const tripRepository = {
-  create(data: {
+  async create(data: {
     userId: number;
+    createRequestId?: string;
     title: string;
     region: string;
     destinationType: DestinationType;
@@ -12,7 +17,22 @@ export const tripRepository = {
     startDate: Date;
     endDate: Date;
   }) {
-    return prisma.trip.create({ data });
+    try {
+      return await prisma.trip.create({ data });
+    } catch (error) {
+      const { userId, createRequestId } = data;
+      if (
+        createRequestId &&
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        const existing = await prisma.trip.findUnique({
+          where: { userId_createRequestId: { userId, createRequestId } },
+        });
+        if (existing) return existing;
+      }
+      throw error;
+    }
   },
 
   async findManyByUser(

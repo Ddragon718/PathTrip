@@ -619,10 +619,15 @@ export const createPathTripClient = ({
         method: 'POST',
         ...(signal ? { signal } : {}),
       }),
-    createTrip: (input: CreateTripInput) =>
+    createTrip: (
+      input: CreateTripInput,
+      createRequestId?: string,
+      signal?: AbortSignal
+    ) =>
       request<{ tripId: number }>('/api/v1/trips', {
         method: 'POST',
-        body: JSON.stringify(input),
+        body: JSON.stringify({ ...input, createRequestId }),
+        ...(signal ? { signal } : {}),
       }),
     getTrip: (tripId: number) => request<TripDetail>(`/api/v1/trips/${tripId}`),
     updateTrip: (tripId: number, input: Partial<CreateTripInput>) =>

@@ -49,6 +49,7 @@ import { TripDrawer } from './trip-drawer';
 import { SpringButton as Button } from './spring-button';
 
 type Props = {
+  visible: boolean;
   trips: Trip[];
   nickname: string;
   badge: string;
@@ -65,6 +66,7 @@ type Props = {
 };
 
 export function HomeHub({
+  visible,
   trips,
   nickname,
   badge,
@@ -272,6 +274,7 @@ export function HomeHub({
           </Button>
         </View>
         <TripDrawer
+          visible={visible}
           travel={fixed || managing ? 0 : travel}
           expanded={expanded}
           onExpand={expand}

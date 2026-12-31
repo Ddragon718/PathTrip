@@ -34,7 +34,6 @@ import { TravelBack } from './components/MyPage';
 import { archiveTitle, archiveDescription } from '../shared/travelArchive';
 import {
   useAppSession,
-  loadHomeTrips,
   restoreTitle,
   restoreHint,
   offlineLogoutHint,
@@ -55,6 +54,7 @@ import {
   type DiscoverProps,
 } from './components/discover';
 import { HomeHub } from './components/home-hub';
+import { createTripKey } from './lib/create-trip-key';
 import { TripTrashScreen } from './components/trip-trash-screen';
 import { useTripTrash } from '../shared/use-trip-trash';
 import { CreatorScreen } from './components/creator-screen';
@@ -224,11 +224,13 @@ function AppContent({ preview = false }: { preview?: boolean }) {
     [isDemo, user, trips]
   );
   const opening = useRef(false);
-  const loadTrips = useCallback(async () => {
-    setTrips(await loadHomeTrips(api));
-  }, []);
+  const creating = useRef<AbortController | null>(null);
+  const [createdId, setCreatedId] = useState<number | null>(null);
 
   const resetAccount = useCallback(() => {
+    creating.current?.abort();
+    creating.current = null;
+    setCreatedId(null);
     setShowCreate(false);
     setUser(null);
     setTrips([]);
@@ -398,6 +400,7 @@ function AppContent({ preview = false }: { preview?: boolean }) {
   const home = (
     <HomeScreen
       key={user?.id}
+      createdId={createdId}
       user={user}
       api={creatorApi}
       tab={tab}
@@ -429,26 +432,41 @@ function AppContent({ preview = false }: { preview?: boolean }) {
     <CreateTripModal
       visible={showCreate}
       onClose={() => setShowCreate(false)}
-      onSubmit={async (input) => {
+      onSubmit={async (input, requestId) => {
+        if (creating.current) return;
+        const controller = new AbortController();
+        creating.current = controller;
+        const timer = setTimeout(() => controller.abort(), 15000);
         setLoading(true);
         try {
-          if (isDemo) {
-            setTrips((current) => [
-              { id: Date.now(), ...input, placeCount: 0 },
-              ...current,
-            ]);
-          } else {
-            await api.createTrip(input);
-            await loadTrips();
-          }
+          const { tripId } = isDemo
+            ? { tripId: Date.now() }
+            : await api.createTrip(input, requestId, controller.signal);
+          if (creating.current !== controller) return;
+          const next: TripDetail = { id: tripId, ...input, placeCount: 0, places: [] };
+          setTrips((current) => [next, ...current.filter((t) => t.id !== tripId)]);
+          setSelectedTrip(next);
+          setCreatedId(tripId);
           successTap();
           setShowCreate(false);
           select('trips');
-          setScreen('home');
+          setScreen('trip');
         } catch (error) {
-          Alert.alert('여행을 만들지 못했어요', apiErrorText(error));
+          if (creating.current !== controller) return;
+          if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
+            Alert.alert('여행을 만들지 못했어요', apiErrorText(error));
+          } else {
+            Alert.alert(
+              '저장 결과를 확인하지 못했어요',
+              '연결을 확인하고 이 창에서 그대로 다시 시도해 주세요. 같은 여행은 한 번만 저장돼요.'
+            );
+          }
         } finally {
-          setLoading(false);
+          clearTimeout(timer);
+          if (creating.current === controller) {
+            creating.current = null;
+            setLoading(false);
+          }
         }
       }}
     />
@@ -753,6 +771,7 @@ function AuthScreen({
 
 function HomeScreen({
   api: feedApi,
+  createdId,
   tab,
   select,
   visible,
@@ -769,6 +788,7 @@ function HomeScreen({
   onCreate,
 }: {
   user: User | null;
+  createdId: number | null;
   trips: Trip[];
   isDemo: boolean;
   loading: boolean;
@@ -804,6 +824,8 @@ function HomeScreen({
       />
       {tab === 'trips' && (
         <HomeHub
+          key={createdId}
+          visible={visible}
           onDiscover={() => select('home')}
           onSaved={() => select('saved')}
           trips={trips}
@@ -1590,7 +1612,7 @@ function CreateTripModal({
 }: {
   visible: boolean;
   onClose: () => void;
-  onSubmit: (input: CreateTripInput) => Promise<void>;
+  onSubmit: (input: CreateTripInput, requestId: string) => Promise<void>;
 }) {
   const initialStart = useMemo(() => {
     const date = new Date();
@@ -1607,9 +1629,11 @@ function CreateTripModal({
   const [startDate, setStartDate] = useState(initialStart);
   const [endDate, setEndDate] = useState(initialEnd);
   const [busy, setBusy] = useState(false);
+  const request = useRef(createTripKey());
 
   useEffect(() => {
     if (visible) return;
+    request.current = createTripKey();
     const nextStart = new Date();
     nextStart.setDate(nextStart.getDate() + 1);
     const nextEnd = new Date();
@@ -1662,16 +1686,21 @@ function CreateTripModal({
         label={busy ? '만드는 중…' : '여행 만들기'}
         disabled={busy || !title.trim() || !region.trim()}
         onPress={async () => {
+          if (busy) return;
           setBusy(true);
-          await onSubmit({
+          const input: CreateTripInput = {
             title: title.trim(),
             region: region.trim(),
             startDate: toDateInput(startDate),
             endDate: toDateInput(endDate),
             destinationType: 'DOMESTIC',
             mapPreference: 'KAKAO',
-          });
-          setBusy(false);
+          };
+          try {
+            await onSubmit(input, request.current(input));
+          } finally {
+            setBusy(false);
+          }
         }}
       />
     </Sheet>

@@ -51,6 +51,7 @@ export const tripService = {
     }
     const trip = await tripRepository.create({
       userId,
+      ...(input.createRequestId && { createRequestId: input.createRequestId }),
       title: input.title,
       region: input.region,
       destinationType: input.destinationType,
@@ -58,6 +59,22 @@ export const tripService = {
       startDate: toDate(input.startDate),
       endDate: toDate(input.endDate),
     });
+    if (
+      input.createRequestId &&
+      (trip.deletedAt ||
+        trip.title !== input.title ||
+        trip.region !== input.region ||
+        trip.destinationType !== input.destinationType ||
+        trip.mapPreference !== input.mapPreference ||
+        toDateString(trip.startDate) !== input.startDate ||
+        toDateString(trip.endDate) !== input.endDate)
+    ) {
+      throw new AppError(
+        409,
+        ERROR_CODE.INVALID_INPUT,
+        '이미 처리된 여행이 변경됐어요. 여행 목록을 확인해 주세요.'
+      );
+    }
     return { tripId: trip.id };
   },
 

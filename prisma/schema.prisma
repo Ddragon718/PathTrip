@@ -132,6 +132,7 @@ model TravelEvent {
 model Trip {
   id              Int             @id @default(autoincrement())
   userId          Int             @map("user_id")
+  createRequestId String?         @map("create_request_id") @db.VarChar(64)
   title           String
   region          String
   destinationType DestinationType @default(DOMESTIC) @map("destination_type")
@@ -147,6 +148,7 @@ model Trip {
   travelEvents    TravelEvent[]
   creatorPosts    CreatorPost[]
 
+  @@unique([userId, createRequestId])
   @@index([userId, deletedAt])
   @@index([startDate])
   @@map("trips")

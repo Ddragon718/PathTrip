@@ -1,5 +1,5 @@
 import { colors } from '../lib/appearance';
-import { useEffect, useMemo, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -12,6 +12,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { clampPanel, expandPanel, settle } from '../lib/travel-motion';
 
 type Props = {
+  visible: boolean;
   travel: number;
   expanded: boolean;
   onExpand: (expand: boolean) => void;
@@ -24,6 +25,7 @@ type Props = {
 // In the map position the entire panel can be lifted. In the list position
 // the fixed header owns the drag so that lists retain native inertial scroll.
 export function TripDrawer({
+  visible,
   travel,
   expanded,
   onExpand,
@@ -32,13 +34,23 @@ export function TripDrawer({
 }: Props) {
   const y = useSharedValue(expanded ? 0 : travel);
   const start = useSharedValue(0);
-  useEffect(() => {
-    y.value = withSpring(expanded ? 0 : travel, settle);
-  }, [expanded, travel, y]);
+  const last = useRef({ visible, travel });
+  useLayoutEffect(() => {
+    // The detail can rotate while this drawer is mounted underneath it.
+    // Restore the logical position before exposing the list to touch again.
+    const target = expanded ? 0 : travel;
+    if (!visible || !last.current.visible || last.current.travel !== travel) {
+      cancelAnimation(y);
+      y.value = target;
+    } else {
+      y.value = withSpring(target, settle);
+    }
+    last.current = { visible, travel };
+  }, [expanded, travel, visible, y]);
   const drag = useMemo(
     () =>
       Gesture.Pan()
-        .enabled(travel > 0)
+        .enabled(visible && travel > 0)
         .maxPointers(1)
         .onTouchesDown((event, manager) => {
           if (expanded && (event.allTouches[0]?.y ?? 100) > 64) manager.fail();
@@ -62,7 +74,7 @@ export function TripDrawer({
           });
           if (open !== expanded) scheduleOnRN(onExpand, open);
         }),
-    [expanded, onExpand, start, travel, y]
+    [expanded, onExpand, start, travel, visible, y]
   );
   const slide = useAnimatedStyle(() => ({
     transform: [{ translateY: y.value }],
