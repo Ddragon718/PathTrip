@@ -1,5 +1,6 @@
 import type { PlaceCategory } from '@prisma/client';
 import { prisma } from '../../lib/prisma.js';
+import { unblocked } from '../creators/creator.repository.js';
 import type { CommunityQuery, RecommendationInput } from './community.dto.js';
 
 export const communityRepository = {
@@ -15,12 +16,12 @@ export const communityRepository = {
       update: { verifiedAt, expiresAt },
     });
   },
-  async list(query: CommunityQuery) {
+  async list(query: CommunityQuery, viewer: number) {
     const where = {
       regionId: query.regionId,
       category: query.category as PlaceCategory,
       deletedAt: null,
-      user: { deletedAt: null },
+      user: { deletedAt: null, ...unblocked(viewer) },
     };
     const [items, total] = await prisma.$transaction([
       prisma.visitorRecommendation.findMany({

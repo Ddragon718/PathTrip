@@ -5,6 +5,8 @@ import {
   postText,
   bioSchema,
   postsQuery,
+  reportQuery,
+  reportResolution,
   peopleQuery,
 } from '../../dist/modules/creators/creator.dto.js';
 import { creatorService } from '../../dist/modules/creators/creator.service.js';
@@ -47,4 +49,49 @@ test('자기 자신을 팔로우하거나 해제할 수 없다', async () => {
     await assert.rejects(creatorService.follow(3, 3, following), {
       statusCode: 400,
     });
+});
+
+test('책갈피는 양의 DB ID로 한 번에 최대 30개만 조회한다', () => {
+  assert.deepEqual(postsQuery.parse({ ids: '111,1,4' }).ids, [111, 1, 4]);
+  for (const ids of [
+    '',
+    '1,',
+    '-1',
+    '0',
+    '2147483648',
+    'a',
+    Array(31).fill('1').join(','),
+  ]) {
+    assert.equal(postsQuery.safeParse({ ids }).success, false);
+  }
+});
+
+test('공개 동선 검색 조건과 관리자 신고 검토 값은 명시한 범위만 받는다', () => {
+  assert.equal(postsQuery.parse({ q: '  방파제 ', order: 'asc' }).q, '방파제');
+  assert.equal(
+    postsQuery.safeParse({ q: '방파제', authorId: 1 }).success,
+    false
+  );
+  assert.equal(
+    postsQuery.safeParse({ q: '방파제', ids: '3,4' }).success,
+    false
+  );
+  assert.equal(postsQuery.safeParse({ order: 'invalid' }).success, false);
+  assert.equal(reportQuery.parse({}).scope, 'mine');
+  assert.equal(
+    reportQuery.safeParse({ scope: 'pending', reporterId: 999 }).success,
+    false
+  );
+  assert.equal(
+    reportResolution.safeParse({ decision: 'REMOVED' }).success,
+    true
+  );
+  assert.equal(
+    reportResolution.safeParse({ decision: 'PENDING' }).success,
+    false
+  );
+  assert.equal(
+    reportResolution.safeParse({ decision: 'REMOVED', targetId: 42 }).success,
+    false
+  );
 });

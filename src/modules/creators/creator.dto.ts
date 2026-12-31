@@ -31,10 +31,20 @@ const paging = {
 export const postsQuery = z
   .strictObject({
     ...paging,
+    ids: z
+      .string()
+      .max(329)
+      .regex(/^\d+(,\d+)*$/)
+      .transform((v) => v.split(',').map(Number))
+      .pipe(z.array(databaseIdSchema).min(1).max(30))
+      .optional(),
     authorId: coercedDatabaseIdSchema.optional(),
+    q: z.string().trim().min(1).max(100).optional(),
+    order: z.enum(['asc', 'desc']).default('desc'),
     scope: z.enum(['all', 'following']).default('all'),
   })
-  .refine((q) => !q.authorId || q.scope === 'all');
+  .refine((q) => !q.authorId || q.scope === 'all')
+  .refine((q) => !q.q || (!q.authorId && !q.ids && q.scope === 'all'));
 export const peopleQuery = z.strictObject({
   ...paging,
   kind: z.enum(['followers', 'following']),
@@ -44,3 +54,21 @@ export type PeopleQuery = z.infer<typeof peopleQuery>;
 export type PublishPost = z.infer<typeof publishPost>;
 export type PostText = z.infer<typeof postText>;
 export type BioInput = z.infer<typeof bioSchema>;
+
+export const privacyInput = z.strictObject({ channelPrivate: z.boolean() });
+export const reportInput = z.strictObject({
+  targetType: z.enum(['POST', 'QUESTION', 'ANSWER', 'RECOMMENDATION']),
+  targetId: databaseIdSchema,
+  reason: z.string().trim().min(1).max(300),
+});
+export type Report = z.infer<typeof reportInput>;
+
+export const reportQuery = z.strictObject({
+  ...paging,
+  scope: z.enum(['mine', 'pending']).default('mine'),
+});
+export const reportResolution = z.strictObject({
+  decision: z.enum(['DISMISSED', 'REMOVED']),
+});
+export type ReportQuery = z.infer<typeof reportQuery>;
+export type ReportResolution = z.infer<typeof reportResolution>;

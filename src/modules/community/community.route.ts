@@ -5,6 +5,7 @@ import { validate } from '../../middlewares/validate.middleware.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { sendSuccess } from '../../utils/response.js';
 import { communityService } from './community.service.js';
+import { boardRouter } from './board.route.js';
 import {
   communityQuerySchema,
   recommendationParamsSchema,
@@ -23,6 +24,7 @@ const limit = (requests: number) =>
     legacyHeaders: false,
   });
 communityRouter.use(requireAuth, limit(60));
+communityRouter.use('/board', boardRouter);
 communityRouter.get(
   '/regions',
   validate(regionQuerySchema, 'query'),

@@ -60,7 +60,21 @@ export interface User {
 }
 
 export type CreatorIdentity = Pick<User, 'id' | 'nickname' | 'avatar'>;
+export type ReportTarget = 'POST' | 'QUESTION' | 'ANSWER' | 'RECOMMENDATION';
+export type ReportDecision = 'REMOVED' | 'DISMISSED';
+export interface SocialReport {
+  id: number;
+  targetType: ReportTarget;
+  targetId: number;
+  reason: string;
+  createdAt: string;
+  resolvedAt: string | null;
+  status: 'PENDING' | ReportDecision;
+  content?: string | null;
+}
 export interface CreatorProfile extends CreatorIdentity {
+  channelPrivate?: boolean;
+  channelJoined?: boolean;
   bio: string;
   isFollowing: boolean;
   postCount: number;
@@ -117,11 +131,22 @@ export function resolveMapProvider(
   return trip.destinationType === 'INTERNATIONAL' ? 'GOOGLE' : 'KAKAO';
 }
 
-export interface DayPlan { day:number; startMinute:number; originId:number|null }
+export interface DayPlan {
+  day: number;
+  startMinute: number;
+  originId: number | null;
+}
 export type ScheduleChange =
- | ({ kind:'departure' } & DayPlan)
- | {kind:'assign'; day:number|null; placeIds:number[]}
- | {kind:'visit'; day:number|null; placeId:number; stayTimeMinutes:number; reservationMinute:number|null; priority:PlacePriority};
+  | ({ kind: 'departure' } & DayPlan)
+  | { kind: 'assign'; day: number | null; placeIds: number[] }
+  | {
+      kind: 'visit';
+      day: number | null;
+      placeId: number;
+      stayTimeMinutes: number;
+      reservationMinute: number | null;
+      priority: PlacePriority;
+    };
 export interface Place {
   visitDay?: number | null;
   reservationMinute?: number | null;
@@ -251,7 +276,26 @@ export interface CommunityRegion {
   id: string;
   label: string;
 }
+export interface NeighborhoodPost {
+  id: number;
+  body: string;
+  createdAt: string;
+  userId: number;
+  author: string;
+  mine: boolean;
+  canDelete: boolean;
+  local: boolean;
+  visited: boolean;
+  answerCount: number;
+  region: CommunityRegion;
+}
+export interface NeighborhoodFeed {
+  items: NeighborhoodPost[];
+  hasMore: boolean;
+}
 export interface VisitorRecommendation {
+  userId: number;
+  mine: boolean;
   id: number;
   placeName: string;
   address: string | null;
@@ -329,8 +373,8 @@ export function discoveryPlaceInput(place: DiscoveryPlace): CreatePlaceInput {
 }
 
 export interface RecommendRouteInput {
-  placeIds?:number[];
-  originId?:number;
+  placeIds?: number[];
+  originId?: number;
   startTime: string;
   transportType: TransportType;
   optimizationType: OptimizationType;
@@ -514,6 +558,42 @@ export const createPathTripClient = ({
   };
   const creators = '/api/v1/creators';
   return {
+    deleteAccount: (currentPassword: string, signal?: AbortSignal) =>
+      request<void>('/api/v1/users/me', {
+        method: 'DELETE',
+        body: JSON.stringify({ currentPassword }),
+        ...(signal ? { signal } : {}),
+      }),
+    reports: (scope: 'mine' | 'pending' = 'mine', page = 1) =>
+      list<SocialReport>(
+        creators + '/reports?scope=' + scope + '&page=' + page
+      ),
+    resolveReport: (id: number, decision: ReportDecision) =>
+      accountRequest<void>(creators + '/reports/' + id, {
+        method: 'PATCH',
+        body: JSON.stringify({ decision }),
+      }),
+    creatorPostLookup: (ids: number[]) =>
+      list<CreatorPost>(creators + '/posts?limit=30&ids=' + ids.join(',')),
+    updateChannelPrivacy: (channelPrivate: boolean) =>
+      accountRequest<CreatorProfile>(creators + '/me/privacy', {
+        method: 'PATCH',
+        body: JSON.stringify({ channelPrivate }),
+      }),
+    blockedUsers: () => request<CreatorIdentity[]>(creators + '/me/blocks'),
+    setBlocked: (id: number, enabled: boolean) =>
+      accountRequest<void>(creators + '/' + id + '/block', {
+        method: enabled ? 'PUT' : 'DELETE',
+      }),
+    reportContent: (
+      targetType: ReportTarget,
+      targetId: number,
+      reason: string
+    ) =>
+      accountRequest<void>(creators + '/reports', {
+        method: 'POST',
+        body: JSON.stringify({ targetType, targetId, reason }),
+      }),
     creatorProfile: (id: number) =>
       request<CreatorProfile>(creators + '/' + id),
     updateCreatorBio: (bio: string) =>
@@ -529,19 +609,21 @@ export const createPathTripClient = ({
       list<CreatorIdentity>(
         creators + '/' + id + '/people?kind=' + kind + '&page=' + page
       ),
-    deleteAccount: (currentPassword: string, signal?: AbortSignal) =>
-      request<void>('/api/v1/users/me', {
-        method: 'DELETE',
-        body: JSON.stringify({ currentPassword }),
-        ...(signal ? { signal } : {}),
-      }),
-    creatorPosts: (feed: CreatorFeed = 'all', page = 1) =>
+    creatorPosts: (
+      feed: CreatorFeed = 'all',
+      page = 1,
+      options?: { query: string; oldest: boolean }
+    ) =>
       list<CreatorPost>(
         creators +
           '/posts?page=' +
           page +
           '&' +
-          (typeof feed === 'number' ? 'authorId=' + feed : 'scope=' + feed)
+          (typeof feed === 'number' ? 'authorId=' + feed : 'scope=' + feed) +
+          (options?.query.trim()
+            ? '&q=' + encodeURIComponent(options.query.trim())
+            : '') +
+          (options?.oldest ? '&order=asc' : '')
       ),
     publishPost: (input: PublishPost) =>
       request<{ id: number }>(creators + '/posts', {
@@ -615,9 +697,12 @@ export const createPathTripClient = ({
         `/api/v1/users/me/history?kind=${kind}&page=${page}${trash ? '&trash=true' : ''}`
       ),
     deleteHistory: (kind: HistoryKind, id: number) =>
-      accountRequest<{ purgeAt: string }>(`/api/v1/users/me/history/${kind}/${id}`, {
-        method: 'DELETE',
-      }),
+      accountRequest<{ purgeAt: string }>(
+        `/api/v1/users/me/history/${kind}/${id}`,
+        {
+          method: 'DELETE',
+        }
+      ),
     restoreHistory: (kind: HistoryKind, id: number) =>
       accountRequest<{ purgeAt: null }>(
         `/api/v1/users/me/history/${kind}/${id}/restore`,
@@ -656,8 +741,11 @@ export const createPathTripClient = ({
         method: 'DELETE',
         ...(signal ? { signal } : {}),
       }),
-    setSchedule: (tripId:number, input:ScheduleChange) =>
-      request<void>(`/api/v1/trips/${tripId}/schedule`,{method:'PUT',body:JSON.stringify(input)}),
+    setSchedule: (tripId: number, input: ScheduleChange) =>
+      request<void>(`/api/v1/trips/${tripId}/schedule`, {
+        method: 'PUT',
+        body: JSON.stringify(input),
+      }),
     listPlaces: (tripId: number) =>
       request<Place[]>(`/api/v1/trips/${tripId}/places`),
     createPlace: (tripId: number, input: CreatePlaceInput) =>
@@ -715,6 +803,50 @@ export const createPathTripClient = ({
       request<DiscoveryResult>(
         `/api/v1/discovery?${new URLSearchParams({ region: input.region, category: input.category, provider: input.provider, sort: input.sort ?? 'REVIEWS', q: input.q ?? '' })}`
       ),
+    myNeighborhood: () =>
+      accountRequest<CommunityRegion | null>('/api/v1/community/board/home'),
+    setNeighborhood: (regionId: string | null) =>
+      accountRequest<void>('/api/v1/community/board/home', {
+        method: 'PUT',
+        body: JSON.stringify({ regionId }),
+      }),
+    searchNeighborhood: (query: string) =>
+      accountRequest<CommunityRegion>('/api/v1/community/board/search', {
+        method: 'POST',
+        body: JSON.stringify({ query }),
+      }),
+    questions: (regionId: string, page = 1) =>
+      accountRequest<NeighborhoodFeed>(
+        '/api/v1/community/board/questions?regionId=' +
+          encodeURIComponent(regionId) +
+          '&page=' +
+          page
+      ),
+    myQuestions: (page = 1) =>
+      accountRequest<NeighborhoodFeed>(
+        '/api/v1/community/board/mine?page=' + page
+      ),
+    answers: (questionId: number, page = 1) =>
+      accountRequest<NeighborhoodFeed>(
+        '/api/v1/community/board/questions/' +
+          questionId +
+          '/answers?page=' +
+          page
+      ),
+    askQuestion: (regionId: string, body: string) =>
+      accountRequest<{ id: number }>('/api/v1/community/board/questions', {
+        method: 'POST',
+        body: JSON.stringify({ regionId, body }),
+      }),
+    answerQuestion: (questionId: number, body: string) =>
+      accountRequest<{ id: number }>(
+        '/api/v1/community/board/questions/' + questionId + '/answers',
+        { method: 'POST', body: JSON.stringify({ body }) }
+      ),
+    deleteCommunityPost: (kind: 'QUESTION' | 'ANSWER', id: number) =>
+      accountRequest<void>('/api/v1/community/board/posts/' + kind + '/' + id, {
+        method: 'DELETE',
+      }),
     resolveCommunityRegion: (query: string) =>
       request<CommunityRegion>(
         `/api/v1/community/regions?query=${encodeURIComponent(query)}`

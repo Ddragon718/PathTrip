@@ -62,6 +62,10 @@ model User {
   avatar                 String?
   profilePhoto           String?                 @map("profile_photo")
   creatorBio             String?                 @map("creator_bio")
+  channelPrivate         Boolean                 @default(false) @map("channel_private")
+  blocking               UserBlock[]             @relation("Blocking")
+  blockedBy              UserBlock[]             @relation("BlockedBy")
+  reports                SocialReport[]
   creatorPosts           CreatorPost[]
   following              CreatorFollow[]         @relation("Following")
   followers              CreatorFollow[]         @relation("Followers")
@@ -72,6 +76,10 @@ model User {
   updatedAt              DateTime                @updatedAt @map("updated_at")
   deletedAt              DateTime?               @map("deleted_at")
   trips                  Trip[]
+  homeRegionId           String?                 @map("home_region_id")
+  homeRegion             Neighborhood?           @relation(fields: [homeRegionId], references: [id], onDelete: SetNull)
+  questions              CommunityQuestion[]
+  answers                CommunityAnswer[]
   regionVisits           RegionVisit[]
   visitorRecommendations VisitorRecommendation[]
 
@@ -284,6 +292,35 @@ model ApiUsage {
   @@map("api_usage")
 }
 
+model UserBlock {
+  blockerId Int      @map("blocker_id")
+  blockedId Int      @map("blocked_id")
+  blocker   User     @relation("Blocking", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked   User     @relation("BlockedBy", fields: [blockedId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
+  @@map("user_blocks")
+}
+
+model SocialReport {
+  id         Int       @id @default(autoincrement())
+  reporterId Int       @map("reporter_id")
+  reporter   User      @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  targetType String    @map("target_type")
+  targetId   Int       @map("target_id")
+  reason     String
+  status     String    @default("PENDING")
+  resolvedAt DateTime? @map("resolved_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  @@unique([reporterId, targetType, targetId])
+  @@index([targetType, targetId])
+  @@index([status, id])
+  @@map("social_reports")
+}
+
 model CreatorFollow {
   id         Int      @id @default(autoincrement())
   followerId Int      @map("follower_id")
@@ -300,19 +337,58 @@ model CreatorFollow {
 }
 
 model CreatorPost {
-  id          Int      @id @default(autoincrement())
-  authorId    Int      @map("author_id")
-  tripId      Int      @map("trip_id")
+  id          Int       @id @default(autoincrement())
+  authorId    Int       @map("author_id")
+  tripId      Int       @map("trip_id")
   title       String
   description String
   region      String
   stops       String[]
-  author      User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  trip        Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  removedAt   DateTime? @map("removed_at")
+  author      User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  trip        Trip      @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
 
   @@index([authorId, id])
   @@index([tripId])
   @@map("creator_posts")
+}
+
+model Neighborhood {
+  id        String              @id
+  label     String
+  members   User[]
+  questions CommunityQuestion[]
+
+  @@map("neighborhoods")
+}
+
+model CommunityQuestion {
+  id        Int               @id @default(autoincrement())
+  userId    Int               @map("user_id")
+  regionId  String            @map("region_id")
+  body      String
+  createdAt DateTime          @default(now()) @map("created_at")
+  deletedAt DateTime?         @map("deleted_at")
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  region    Neighborhood      @relation(fields: [regionId], references: [id], onDelete: Cascade)
+  answers   CommunityAnswer[]
+
+  @@index([regionId, id])
+  @@map("community_questions")
+}
+
+model CommunityAnswer {
+  id         Int               @id @default(autoincrement())
+  userId     Int               @map("user_id")
+  questionId Int               @map("question_id")
+  body       String
+  createdAt  DateTime          @default(now()) @map("created_at")
+  deletedAt  DateTime?         @map("deleted_at")
+  user       User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question   CommunityQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([questionId, id])
+  @@map("community_answers")
 }

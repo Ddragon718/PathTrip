@@ -1396,7 +1396,9 @@ Query: `region`(1–100자, 필수), `category`(TOURIST_SPOT/RESTAURANT/CAFE/PHO
 
 위치는 위도 -90~90, 경도 -180~180, 정확도 0~100m이며 측정 후 2분 이내여야 한다. 인증 유효기간은 24시간. `regionId`는 국내 지역 조회로 얻은 불투명 ID(최대 256자, `kr_` 접두사)다. 클라이언트가 ID를 직접 만들지 않는다. 카카오 주소 검색의 시·도/시·군·구와 좌표의 법정동 지역을 비교한다. 동명 지역 또는 읍·면·동 이하/상세 주소인 검색은 `REGION_NOT_FOUND`를 반환하므로 시·도를 포함해 입력한다. 해외 지역은 현재 지원하지 않는다. `category`는 장소 추천과 같은 6개 분류. `placeName` 1–150자, `address` 선택 1–300자, `note` 10–1000자. 인증 여부·작성자 ID를 본문에 보내면 거부한다.
 
-목록 item: `{ id, placeName, address, category, note, author, verifiedAt, createdAt, canDelete }`. `verification`은 요청 회원의 현재 지역 인증 `{ expiresAt }` 또는 null이며 만료된 인증을 반환하지 않는다. 방문자 글은 최신순, 자신의 글 또는 관리자 계정만 삭제 가능. 정확한 위치는 저장·응답하지 않는다. 모든 성공은 204를 제외하고 `{ success: true, data }` 형식이다.
+목록 항목은 `{ id, placeName, address, category, note, author, userId, mine, verifiedAt, createdAt, canDelete }`이다. `userId`는 신고·차단에 쓰는 공개 작성자 ID이고 `mine`은 본인 여부다. 차단 관계는 양방향으로 적용하며 탈퇴한 작성자도 목록과 전체 개수에서 제외한다. 이메일과 설정한 동네는 공개하지 않는다. `verification`은 요청 회원의 현재 지역 인증 `{ expiresAt }` 또는 null이며 만료된 인증을 반환하지 않는다. 방문자 글은 최신순, 자신의 글 또는 관리자 계정만 삭제 가능. 정확한 위치는 저장·응답하지 않는다. 모든 성공은 204를 제외하고 `{ success: true, data }` 형식이다.
+
+동네 설정과 질문·답변의 경로, 공개 범위 및 방문 인증 표시 기준은 [동네 게시판 API](./neighborhood.md)를 참고한다.
 
 # 외부 지도 API 비용 보호 오류
 

@@ -43,12 +43,14 @@ export const communityService = {
   async list(userId: number, query: CommunityQuery) {
     const [user, result, visit] = await Promise.all([
       userService.getMe(userId),
-      communityRepository.list(query),
+      communityRepository.list(query, userId),
       communityRepository.findVisit(userId, query.regionId),
     ]);
     return {
       items: result.items.map((item) => ({
         id: item.id,
+        userId: item.userId,
+        mine: item.userId === userId,
         placeName: item.placeName,
         address: item.address,
         category: item.category,
