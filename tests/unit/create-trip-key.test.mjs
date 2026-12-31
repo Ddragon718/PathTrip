@@ -4,7 +4,7 @@ import test from 'node:test';
 import ts from 'typescript';
 
 const { outputText } = ts.transpileModule(
-  readFileSync('apps/mobile/lib/create-trip-key.ts', 'utf8'),
+  readFileSync('apps/shared/create-trip-key.ts', 'utf8'),
   {
     compilerOptions: {
       module: ts.ModuleKind.ESNext,
@@ -28,5 +28,10 @@ test('여행 생성 창 안에서는 동일 입력에 같은 키를, 새 여행�
   assert.match(first, /^[a-zA-Z0-9_-]{16,64}$/);
   assert.notEqual(first, sheet({ ...input, title: '다른 일정' }));
   assert.equal(first, sheet({ ...input }));
+  assert.equal(
+    first,
+    sheet({ ...input, region: '  서울 ', title: '서울 나들이   ' })
+  );
+  assert.notEqual(first, sheet({ ...input, endDate: '2027-03-03' }));
   assert.notEqual(first, createTripKey()(input));
 });

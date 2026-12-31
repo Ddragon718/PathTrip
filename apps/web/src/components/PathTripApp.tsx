@@ -11,11 +11,11 @@ import {
 } from '../../../shared/routeDisplay';
 import {
   useAppSession,
-  loadHomeTrips,
   restoreTitle,
   restoreHint,
   offlineLogoutHint,
 } from '../../../shared/useAppSession';
+import { createTripKey } from '../../../shared/create-trip-key';
 import {
   useTripManager,
   deletionWarning,
@@ -224,9 +224,6 @@ export function PathTripApp() {
     () => (isDemo && user ? previewCreators(user, trips, demoPlaces) : api),
     [isDemo, user, trips]
   );
-  const loadTrips = useCallback(async () => {
-    setTrips(await loadHomeTrips(api));
-  }, []);
 
   const resetAccount = useCallback(() => {
     setShowCreate(false);
@@ -446,17 +443,18 @@ export function PathTripApp() {
       {showCreate && (
         <CreateTripModal
           onClose={() => setShowCreate(false)}
-          onSubmit={async (input) => {
+          onSubmit={async (input, key, signal) => {
             setNotice(null);
-            if (isDemo) {
-              setTrips((current) => [
-                { ...input, id: Date.now(), placeCount: 0 },
-                ...current,
-              ]);
-            } else {
-              await api.createTrip(input);
-              await loadTrips();
-            }
+            const { tripId } = isDemo
+              ? { tripId: Date.now() }
+              : await api.createTrip(input, key, signal);
+            if (signal.aborted) throw new Error('aborted');
+            setTrips((current) => [
+              { ...input, id: tripId, placeCount: 0 },
+              ...current.filter((trip) => trip.id !== tripId),
+            ]);
+            setRetryTrip(null);
+            setNotice(input.title + ' 여행을 만들었어요.');
             setShowCreate(false);
             openHome();
           }}
@@ -1255,7 +1253,11 @@ function CreateTripModal({
   onSubmit,
 }: {
   onClose: () => void;
-  onSubmit: (input: NewTripInput) => Promise<void>;
+  onSubmit: (
+    input: NewTripInput,
+    key: string,
+    signal: AbortSignal
+  ) => Promise<void>;
 }) {
   const [title, setTitle] = useState('');
   const [region, setRegion] = useState('');
@@ -1263,6 +1265,9 @@ function CreateTripModal({
   const [endDate, setEndDate] = useState('');
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [requestKey] = useState(createTripKey);
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => () => pending.current?.abort(), []);
   useEffect(() => {
     const escape = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !busy) onClose();
@@ -1304,6 +1309,7 @@ function CreateTripModal({
           className="form-stack"
           onSubmit={async (event) => {
             event.preventDefault();
+            if (pending.current) return;
             const form = new FormData(event.currentTarget);
             const submittedStart = String(form.get('startDate') ?? '');
             const submittedEnd = String(form.get('endDate') ?? '');
@@ -1323,20 +1329,34 @@ function CreateTripModal({
               setFormError('출발일과 돌아오는 날을 올바르게 선택해 주세요.');
               return;
             }
+            if (!title.trim() || !region.trim()) {
+              setFormError('여행 이름과 지역을 입력해 주세요.');
+              return;
+            }
+            const input: NewTripInput = {
+              title: title.trim(),
+              region: region.trim(),
+              startDate: submittedStart,
+              endDate: submittedEnd,
+              destinationType: 'DOMESTIC',
+              mapPreference: 'KAKAO',
+            };
+            const controller = new AbortController();
+            pending.current = controller;
+            const timer = setTimeout(() => controller.abort(), 15000);
             setFormError(null);
             setBusy(true);
             try {
-              await onSubmit({
-                title,
-                region,
-                startDate: submittedStart,
-                endDate: submittedEnd,
-                destinationType: 'DOMESTIC',
-                mapPreference: 'KAKAO',
-              });
+              await onSubmit(input, requestKey(input), controller.signal);
             } catch (err) {
-              setFormError(errorMessage(err));
+              setFormError(
+                err instanceof ApiError && err.status >= 400 && err.status < 500
+                  ? errorMessage(err)
+                  : '저장 결과를 확인하지 못했어요. 연결을 확인하고 이 창에서 그대로 다시 시도해 주세요.'
+              );
             } finally {
+              clearTimeout(timer);
+              pending.current = null;
               setBusy(false);
             }
           }}
@@ -1345,6 +1365,7 @@ function CreateTripModal({
           <Field label="여행 이름">
             <input
               autoFocus
+              disabled={busy}
               value={title}
               onChange={(event) => setTitle(event.target.value)}
               maxLength={100}
@@ -1357,6 +1378,7 @@ function CreateTripModal({
           </p>
           <Field label="여행 지역">
             <input
+              disabled={busy}
               value={region}
               onChange={(event) => setRegion(event.target.value)}
               maxLength={100}
@@ -1368,6 +1390,7 @@ function CreateTripModal({
             <Field label="출발일">
               <input
                 type="date"
+                disabled={busy}
                 name="startDate"
                 value={startDate}
                 onInput={(event) => setStartDate(event.currentTarget.value)}
@@ -1378,6 +1401,7 @@ function CreateTripModal({
             <Field label="돌아오는 날">
               <input
                 type="date"
+                disabled={busy}
                 name="endDate"
                 value={endDate}
                 onInput={(event) => setEndDate(event.currentTarget.value)}
