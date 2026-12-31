@@ -45,6 +45,13 @@ export const recommendRouteSchema = z
   })
   .strict();
 
+export const savedRouteParams = tripIdParamsSchema.extend({
+  routeId: coercedDatabaseIdSchema,
+});
+export const renameRouteSchema = z.strictObject({
+  name: z.string().trim().min(1).max(150),
+});
+
 const savedRoutePlaceSchema = z
   .object({
     placeId: databaseIdSchema,
@@ -72,7 +79,7 @@ export const saveRouteSchema = z
     transportType: roadMode.optional(),
     totalMoveTimeSeconds: nonNegativeDatabaseIntegerSchema.optional(),
     totalMoveTimeMinutes: nonNegativeDatabaseIntegerSchema,
-    places: z.array(savedRoutePlaceSchema).min(2),
+    places: z.array(savedRoutePlaceSchema).min(2).max(500),
   })
   .strict()
   .superRefine((value, context) => {

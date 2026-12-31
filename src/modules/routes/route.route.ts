@@ -4,6 +4,8 @@ import { validate } from '../../middlewares/validate.middleware.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { routeController } from './route.controller.js';
 import {
+  renameRouteSchema,
+  savedRouteParams,
   navigationSchema,
   transitSchema,
   recommendRouteSchema,
@@ -37,6 +39,17 @@ routeRouter.post(
   validate(tripIdParamsSchema, 'params'),
   validate(saveRouteSchema),
   asyncHandler(routeController.save)
+);
+routeRouter.patch(
+  '/:routeId',
+  validate(savedRouteParams, 'params'),
+  validate(renameRouteSchema),
+  asyncHandler(routeController.rename)
+);
+routeRouter.delete(
+  '/:routeId',
+  validate(savedRouteParams, 'params'),
+  asyncHandler(routeController.remove)
 );
 routeRouter.get(
   '/',

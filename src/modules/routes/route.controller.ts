@@ -49,6 +49,23 @@ export const routeController = {
     return sendSuccess(response, result, 201);
   },
 
+  async rename(request: Request, response: Response) {
+    await routeService.change(
+      userIdFrom(request),
+      Number(request.params.tripId),
+      Number(request.params.routeId),
+      request.body.name
+    );
+    response.status(204).send();
+  },
+  async remove(request: Request, response: Response) {
+    await routeService.change(
+      userIdFrom(request),
+      Number(request.params.tripId),
+      Number(request.params.routeId)
+    );
+    response.status(204).send();
+  },
   async list(request: Request, response: Response) {
     const routes = await routeService.list(
       userIdFrom(request),

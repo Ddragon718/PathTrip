@@ -194,7 +194,9 @@ model Route {
   trip                 Trip             @relation(fields: [tripId], references: [id], onDelete: Cascade)
   places               RoutePlace[]
   travelEvent          TravelEvent?
+  snapshotKey          String?          @map("snapshot_key") @db.VarChar(64)
 
+  @@unique([tripId, snapshotKey])
   @@index([tripId, deletedAt])
   @@map("routes")
 }

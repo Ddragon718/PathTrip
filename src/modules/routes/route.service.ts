@@ -137,6 +137,16 @@ export const routeService = {
     return { routeId: route.id };
   },
 
+  async change(userId: number, tripId: number, id: number, name?: string) {
+    const result = await routeRepository.change(userId, tripId, id, name);
+    if (!result.count)
+      throw new AppError(
+        404,
+        ERROR_CODE.NOT_FOUND,
+        '저장한 동선을 찾지 못했어요.'
+      );
+  },
+
   async list(userId: number, tripId: number) {
     await assertTripOwner(tripId, userId);
     const routes = await routeRepository.findManyByTrip(tripId);
@@ -144,6 +154,7 @@ export const routeService = {
       routes.map(async (route) => ({
         id: route.id,
         name: route.name,
+        createdAt: route.createdAt.toISOString(),
         optimizationType: route.optimizationType,
         totalDistanceMeters: route.totalDistanceMeters,
         totalMoveTimeMinutes: route.totalMoveTimeMinutes,

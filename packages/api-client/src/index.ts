@@ -189,6 +189,7 @@ export interface RouteRecommendation extends RoadTiming {
 }
 
 export interface SavedRoute extends RoadTiming {
+  createdAt?: string;
   id: number;
   name: string | null;
   optimizationType: OptimizationType;
@@ -740,6 +741,15 @@ export const createPathTripClient = ({
       request<{ routeId: number }>(`/api/v1/trips/${tripId}/routes`, {
         method: 'POST',
         body: JSON.stringify(input),
+      }),
+    renameRoute: (tripId: number, routeId: number, name: string) =>
+      request<void>(`/api/v1/trips/${tripId}/routes/${routeId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ name }),
+      }),
+    deleteRoute: (tripId: number, routeId: number) =>
+      request<void>(`/api/v1/trips/${tripId}/routes/${routeId}`, {
+        method: 'DELETE',
       }),
     listRoutes: (tripId: number) =>
       request<SavedRoute[]>(`/api/v1/trips/${tripId}/routes`),
