@@ -34,7 +34,10 @@ function renderForm(api) {
   };
   const context = {
     exports: {},
-    require: (name) => (name === 'react' ? { useState } : { ApiError }),
+    require: (name) =>
+      name === 'react'
+        ? { useState, useRef: (current) => useState({ current })[0] }
+        : { ApiError },
   };
   vm.runInNewContext(outputText, context);
   return () => {
@@ -97,4 +100,49 @@ test('아이디 찾기는 입력한 닉네임과 앞부분만 보내고 등록�
   await form().submit();
   assert.match(form().notice, /받은편지함/);
   assert.equal(form().email, '');
+});
+
+test('가입 후 자동 로그인 실패는 재가입 대신 로그인으로 안내하고 연타를 막는다', async () => {
+  let count = 0;
+  const form = renderForm({
+    signup: async () => {
+      count++;
+    },
+    login: async () => {
+      throw new Error('offline');
+    },
+  });
+  form().change('signup');
+  form().setEmail('member@example.test');
+  form().setNickname('계정');
+  form().setPassword('this-is-a-test!');
+  const { submit } = form();
+  await Promise.all([submit(), submit()]);
+  assert.equal(count, 1);
+  assert.equal(form().mode, 'login');
+  assert.equal(form().password, '');
+  assert.equal(form().email, 'member@example.test');
+  assert.match(form().notice, /회원가입을 마쳤/);
+});
+
+test('같은 이메일의 1분 이내 재요청은 기존 번호 입력으로 이어진다', async () => {
+  let count = 0;
+  const form = renderForm({
+    requestPasswordReset: async () => {
+      count++;
+      return { delivery: 'email' };
+    },
+  });
+  form().change('password');
+  form().setEmail('member@example.test');
+  await form().submit();
+  form().change('password');
+  await form().submit();
+  assert.equal(form().mode, 'reset');
+  assert.equal(count, 1);
+  assert.match(form().notice, /초 뒤/);
+  form().change('password');
+  form().setEmail('second@example.test');
+  await form().submit();
+  assert.equal(count, 2);
 });

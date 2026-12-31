@@ -322,8 +322,12 @@ function AppContent({ preview = false }: { preview?: boolean }) {
         <View style={{ padding: 24, width: '100%' }}>
           <EmptyState
             icon="↻"
-            title={restoreTitle}
-            text={restoreHint}
+            title={session.tripsFailed ? '여행 목록을 불러오지 못했어요' : restoreTitle}
+            text={
+              session.tripsFailed
+                ? '로그인은 확인했어요. 연결을 확인하고 목록을 다시 불러오세요.'
+                : restoreHint
+            }
             action="다시 시도"
             onPress={session.check}
           />
@@ -704,6 +708,15 @@ function AuthScreen({
                   <Text style={styles.authLinkText}>비밀번호 찾기</Text>
                 </Pressable>
               </View>
+            ) : mode === 'password' && email.trim() ? (
+              <Pressable
+                style={styles.authLink}
+                disabled={busy}
+                accessibilityRole="button"
+                onPress={() => change('reset')}
+              >
+                <Text style={styles.authLinkText}>이미 받은 인증번호 입력</Text>
+              </Pressable>
             ) : mode === 'reset' ? (
               <Pressable
                 style={styles.authLink}

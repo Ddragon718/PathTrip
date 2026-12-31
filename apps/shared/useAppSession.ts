@@ -31,6 +31,7 @@ export function useAppSession(
     preview ? 'ready' : 'checking'
   );
   const [attempt, setAttempt] = useState(0);
+  const [tripsFailed, setTripsFailed] = useState(false);
   const check = useCallback(() => {
     setPhase('checking');
     setAttempt((n) => n + 1);
@@ -40,32 +41,35 @@ export function useAppSession(
     if (preview && !attempt) return;
     const controller = new AbortController();
     const { signal } = controller;
+    let profileLoaded = false;
+    const retry = () => {
+      if (signal.aborted) return;
+      controller.abort();
+      setTripsFailed(profileLoaded);
+      setPhase('retry');
+    };
     const unsubscribe = api.onSessionExpired(() => {
       controller.abort();
       setPhase('ready');
       onExpired();
     });
-    const timeout = setTimeout(() => {
-      if (signal.aborted) return;
-      controller.abort();
-      setPhase('retry');
-    }, 20000);
+    const timeout = setTimeout(retry, 20000);
     async function restore() {
       try {
         const saved = await api.restoreSession();
         if (signal.aborted) return;
         if (saved) {
-          const [user, trips] = await Promise.all([
-            api.me(signal),
-            loadHomeTrips(api, signal),
-          ]);
+          const user = await api.me(signal);
+          if (signal.aborted) return;
+          profileLoaded = true;
+          const trips = await loadHomeTrips(api, signal);
           if (signal.aborted) return;
           onReady(user, trips);
         }
         setPhase('ready');
       } catch {
         // Only the session manager can confirm expiry. Connectivity problems are retryable.
-        if (!signal.aborted) setPhase('retry');
+        retry();
       } finally {
         clearTimeout(timeout);
       }
@@ -89,5 +93,5 @@ export function useAppSession(
     setPhase('ready');
     return api.logout();
   }
-  return { phase, check, resume, logout };
+  return { phase, check, resume, logout, tripsFailed };
 }

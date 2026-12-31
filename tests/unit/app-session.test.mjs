@@ -101,6 +101,7 @@ test('여행 조회 실패 후 로그인 정보를 지우지 않고 연결이 �
   });
   await setImmediate();
   assert.equal(app.render().phase, 'retry');
+  assert.equal(app.render().tripsFailed, true);
   offline = false;
   app.render().resume();
   assert.equal(app.render().phase, 'checking');
@@ -114,6 +115,17 @@ test('여행 조회 실패 후 로그인 정보를 지우지 않고 연결이 �
   assert.equal(app.render().phase, 'ready');
   assert.equal(app.api.logout.mock.callCount(), 0);
   assert.equal(app.expired.mock.callCount(), 0);
+});
+
+test('회원 정보를 확인하지 못한 경우에는 여행 조회 실패와 구분한다', async (t) => {
+  const app = mount(t, {
+    me: async () => {
+      throw new Error('network');
+    },
+  });
+  await setImmediate();
+  assert.equal(app.render().phase, 'retry');
+  assert.equal(app.render().tripsFailed, false);
 });
 
 test('홈에서 마지막 페이지의 여행까지 관리하고 페이지가 겹쳐도 중복하지 않는다', async (t) => {

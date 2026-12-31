@@ -480,6 +480,21 @@ export const createPathTripClient = ({
   const request = async <T>(path: string, options: RequestInit = {}) =>
     (await protectedRequest<T>(path, options)).data;
 
+  const accountRequest = async <T>(path: string, options: RequestInit = {}) => {
+    if (options.signal) return request<T>(path, options);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    try {
+      return await request<T>(path, { ...options, signal: controller.signal });
+    } catch (error) {
+      if (controller.signal.aborted) throw connectionFailure(baseUrl, true);
+      if (error instanceof TypeError) throw connectionFailure(baseUrl);
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
   const list = async <T>(path: string, signal?: AbortSignal) => {
     const result = (await protectedRequest<T[]>(
       path,
@@ -531,7 +546,7 @@ export const createPathTripClient = ({
     logout: async () => session?.logout(),
     health: () => request<{ status: string; timestamp: string }>('/health'),
     signup: (input: { email: string; password: string; nickname: string }) =>
-      request<User>('/api/v1/auth/signup', {
+      accountRequest<User>('/api/v1/auth/signup', {
         method: 'POST',
         body: JSON.stringify(input),
       }),
@@ -549,46 +564,46 @@ export const createPathTripClient = ({
       return { accessToken, user };
     },
     findId: (input: { nickname: string; emailPrefix?: string }) =>
-      request<RecoveryDelivery>('/api/v1/auth/recovery/id', {
+      accountRequest<RecoveryDelivery>('/api/v1/auth/recovery/id', {
         method: 'POST',
         body: JSON.stringify(input),
       }),
     requestPasswordReset: (email: string) =>
-      request<RecoveryDelivery>('/api/v1/auth/recovery/password', {
+      accountRequest<RecoveryDelivery>('/api/v1/auth/recovery/password', {
         method: 'POST',
         body: JSON.stringify({ email }),
       }),
     resetPassword: (input: { email: string; code: string; password: string }) =>
-      request<{ changed: true }>('/api/v1/auth/recovery/reset', {
+      accountRequest<{ changed: true }>('/api/v1/auth/recovery/reset', {
         method: 'POST',
         body: JSON.stringify(input),
       }),
     me: (signal?: AbortSignal) =>
-      request<User>('/api/v1/users/me', signal ? { signal } : {}),
+      accountRequest<User>('/api/v1/users/me', signal ? { signal } : {}),
     updateProfile: (input: {
       nickname: string;
       avatar: Avatar | null;
       profilePhoto?: string | null;
     }) =>
-      request<User>('/api/v1/users/me', {
+      accountRequest<User>('/api/v1/users/me', {
         method: 'PATCH',
         body: JSON.stringify(input),
       }),
     changePassword: (input: { currentPassword: string; password: string }) =>
-      request<{ changed: true }>('/api/v1/users/me/password', {
+      accountRequest<{ changed: true }>('/api/v1/users/me/password', {
         method: 'PATCH',
         body: JSON.stringify(input),
       }),
     history: (kind: HistoryKind, page = 1, trash = false) =>
-      request<{ items: HistoryItem[]; hasMore: boolean }>(
+      accountRequest<{ items: HistoryItem[]; hasMore: boolean }>(
         `/api/v1/users/me/history?kind=${kind}&page=${page}${trash ? '&trash=true' : ''}`
       ),
     deleteHistory: (kind: HistoryKind, id: number) =>
-      request<{ purgeAt: string }>(`/api/v1/users/me/history/${kind}/${id}`, {
+      accountRequest<{ purgeAt: string }>(`/api/v1/users/me/history/${kind}/${id}`, {
         method: 'DELETE',
       }),
     restoreHistory: (kind: HistoryKind, id: number) =>
-      request<{ purgeAt: null }>(
+      accountRequest<{ purgeAt: null }>(
         `/api/v1/users/me/history/${kind}/${id}/restore`,
         { method: 'POST' }
       ),
