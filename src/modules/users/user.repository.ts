@@ -25,6 +25,16 @@ export const userRepository = {
     });
   },
 
+  async deleteAccount(id: number, sessionVersion: number) {
+    return prisma.$transaction(async (tx) => {
+      // RoutePlace restricts place deletion. Remove linked routes before cascading trips.
+      const where = { id, sessionVersion, deletedAt: null };
+      await tx.route.deleteMany({ where: { trip: { user: where } } });
+      // A stale credential must roll back the entire deletion.
+      await tx.user.delete({ where, select: { id: true } });
+    });
+  },
+
   updateProfile(id: number, { nickname, avatar, profilePhoto }: ProfileInput) {
     return prisma.user.update({
       where: { id, deletedAt: null },

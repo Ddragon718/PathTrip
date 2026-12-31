@@ -22,6 +22,10 @@ export const userController = {
       await userService.updateProfile(id(request), request.body)
     );
   },
+  async deleteAccount(request: Request, response: Response) {
+    await userService.deleteAccount(id(request), request.body.currentPassword);
+    return response.status(204).send();
+  },
   async changePassword(request: Request, response: Response) {
     return sendSuccess(
       response,

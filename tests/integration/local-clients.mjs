@@ -24,13 +24,11 @@ export async function withLocalClients(run) {
       await guest.signup({ email, password, nickname });
       emails.push(email);
       const { user, accessToken } = await guest.login({ email, password });
-      return {
-        user,
-        api: createPathTripClient({
-          baseUrl,
-          getAccessToken: () => accessToken,
-        }),
-      };
+      const api = createPathTripClient({
+        baseUrl,
+        getAccessToken: () => accessToken,
+      });
+      return { user, api, deleteFixture: () => api.deleteAccount(password) };
     }
     const owner = await account();
     const other = await account();

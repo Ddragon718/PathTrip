@@ -529,6 +529,12 @@ export const createPathTripClient = ({
       list<CreatorIdentity>(
         creators + '/' + id + '/people?kind=' + kind + '&page=' + page
       ),
+    deleteAccount: (currentPassword: string, signal?: AbortSignal) =>
+      request<void>('/api/v1/users/me', {
+        method: 'DELETE',
+        body: JSON.stringify({ currentPassword }),
+        ...(signal ? { signal } : {}),
+      }),
     creatorPosts: (feed: CreatorFeed = 'all', page = 1) =>
       list<CreatorPost>(
         creators +

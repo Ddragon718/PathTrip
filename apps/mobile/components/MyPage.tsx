@@ -1,7 +1,11 @@
+import { useRef, useState } from 'react';
+import { ApiError } from '@pathtrip/api-client';
+import * as storage from '../lib/token-store';
 import { colors, textStyle, field } from '../lib/appearance';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   Image,
+  Modal,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -49,6 +53,141 @@ export function TravelBack({
       <Ionicons name="chevron-back" size={23} color={colors.ink} />
       <Text style={s.buttonText}>{label}</Text>
     </Pressable>
+  );
+}
+
+function DeleteAccount({ api, user, onLogout }: MyPageProps) {
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const submitting = useRef(false);
+  function close() {
+    if (submitting.current) return;
+    setPassword('');
+    setError('');
+    setOpen(false);
+  }
+  async function remove() {
+    if (submitting.current || !password) return;
+    submitting.current = true;
+    setBusy(true);
+    setError('');
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 20_000);
+    try {
+      await api.deleteAccount(password, controller.signal);
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : '탈퇴 여부를 확인하지 못했어요. 연결을 확인하고 다시 로그인해 주세요.'
+      );
+      submitting.current = false;
+      setBusy(false);
+      return;
+    } finally {
+      clearTimeout(timer);
+      setPassword('');
+    }
+    await storage
+      .deleteItemAsync('pathtrip.bookmarks.' + user.id)
+      .catch(() => {});
+    setOpen(false);
+    onLogout();
+    Alert.alert('회원 탈퇴가 완료됐어요.');
+  }
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        style={s.more}
+        onPress={() => setOpen(true)}
+      >
+        <Text style={s.hint}>회원 탈퇴</Text>
+      </Pressable>
+      {open && (
+        <Modal
+          visible
+          presentationStyle="pageSheet"
+          animationType="slide"
+          onRequestClose={close}
+        >
+          <ScrollView
+            contentContainerStyle={s.scroll}
+            keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
+          >
+            <View style={s.card}>
+              <Text accessibilityRole="header" style={s.title}>
+                회원 탈퇴
+              </Text>
+              <Text style={s.body}>
+                {user.nickname}님의 계정과 모든 여행, 휴지통, 활동 기록, 채널,
+                질문과 답변이 즉시 삭제돼요. 다른 회원이 내 질문에 남긴 답변도
+                함께 삭제돼요. 복구할 수 없어요.
+              </Text>
+              <TextInput
+                style={s.field}
+                accessibilityLabel="탈퇴 확인용 현재 비밀번호"
+                placeholder="현재 비밀번호"
+                secureTextEntry
+                autoCapitalize="none"
+                autoCorrect={false}
+                value={password}
+                onChangeText={setPassword}
+                editable={!busy}
+              />
+              {!!error && (
+                <Text accessibilityRole="alert" style={s.error}>
+                  {error}
+                </Text>
+              )}
+              <View style={s.row}>
+                <Pressable
+                  accessibilityRole="button"
+                  style={s.button}
+                  disabled={busy}
+                  onPress={close}
+                >
+                  <Text style={s.buttonText}>취소</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  style={s.button}
+                  disabled={busy || !password}
+                  onPress={() =>
+                    Alert.alert(
+                      '계정을 영구 삭제할까요?',
+                      '탈퇴 후에는 복구할 수 없어요.',
+                      [
+                        { text: '취소', style: 'cancel' },
+                        {
+                          text: '영구 삭제',
+                          style: 'destructive',
+                          onPress: () => void remove(),
+                        },
+                      ]
+                    )
+                  }
+                >
+                  <Text
+                    style={[
+                      s.buttonText,
+                      {
+                        color: busy || !password ? colors.muted : colors.danger,
+                      },
+                    ]}
+                  >
+                    {busy ? '삭제 중…' : '회원 탈퇴'}
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+          </ScrollView>
+        </Modal>
+      )}
+    </>
   );
 }
 
@@ -420,6 +559,9 @@ export function MyPage(props: MyPageProps) {
               {isDemo ? '로그인으로 이동' : '로그아웃'}
             </Text>
           </Pressable>
+          {!isDemo && !m.panel && !m.trash && !m.busy && (
+            <DeleteAccount {...props} />
+          )}
         </ScrollView>
       </KeyboardAvoidingView>
     </SwipeScreen>

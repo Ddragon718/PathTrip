@@ -17,6 +17,9 @@ export const profileSchema = z
     path: ['profilePhoto'],
     message: '사진과 아이콘 중 하나만 선택해 주세요.',
   });
+export const deleteAccountSchema = z.strictObject({
+  currentPassword: loginSchema.shape.password,
+});
 export const changePasswordSchema = z
   .strictObject({
     currentPassword: loginSchema.shape.password,

@@ -14,7 +14,23 @@ import type {
   HistoryEntry,
 } from './user.validator.js';
 
+async function verifyPassword(userId: number, currentPassword: string) {
+  const user = await userRepository.credentials(userId);
+  if (!user || !(await bcrypt.compare(currentPassword, user.passwordHash))) {
+    throw new AppError(
+      400,
+      ERROR_CODE.INVALID_CREDENTIALS,
+      '현재 비밀번호가 일치하지 않아요.'
+    );
+  }
+  return user;
+}
+
 export const userService = {
+  async deleteAccount(userId: number, currentPassword: string) {
+    const user = await verifyPassword(userId, currentPassword);
+    return userRepository.deleteAccount(userId, user.sessionVersion);
+  },
   async updateProfile(userId: number, input: ProfileInput) {
     const current = await userService.getMe(userId);
     // Older clients omit the photo. Keep it when renaming, clear it when choosing an icon.
@@ -39,17 +55,7 @@ export const userService = {
     }
   },
   async changePassword(userId: number, input: ChangePasswordInput) {
-    const user = await userRepository.credentials(userId);
-    if (
-      !user ||
-      !(await bcrypt.compare(input.currentPassword, user.passwordHash))
-    ) {
-      throw new AppError(
-        400,
-        ERROR_CODE.INVALID_CREDENTIALS,
-        '현재 비밀번호가 일치하지 않아요.'
-      );
-    }
+    const user = await verifyPassword(userId, input.currentPassword);
     const hash = await bcrypt.hash(input.password, env.BCRYPT_SALT_ROUNDS);
     const updated = await authRepository.replacePassword(
       userId,
