@@ -120,12 +120,6 @@ function IconButton({
 export function Guidance(props: GuidanceProps) {
   const setup = useGuideSetup(props);
   const { onClose } = props;
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'background' && setup.started) onClose();
-    });
-    return () => sub.remove();
-  }, [onClose, setup.started]);
   return (
     <Modal
       visible
@@ -141,6 +135,7 @@ export function Guidance(props: GuidanceProps) {
             {...props}
             mode={setup.mode}
             walk={setup.walk}
+            pause={setup.pause}
             voice={setup.voice}
             setVoice={setup.setVoice}
             onNext={setup.next}
@@ -163,6 +158,7 @@ function Choose({
   const inset = useSafeAreaInsets();
   const { width, height } = useSafeAreaFrame();
   const wide = width > height;
+  const startLabel = setup.paused ? '이어서 안내' : '길안내 시작';
   return (
     <View
       style={[
@@ -184,10 +180,14 @@ function Choose({
             accessibilityRole="header"
             style={[s.title, wide && { fontSize: 22 }]}
           >
-            어떻게 이동할까요?
+            {setup.paused ? '안내를 잠시 멈췄어요' : '어떻게 이동할까요?'}
           </Text>
         </View>
-        <IconButton label="이동 수단 선택 닫기" name="close" tap={close} />
+        <IconButton
+          label={setup.paused ? '안내 종료' : '이동 수단 선택 닫기'}
+          name="close"
+          tap={close}
+        />
       </View>
       <ScrollView
         style={s.grow}
@@ -196,6 +196,12 @@ function Choose({
           paddingBottom: 14,
         }}
       >
+        {setup.paused && (
+          <Text style={[s.summary, { marginBottom: 12 }]}>
+            위치 확인과 음성 안내를 멈췄어요. 이어서 안내를 누르면 지금 위치에서
+            목적지까지 경로를 새로 찾아요.
+          </Text>
+        )}
         {setup.target.isMapPin && (
           <Text style={[s.summary, { marginBottom: 12 }]}>
             핀 안내 · {pinDirections(setup.target)}
@@ -248,20 +254,36 @@ function Choose({
       </ScrollView>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="길안내 시작"
-        onPress={setup.start}
+        accessibilityLabel={startLabel}
+        onPress={() => {
+          if (AppState.currentState !== 'background') setup.start();
+        }}
         style={[s.primary, { minHeight: 54 }]}
       >
         <Ionicons name="navigate" size={19} color="#fff" />
-        <Text style={s.primaryLabel}>길안내 시작</Text>
+        <Text style={s.primaryLabel}>{startLabel}</Text>
       </Pressable>
     </View>
   );
 }
 
-function ActiveGuide(props: ActiveGuidanceProps) {
+function ActiveGuide(props: ActiveGuidanceProps & { pause: () => void }) {
   useKeepAwake();
   const g = useGuidance(props, device);
+  const { interrupt } = g;
+  const { pause } = props;
+  useEffect(() => {
+    const stop = () => {
+      interrupt();
+      pause();
+    };
+    const sub = AppState.addEventListener('change', (state) => {
+      // A temporary 'inactive' transition also occurs for permission prompts.
+      if (state === 'background') stop();
+    });
+    if (AppState.currentState === 'background') stop();
+    return () => sub.remove();
+  }, [interrupt, pause]);
   const [details, show] = useState(false);
   const inset = useSafeAreaInsets();
   const { width, height } = useSafeAreaFrame();
@@ -415,6 +437,14 @@ function ActiveGuide(props: ActiveGuidanceProps) {
           tap={g.toggleVoice}
         />
       )}
+      <IconButton
+        name="pause"
+        label="안내 일시정지"
+        tap={() => {
+          interrupt();
+          pause();
+        }}
+      />
       <IconButton name="swap-horizontal" label="이동 수단 변경" tap={choose} />
       <IconButton name="list" label="안내 상세 보기" tap={() => show(true)} />
     </View>

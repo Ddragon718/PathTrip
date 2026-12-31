@@ -31,19 +31,21 @@ export const roadNotice =
 export function useGuideSetup(props: GuidanceProps) {
   const [mode, select] = useState(props.mode);
   const [voice, setVoice] = useState(true);
-  const [started, setStarted] = useState(false);
+  const [phase, setPhase] = useState<'choose' | 'running' | 'paused'>('choose');
   return {
     mode,
     voice,
     setVoice,
     select,
-    started,
+    started: phase === 'running',
+    paused: phase === 'paused',
     target: props.places[props.index]!,
-    start: () => setStarted(true),
+    start: () => setPhase('running'),
+    pause: () => setPhase('paused'),
     walk: () => select('WALK'),
-    choose: () => setStarted(false),
+    choose: () => setPhase('choose'),
     next: () => {
-      setStarted(false);
+      setPhase('choose');
       props.onNext();
     },
   };
@@ -70,6 +72,9 @@ export function useGuidance(
   const [retry, setRetry] = useState(0);
   const voiceRef = useRef(voice);
   const session = useRef<ReturnType<typeof startGuidance> | null>(null);
+  // AppState may suspend the UI before React runs unmount effects.
+  // Stop the active GPS subscription, voice and in-flight request synchronously.
+  const interrupt = useMemo(() => () => session.current?.close(), []);
   useEffect(() => {
     const current = startGuidance(
       api,
@@ -106,6 +111,7 @@ export function useGuidance(
   const short = destination && !destination.near;
   return {
     ...state,
+    interrupt,
     points,
     paths,
     target,

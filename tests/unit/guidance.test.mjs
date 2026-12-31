@@ -471,3 +471,109 @@ test('위치 약화와 앱 종료 시 궤적을 저장하거나 경로 선택을
   assert.equal(s.states.length, size);
   assert.equal(s.calls.length, 1);
 });
+
+test('도보 재개 시 이미 실제 핀에 있다면 먼 도로로 되돌리는 경로를 요청하지 않는다', async (t) => {
+  const s = session(assert.fail, 'WALK', {latitude:37.002, longitude:126.002});
+  t.after(() => s.controller.close());
+  s.emit({...fix(126.002,37.002),accuracy:90});
+  assert.equal(s.states.at(-1).lastStop,undefined);
+  s.emit(fix(126.002,37.002));
+  await flush();
+  assert.equal(s.calls.length,0);
+  assert.equal(s.removed(),1);
+  assert.equal(s.states.at(-1).lastStop.near,true);
+  assert.match(s.spoken.at(-1),/출입구/);
+});
+
+test('일시정지와 복귀 시 목적지, 이동 수단, 음소거를 유지하고 사용자가 이어서 안내를 눌러야 GPS를 재시작한다', async () => {
+  const state = [];
+  let cursor = 0;
+  const cleanups = [];
+  const react = {
+    useState(initial) {
+      const slot = cursor++;
+      if (!(slot in state)) state[slot] = initial;
+      return [
+        state[slot],
+        (value) => {
+          state[slot] = value;
+        },
+      ];
+    },
+    useMemo: (make) => make(),
+    useRef: (value) => ({ current: value }),
+    useEffect: (run) => cleanups.push(run()),
+  };
+  const hooks = load('useGuidance', {
+    react,
+    './navigation': nav,
+    './guidanceSession': {
+      startGuidance,
+      searching: { message: '위치 확인 중' },
+    },
+  });
+  const fixes = [];
+  const requests = [];
+  let released = 0;
+  const device = {
+    async watch(onFix) {
+      fixes.push(onFix);
+      return () => released++;
+    },
+    speak: () => assert.fail('음소거 유지'),
+    quiet() {},
+  };
+  const props = {
+    api: {
+      async navigate(trip, input, signal) {
+        requests.push({ trip, input, signal });
+        return leg;
+      },
+    },
+    mode: 'CAR',
+    tripId: 7,
+    places: [{ id: 1 }, { id: 2, latitude: 37.002, longitude: 126.002 }],
+    index: 1,
+  };
+  function setup() {
+    cursor = 0;
+    return hooks.useGuideSetup(props);
+  }
+  function active() {
+    const next = setup();
+    assert.ok(next.started);
+    // Pausing unmounts the map and its local state, retaining only setup.
+    state.length = cursor;
+    return hooks.useGuidance({ ...props, ...next }, device);
+  }
+  setup().select('WALK');
+  setup().setVoice(false);
+  setup().start();
+  const first = active();
+  fixes[0](fix());
+  await flush();
+  first.interrupt();
+  setup().pause();
+  assert.equal(released, 1);
+  assert.equal(requests[0].signal.aborted, true);
+  assert.equal(setup().started, false);
+  assert.equal(setup().paused, true);
+  assert.equal(setup().voice, false);
+  assert.equal(setup().target.id, 2);
+  assert.equal(setup().mode, 'WALK');
+  fixes[0](fix(126.01));
+  cleanups.shift()();
+  assert.equal(fixes.length, 1);
+  assert.equal(requests.length, 1);
+  setup().start();
+  active();
+  assert.equal(fixes.length, 2);
+  assert.equal(requests.length, 1);
+  fixes[1](fix(126.001));
+  await flush();
+  assert.equal(requests[1].input.origin.longitude, 126.001);
+  assert.equal(requests[1].input.transportType, 'WALK');
+  assert.equal(requests[1].input.placeId, 2);
+  cleanups.shift()();
+  assert.equal(released, 2);
+});

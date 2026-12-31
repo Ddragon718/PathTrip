@@ -228,6 +228,19 @@ export function startGuidance(
   function update(fix: Fix) {
     const position = { latitude: fix.latitude, longitude: fix.longitude };
     if (transit) return transitUpdate(fix, position);
+    // A walk can be restarted beside a pin well beyond the routable graph.
+    // Never send the walker away from it to reach a snapped starting point.
+    // Once a path is active its progress check still protects loops and U-turns.
+    if (!path && target.transportType === 'WALK' && target.destination) {
+      const lastStop = destinationStatus(fix, target.destination);
+      if (lastStop.near) {
+        const message = '현재 위치가 목적지와 가까워요. 실제 출입구를 확인하세요.';
+        publish({ position, lastStop, message });
+        announce('near', message);
+        stopWatching();
+        return;
+      }
+    }
     if (!path || isTransit(target.transportType)) {
       void route(position);
       return;
