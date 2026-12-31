@@ -86,7 +86,6 @@ test('Expo와 iOS의 앱 아이콘과 시작 로고는 같은 흰 바탕과 순�
     assert.ok(rgb.includes(255));
   }
   await checkPalette(master);
-  const reference = await master.resize(160, 160).raw().toBuffer();
   for (const set of ['AppIcon.appiconset', 'SplashScreenLogo.imageset']) {
     const folder = root + set + '/';
     const { images } = JSON.parse(
@@ -101,8 +100,13 @@ test('Expo와 iOS의 앱 아이콘과 시작 로고는 같은 흰 바탕과 순�
       assert.equal(height, size);
       if (!scale) assert.equal(hasAlpha, false);
       await checkPalette(asset);
-      const pixels = await asset.flatten().resize(160, 160).raw().toBuffer();
-      // Allow small antialiasing differences between native sizes.
+      // 작은 로고로 일괄 축소하면 선 굵기 차이가 사라지므로 각 해상도에서 비교한다.
+      const reference = await master
+        .clone()
+        .resize(size, size)
+        .raw()
+        .toBuffer();
+      const pixels = await asset.flatten().raw().toBuffer();
       const delta = pixels.reduce(
         (sum, v, i) => sum + Math.abs(v - reference[i]),
         0
@@ -110,6 +114,28 @@ test('Expo와 iOS의 앱 아이콘과 시작 로고는 같은 흰 바탕과 순�
       assert.ok(delta / pixels.length < 1, filename);
     }
   }
+});
+
+test('아이콘 원본은 경로와 지점마다 지정한 선 굵기를 유지한다', async () => {
+  const { data, info } = await sharp('apps/mobile/assets/icon.png')
+    .greyscale()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  assert.deepEqual([info.width, info.height], [1254, 1254]);
+  // 각 선을 가로지르는 구간에서 절반 이상 검은 픽셀만 센다.
+  function thickness(x, y, dx, dy) {
+    let ink = 0;
+    for (let i = 0; i < 60; i++) {
+      if (data[(y + i * dy) * info.width + x + i * dx] < 128) ink++;
+    }
+    return ink;
+  }
+  assert.equal(thickness(570, 664, 0, 1), 46);
+  assert.equal(thickness(790, 624, 0, 1), 47);
+  assert.equal(thickness(244, 865, 0, 1), 24);
+  assert.equal(thickness(679, 580, 0, 1), 25);
+  assert.equal(thickness(870, 342, 1, 0), 38);
+  assert.equal(thickness(1050, 342, 1, 0), 39);
 });
 
 test('앱 시작 배경은 Expo와 iOS에서 첫 화면의 흰 바탕과 일치한다', () => {
