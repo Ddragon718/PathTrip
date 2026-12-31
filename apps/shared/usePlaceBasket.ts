@@ -37,7 +37,7 @@ export const visitMinutes = (item: DiscoveryPlace) =>
 
 export function usePlaceBasket(
   trip: TripDetail,
-  api: PathTripClient,
+  api: Pick<PathTripClient, 'addPlaces'>,
   isDemo: boolean,
   onSaved: (trip: TripDetail) => void
 ) {

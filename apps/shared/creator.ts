@@ -24,7 +24,21 @@ export type CreatorApi = Pick<
   | 'deletePost'
   | 'updateCreatorBio'
   | 'setFollowing'
->;
+> &
+  Partial<
+    Pick<
+      PathTripClient,
+      | 'updateChannelPrivacy'
+      | 'reports'
+      | 'resolveReport'
+      | 'blockedUsers'
+      | 'reportContent'
+      | 'setBlocked'
+      | 'creatorPostLookup'
+      | 'discoverPlaces'
+      | 'addPlaces'
+    >
+  >;
 export type Source = Pick<
   PublishPost,
   'tripId' | 'routeId' | 'region' | 'stops'
@@ -33,7 +47,8 @@ export type Source = Pick<
   pinNotes: { placeId: number; name: string; note: string }[];
 };
 
-export const visibility = '회원에게 닉네임·아이콘·소개와 팔로우 관계가 보여요.';
+export const visibility =
+  '채널을 공개하면 회원에게 닉네임·아이콘·소개와 팔로우 관계가 보여요. 계정 사진은 나만 볼 수 있어요.';
 export const postNotice =
   '제목·설명과 아래 지역·장소 순서를 공개해요. 날짜와 상세 주소는 포함하지 않아요.';
 export const pinNotice =

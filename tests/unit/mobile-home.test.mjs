@@ -134,3 +134,36 @@ test('연결선 양쪽 끝과 중앙 및 비정상적인 책갈피 저장값을 
   assert.deepEqual(bookmarkIds('incomplete'), []);
   assert.deepEqual(bookmarkIds(null), []);
 });
+
+test('첫 화면에 없는 책갈피도 저장 순으로 조회하고 비공개 게시물과 예시는 서버 조회에서 분리한다', async () => {
+  const { lookupJourneys } = await load('journeys');
+  const ids = Array.from({ length: 63 }, (_, i) => i + 101);
+  const calls = [];
+  const lookup = async (chunk) => {
+    calls.push(chunk);
+    return {
+      items: chunk
+        .filter((id) => id !== 112)
+        .reverse()
+        .map((id) => ({
+          id,
+          author: { id: 9, nickname: '산책' },
+          stops: ['숲길'],
+        })),
+    };
+  };
+  const rows = await lookupJourneys(
+    [-1, ...ids, 101, 0, 2147483648],
+    lookup,
+    () => true
+  );
+  assert.deepEqual(
+    calls.map((chunk) => chunk.length),
+    [30, 30, 3]
+  );
+  assert.deepEqual(
+    rows.map((row) => row.id),
+    ids.filter((id) => id !== 112)
+  );
+  assert.deepEqual(await lookupJourneys(ids, lookup, () => false), []);
+});

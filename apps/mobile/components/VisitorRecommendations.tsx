@@ -19,6 +19,7 @@ import { AppPressable as Pressable } from './AppPressable';
 import { discoveryStyles as s } from './discovery-styles';
 import { getVisitLocation } from '../lib/visit-location';
 import { Alert } from '../lib/dialogs';
+import { CommunityActions } from './report-post';
 
 type Props = {
   region: string;
@@ -355,6 +356,19 @@ export function VisitorRecommendations({
               >
                 <Text style={s.chipText}>이 장소 찾아서 여행에 담기</Text>
               </Pressable>
+              {!isDemo && (
+                <CommunityActions
+                  api={api}
+                  item={item}
+                  kind="RECOMMENDATION"
+                  onBlocked={() => {
+                    setData(null);
+                    setPage(1);
+                    setAttempt((n) => n + 1);
+                    setNotice('작성자를 차단했어요.');
+                  }}
+                />
+              )}
               {item.canDelete && (
                 <Pressable
                   style={s.smallChip}

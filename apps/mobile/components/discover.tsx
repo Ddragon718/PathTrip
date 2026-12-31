@@ -1,9 +1,10 @@
 import { colors, textStyle, field } from '../lib/appearance';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Keyboard,
   ScrollView,
+  RefreshControl,
   StatusBar,
   StyleSheet,
   Text,
@@ -24,9 +25,13 @@ import { SpringButton as Button } from './spring-button';
 import { SwipeScreen } from './SwipeScreen';
 import { JourneyCover, JourneyRow, JourneyTimeline } from './journey-reader';
 import { TravelNav } from './travel-nav';
+import { NeighborhoodEntry } from './neighborhood';
+import { JourneyImport, type ImportProps } from './journey-import';
+import { ReportPost } from './report-post';
 
 export type HomeTab = 'home' | 'trips' | 'saved';
-export type DiscoverProps = {
+export type DiscoverProps = ImportProps & {
+  isDemo?: boolean;
   account: number | null;
   api: CreatorApi;
   tab: HomeTab;
@@ -45,6 +50,8 @@ export function Discover({
   visible,
   onCreate,
   onCreator,
+  trips,
+  onImported,
 }: DiscoverProps) {
   const [cover, setCover] = useState<Choice>(first);
   const [detail, setDetail] = useState<Choice | null>(null);
@@ -52,7 +59,23 @@ export function Discover({
   const [query, setQuery] = useState('');
   const [reverse, setReverse] = useState(false);
   const bookmarks = useBookmarks(account);
-  const posts = usePublished(api, visible);
+  const saved = tab === 'saved';
+  const posts = usePublished(
+    api,
+    visible && tab !== 'trips',
+    saved ? bookmarks.ids : null,
+    detail?.id ?? (saved || listing ? 0 : cover.id),
+    listing ? query.trim() : '',
+    listing && reverse
+  );
+  useEffect(() => {
+    // This tab also changes outside Discover (e.g. from the creator screen).
+    setDetail(null);
+    setQuery('');
+    setListing(false);
+    setReverse(false);
+    setCover(first);
+  }, [tab, account]);
   function switchTab(next: HomeTab) {
     setDetail(null);
     setListing(false);
@@ -60,7 +83,6 @@ export function Discover({
     select(next);
   }
   if (tab === 'trips') return null;
-  const saved = tab === 'saved';
   const list = saved || listing;
   const feed = [...guides, ...posts.items];
   const current = detail ?? cover;
@@ -139,6 +161,20 @@ export function Discover({
           · {item.region} · {item.stops.length}곳
         </Text>
       </View>
+      {!!detail && (
+        <>
+          <JourneyImport
+            api={api}
+            trips={trips}
+            onImported={onImported}
+            stops={item.stops.map((stop) => stop.name)}
+            region={item.region}
+          />
+          {item.id > 0 && item.authorId !== account && (
+            <ReportPost key={item.id} api={api} id={item.id} />
+          )}
+        </>
+      )}
     </View>
   );
   function rows(items: Journey[]) {
@@ -156,7 +192,9 @@ export function Discover({
   const local = saved
     ? bookmarks.ids.flatMap((id) => feed.filter((j) => j.id === id))
     : searchJourneys(collection, query, reverse);
-  const publicRows = saved ? [] : searchJourneys(posts.items, query, reverse);
+  const publicRows = saved
+    ? []
+    : searchJourneys(posts.items, query, account === null && reverse);
   const sub = !!detail || list;
   return (
     <GestureHandlerRootView style={s.page}>
@@ -180,6 +218,7 @@ export function Discover({
               value={query}
               onChangeText={setQuery}
               accessibilityLabel="여행 검색"
+              maxLength={100}
               clearButtonMode="while-editing"
               placeholder="지역, 장소, 여행자 검색"
               placeholderTextColor="#757A7C"
@@ -189,6 +228,11 @@ export function Discover({
           ) : (
             <>
               <Text style={s.logo}>PathTrip</Text>
+              <NeighborhoodEntry
+                compact
+                demo={account === null}
+                onBlocked={posts.refresh}
+              />
               <Button
                 style={s.icon}
                 accessibilityRole="button"
@@ -220,6 +264,29 @@ export function Discover({
                     : '동선을 찾을 수 없어요.'}
                 </Text>
               )}
+              {posts.error && (
+                <Button
+                  accessibilityRole="button"
+                  style={s.target}
+                  onPress={posts.refresh}
+                >
+                  <Text style={s.signature}>다시 불러오기</Text>
+                </Button>
+              )}
+              {!posts.loading &&
+                !posts.error &&
+                bookmarks.ids.includes(detail.id) && (
+                  <Button
+                    accessibilityRole="button"
+                    style={s.target}
+                    onPress={() => {
+                      void bookmarks.toggle(detail.id);
+                      back();
+                    }}
+                  >
+                    <Text style={s.secondary}>책갈피에서 지우기</Text>
+                  </Button>
+                )}
             </View>
           ) : (
             <JourneyTimeline
@@ -231,11 +298,23 @@ export function Discover({
           )
         ) : list ? (
           <ScrollView
+            refreshControl={
+              <RefreshControl
+                refreshing={posts.loading}
+                onRefresh={posts.refresh}
+              />
+            }
             contentContainerStyle={s.results}
             keyboardDismissMode="on-drag"
             keyboardShouldPersistTaps="handled"
             automaticallyAdjustKeyboardInsets
           >
+            {!saved && !query.trim() && (
+              <NeighborhoodEntry
+                demo={account === null}
+                onBlocked={posts.refresh}
+              />
+            )}
             {!saved && (
               <View style={s.order}>
                 <Text style={s.section} accessibilityRole="header">
@@ -267,8 +346,27 @@ export function Discover({
               </Text>
             )}
             {rows(publicRows)}
+            {saved &&
+              !posts.error &&
+              !posts.loading &&
+              bookmarks.ids
+                .filter((id) => !feed.some((j) => j.id === id))
+                .map((id) => (
+                  <Button
+                    key={id}
+                    style={s.target}
+                    accessibilityRole="button"
+                    onPress={() => void bookmarks.toggle(id)}
+                  >
+                    <Text style={s.secondary}>
+                      삭제되었거나 비공개인 동선 · 책갈피 지우기
+                    </Text>
+                  </Button>
+                ))}
             {!local.length &&
+              (!saved || (bookmarks.ready && !bookmarks.ids.length)) &&
               !publicRows.length &&
+              !posts.more &&
               !posts.loading &&
               !posts.error && (
                 <View style={s.empty}>

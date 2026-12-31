@@ -40,7 +40,7 @@ function mount(hook, props) {
   vm.runInNewContext(outputText, context);
   return () => {
     index = 0;
-    return context.exports[hook](props);
+    return context.exports[hook]({ api: {}, ...props });
   };
 }
 const account = { user: { id: 5, nickname: '길벗' }, isDemo: false };

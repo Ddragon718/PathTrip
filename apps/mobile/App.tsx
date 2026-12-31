@@ -18,6 +18,7 @@ import {
 import { ItineraryDays } from './components/itinerary-days';
 import { SavedRoutes } from './components/saved-routes';
 import { useSavedRoutes, reopenRoute } from './lib/use-saved-routes';
+import { NeighborhoodProvider } from './components/neighborhood';
 import { colors, textStyle, field } from './lib/appearance';
 import {
   ApiError,
@@ -459,9 +460,25 @@ function AppContent({ preview = false }: { preview?: boolean }) {
     return <AuthScreen onDemo={showDemo} onAuthenticated={session.check} />;
   }
 
+  function updateTrip(nextTrip: TripDetail) {
+    setSelectedTrip(nextTrip);
+    setTrips((current) =>
+      current.map((trip) =>
+        trip.id === nextTrip.id
+          ? { ...trip, ...nextTrip, placeCount: nextTrip.places.length }
+          : trip
+      )
+    );
+  }
+  function onImported(nextTrip: TripDetail) {
+    updateTrip(nextTrip);
+    select('trips');
+    setScreen('trip');
+  }
   const detail =
     screen === 'creator' && user ? (
       <CreatorScreen
+        {...{ trips, onImported }}
         explore={explore}
         initialAuthor={author}
         onHome={() => {
@@ -492,25 +509,16 @@ function AppContent({ preview = false }: { preview?: boolean }) {
       />
     ) : screen === 'trip' && selectedTrip ? (
       <TripScreen
-        onRoutesChange={onRoutesChange}
         trip={selectedTrip}
+        onRoutesChange={onRoutesChange}
         isDemo={isDemo}
         onBack={() => setScreen('home')}
-        onChange={(nextTrip) => {
-          setSelectedTrip(nextTrip);
-          setTrips((current) =>
-            current.map((trip) =>
-              trip.id === nextTrip.id
-                ? { ...trip, ...nextTrip, placeCount: nextTrip.places.length }
-                : trip
-            )
-          );
-        }}
+        onChange={updateTrip}
       />
     ) : null;
 
   const home = (
-    <>
+    <NeighborhoodProvider api={api}>
       {session.partial && screen === 'home' && tab === 'trips' && (
         <SafeAreaView
           edges={['top']}
@@ -545,6 +553,7 @@ function AppContent({ preview = false }: { preview?: boolean }) {
         message={message}
         onDismissMessage={() => setMessage(null)}
         onOpenTrip={openTrip}
+        onImported={onImported}
         trash={trash}
         onRemoved={(id, notice) => {
           if (accountId) void offline.remove(accountId, id);
@@ -560,7 +569,7 @@ function AppContent({ preview = false }: { preview?: boolean }) {
         }}
         onCreate={() => setShowCreate(true)}
       />
-    </>
+    </NeighborhoodProvider>
   );
 
   const create = (
@@ -929,6 +938,7 @@ function HomeScreen({
   message,
   onDismissMessage,
   onOpenTrip,
+  onImported,
   trash,
   onRemoved,
   onCreator,
@@ -942,6 +952,7 @@ function HomeScreen({
   message: string | null;
   onDismissMessage: () => void;
   onOpenTrip: (trip: Trip) => void;
+  onImported: (trip: TripDetail) => void;
   trash: ReturnType<typeof useTripTrash>;
   onRemoved: (id: number, message: string) => void;
 } & Omit<DiscoverProps, 'account'>) {
@@ -961,6 +972,7 @@ function HomeScreen({
   return (
     <View style={styles.flex}>
       <Discover
+        {...{ trips, isDemo, onImported }}
         api={feedApi}
         account={isDemo ? null : (user?.id ?? null)}
         tab={tab}

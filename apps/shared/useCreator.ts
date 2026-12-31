@@ -83,6 +83,9 @@ export function useCreator({
     void load()
       .catch((e) => {
         if (current) {
+          setProfile(null);
+          setUsers([]);
+          setPosts([]);
           setConnectionFailed(canRetryRead(e));
           setError(message(e));
         }
@@ -169,6 +172,14 @@ export function useCreator({
               ? '팔로잉'
               : '여행 채널';
   return {
+    api,
+    block: api.setBlocked
+      ? (id: number) =>
+          write(async () => {
+            await api.setBlocked!(id, true);
+            setPanels([{ feed: 'all' }]);
+          })
+      : null,
     panel,
     profile,
     posts,

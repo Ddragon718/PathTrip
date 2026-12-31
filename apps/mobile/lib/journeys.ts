@@ -137,3 +137,24 @@ export function stopAt(x: number, width: number, count: number) {
     ? Math.max(0, Math.min(count - 1, Math.floor((x * count) / width)))
     : 0;
 }
+
+// Only positive IDs belong to the API. Keep reads bounded and preserve the
+// local save order even if the server sorts by publication date.
+export async function lookupJourneys(
+  ids: number[],
+  lookup: (ids: number[]) => Promise<{ items: CreatorPost[] }>,
+  active: () => boolean
+) {
+  const requested = [
+    ...new Set(
+      ids.filter((id) => Number.isInteger(id) && id > 0 && id <= 2147483647)
+    ),
+  ];
+  const found = new Map<number, Journey>();
+  for (let i = 0; i < requested.length && active(); i += 30) {
+    const response = await lookup(requested.slice(i, i + 30));
+    for (const post of response.items)
+      if (post.stops.length) found.set(post.id, published(post));
+  }
+  return requested.flatMap((id) => found.get(id) ?? []);
+}

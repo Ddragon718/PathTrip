@@ -40,6 +40,9 @@ import { MyPage } from './MyPage';
 import { SpringButton as Pressable } from './spring-button';
 import { ChannelPager } from './channel-pager';
 import { PostGallery } from './post-gallery';
+import { JourneyImport, type ImportProps } from './journey-import';
+import { ReportCenter } from './report-center';
+import { ReportPost } from './report-post';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const { ink, paper } = colors;
@@ -139,6 +142,15 @@ function Channel({
           );
         })}
       </View>
+      {c.mine && (
+        <Text style={s.note}>
+          {p.channelPrivate
+            ? '비공개 채널 · 설정에서 공개할 수 있어요.'
+            : p.channelJoined === false
+              ? '소개 저장, 팔로우 또는 첫 게시 때 채널이 공개돼요. 설정에서 비공개로 바꿀 수 있어요.'
+              : '공개 채널 · 프로필 사진은 나만 볼 수 있어요.'}
+        </Text>
+      )}
       {c.mine ? (
         <View style={s.toolbar}>
           <View style={s.flex}>
@@ -152,6 +164,7 @@ function Channel({
           <View style={{ flex: 1.35 }}>
             <Action
               title="동선 게시하기"
+              disabled={!!p.channelPrivate}
               icon="add"
               onPress={() => c.compose()}
             />
@@ -179,6 +192,27 @@ function Channel({
               }}
             />
           </View>
+          {c.block && (
+            <Action
+              soft
+              disabled={c.busy}
+              title="차단"
+              onPress={() =>
+                Alert.alert(
+                  p.nickname + '님을 차단할까요?',
+                  '서로의 채널과 동네 글이 보이지 않고 팔로우가 해제돼요.',
+                  [
+                    { text: '취소', style: 'cancel' },
+                    {
+                      text: '차단',
+                      style: 'destructive',
+                      onPress: () => void c.block?.(p.id),
+                    },
+                  ]
+                )
+              }
+            />
+          )}
         </View>
       )}
     </View>
@@ -231,7 +265,9 @@ function Story({
   c,
   own,
   close,
-}: {
+  trips,
+  onImported,
+}: ImportProps & {
   post: CreatorPost;
   c: CreatorState;
   own: boolean;
@@ -262,6 +298,14 @@ function Story({
         {post.description}
       </Text>
       <Stops region={post.region} stops={post.stops} />
+      <JourneyImport
+        trips={trips}
+        onImported={onImported}
+        api={c.api}
+        region={post.region}
+        stops={post.stops}
+      />
+      {!own && <ReportPost key={post.id} api={c.api} id={post.id} />}
       {own && (
         <View style={[s.row, { justifyContent: 'flex-end' }]}>
           <Action
@@ -332,6 +376,7 @@ function Field({
   );
 }
 function PostEditor({
+  onDraftChange,
   api,
   c,
   post,
@@ -339,8 +384,17 @@ function PostEditor({
   api: CreatorApi;
   c: CreatorState;
   post: CreatorPost | undefined;
+  onDraftChange: (dirty: boolean) => void;
 }) {
   const e = usePostEditor(api, post, c.write);
+  const dirty =
+    e.title !== (post?.title ?? '') ||
+    e.description !== (post?.description ?? '') ||
+    e.selected.length > 0;
+  useEffect(() => {
+    onDraftChange(dirty);
+    return () => onDraftChange(false);
+  }, [onDraftChange, dirty]);
   return (
     <View style={s.card}>
       {!post && (
@@ -464,7 +518,42 @@ function PostEditor({
   );
 }
 
-function Settings({ c }: { c: CreatorState }) {
+function Settings({ c, admin }: { c: CreatorState; admin: boolean }) {
+  const [blocked, setBlocked] = useState<CreatorIdentity[]>([]);
+  const [failure, setFailure] = useState(false);
+  const api = c.api;
+  useEffect(() => {
+    if (!api.blockedUsers || c.busy) return;
+    let active = true;
+    setFailure(false);
+    void api
+      .blockedUsers()
+      .then((users) => {
+        if (active) setBlocked(users);
+      })
+      .catch(() => {
+        if (active) setFailure(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [api, c.busy, c.loading]);
+  const hidden = c.profile?.channelPrivate;
+  function toggle() {
+    Alert.alert(
+      hidden ? '채널을 공개할까요?' : '채널을 비공개로 바꿀까요?',
+      hidden
+        ? '기존 게시물, 소개와 팔로우 관계도 회원에게 다시 보여요.'
+        : '회원에게 채널과 게시물, 팔로우 관계를 숨겨요. 동네 질문과 답변, 방문자 추천 글은 그대로 보여요.',
+      [
+        { text: '취소', style: 'cancel' },
+        {
+          text: hidden ? '공개' : '비공개',
+          onPress: () => void c.write(() => api.updateChannelPrivacy!(!hidden)),
+        },
+      ]
+    );
+  }
   return (
     <View style={s.card}>
       <Pressable
@@ -496,22 +585,94 @@ function Settings({ c }: { c: CreatorState }) {
           <Ionicons name="chevron-forward" size={19} color={ink} />
         </Pressable>
       )}
+      {api.updateChannelPrivacy && c.profile && (
+        <>
+          <Text style={s.note}>
+            비공개 채널에서는 기존 글과 팔로우 관계도 나만 볼 수 있어요. 동네
+            글은 별도로 관리해 주세요.
+          </Text>
+          <Action
+            soft
+            title={hidden ? '채널 공개하기' : '채널 비공개로 전환'}
+            disabled={c.busy}
+            onPress={toggle}
+          />
+        </>
+      )}
+      {c.loading && <ActivityIndicator />}
+      {!!c.error && (
+        <Text accessibilityRole="alert" style={s.error}>
+          {c.error}
+        </Text>
+      )}
+      {failure && (
+        <Text accessibilityRole="alert" style={s.error}>
+          차단 목록을 불러오지 못했어요.
+        </Text>
+      )}
+      {(failure || !!c.error) && (
+        <Action soft title="다시 불러오기" onPress={c.reload} />
+      )}
+      <ReportCenter api={api} admin={admin} />
+      {blocked.length > 0 && <Text style={s.strong}>차단한 회원</Text>}
+      {blocked.map((person) => (
+        <View key={person.id} style={s.row}>
+          <Text style={[s.strong, s.flex]}>{person.nickname}</Text>
+          <Action
+            soft
+            title="차단 해제"
+            disabled={c.busy}
+            onPress={() =>
+              Alert.alert(
+                '차단을 해제할까요?',
+                '팔로우는 자동으로 복구되지 않아요.',
+                [
+                  { text: '취소', style: 'cancel' },
+                  {
+                    text: '해제',
+                    onPress: () =>
+                      void c.write(() => api.setBlocked!(person.id, false)),
+                  },
+                ]
+              )
+            }
+          />
+        </View>
+      ))}
     </View>
   );
 }
 
 export function CreatorScreen(
-  props: CreatorProps & { onHome: () => void; onTrips: () => void }
+  props: CreatorProps &
+    ImportProps & { onHome: () => void; onTrips: () => void }
 ) {
   const c = useCreator(props);
+  const [postDirty, setPostDirty] = useState(false);
+  function back() {
+    if (c.busy) return;
+    const dirty =
+      c.editor?.kind === 'post'
+        ? postDirty
+        : c.editor?.kind === 'bio' && c.bio !== (c.profile?.bio ?? '');
+    if (!dirty) return c.back();
+    Alert.alert(
+      '작성한 내용을 버릴까요?',
+      '저장하지 않은 변경 사항이 사라져요.',
+      [
+        { text: '계속 작성', style: 'cancel' },
+        { text: '버리기', style: 'destructive', onPress: c.back },
+      ]
+    );
+  }
   const inset = useSafeAreaInsets();
   useEffect(() => {
-    if (!c.resumeOnReconnect) return;
+    if (c.editor || c.settings) return;
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') c.reload();
     });
     return () => subscription.remove();
-  }, [c.resumeOnReconnect, c.reload]);
+  }, [c.editor, c.settings, c.reload]);
   const accountOpen = c.settings === 'account';
   const contentKey = [
     c.panel.feed,
@@ -524,7 +685,7 @@ export function CreatorScreen(
     <SwipeScreen
       style={s.page}
       enabled={!c.busy && !accountOpen}
-      onBack={c.back}
+      onBack={back}
       inline={!c.root}
     >
       <View style={s.header}>
@@ -533,7 +694,7 @@ export function CreatorScreen(
           accessibilityLabel="이전 화면"
           disabled={c.busy}
           style={s.back}
-          onPress={c.back}
+          onPress={back}
         >
           <Ionicons name="chevron-back" color={ink} size={24} />
         </Pressable>
@@ -593,7 +754,12 @@ export function CreatorScreen(
               </Text>
             )}
             {c.editor?.kind === 'post' ? (
-              <PostEditor api={props.api} post={c.editor.post} c={c} />
+              <PostEditor
+                onDraftChange={setPostDirty}
+                api={props.api}
+                post={c.editor.post}
+                c={c}
+              />
             ) : c.editor?.kind === 'bio' ? (
               <View style={s.card}>
                 <Field
@@ -613,7 +779,7 @@ export function CreatorScreen(
                 />
               </View>
             ) : c.settings ? (
-              <Settings c={c} />
+              <Settings c={c} admin={props.account.user.role === 'ADMIN'} />
             ) : c.loading ? (
               <ActivityIndicator color={ink} />
             ) : (
@@ -657,6 +823,8 @@ export function CreatorScreen(
                         story={(post, close) => (
                           <Story
                             post={post}
+                            trips={props.trips}
+                            onImported={props.onImported}
                             close={close}
                             c={c}
                             own={post.author.id === props.account.user.id}
