@@ -132,6 +132,8 @@ export function MapBackdrop({
             provider="KAKAO"
             destination="DOMESTIC"
             points={map.points}
+            selectedPlaceId={map.focused?.id}
+            onSelectPlace={map.focus}
             initialCamera={map.camera}
           />
         </View>
@@ -205,6 +207,11 @@ export function StopStrip({
   useEffect(() => {
     list.current?.scrollTo({ x: 0, animated: false });
   }, [map.filter, map.trip]);
+  useEffect(() => {
+    if (!map.focused) return;
+    const index = map.points.findIndex((p) => p.id === map.focused?.id);
+    if (index >= 0) list.current?.scrollTo({ x: index * 164, animated: true });
+  }, [map.focused, map.points]);
   if (map.pending)
     return (
       <View style={s.blank}>

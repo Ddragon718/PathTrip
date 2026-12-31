@@ -143,3 +143,50 @@ test('iPhone 카카오 SDK 오류 시 저장한 좌표를 기본 지도에 표�
   });
   assert.equal(render().type, 'WebView');
 });
+
+test('홈 지도에서 선택한 장소를 같은 번호의 가로 목록으로 이동한다', () => {
+  const source = readFileSync('apps/mobile/components/home-map.tsx', 'utf8');
+  const code = ts.transpileModule(source, {
+    compilerOptions: {
+      jsx: ts.JsxEmit.ReactJSX,
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+    },
+  }).outputText;
+  const scroll = [];
+  const mocks = {
+    '../lib/appearance': { colors: {} },
+    'react-native': {
+      Platform: { OS: 'ios', select: () => ({}) },
+      StyleSheet: { create: (s) => s },
+    },
+    './TravelMap': { TravelMap: 'TravelMap' },
+    react: {
+      useRef: () => ({ current: { scrollTo: ({ x }) => scroll.push(x) } }),
+      useEffect: (fn) => fn(),
+    },
+    'react/jsx-runtime': require('react/jsx-runtime'),
+  };
+  const ctx = { exports: {}, require: (id) => mocks[id] ?? {} };
+  vm.runInNewContext(code, ctx);
+  const places = [1, 2, 3].map((id) => ({
+    id,
+    name: '카페 ' + id,
+    category: 'CAFE',
+  }));
+  const map = {
+    all: places,
+    points: places,
+    focus: (id) => {
+      map.focused = places.find((p) => p.id === id);
+    },
+  };
+  const surface = () =>
+    ctx.exports.MapBackdrop({ map, top: 0, height: 300, expanded: false }).props
+      .children[0].props.children.props;
+  surface().onSelectPlace(3);
+  assert.equal(surface().selectedPlaceId, 3);
+  const strip = ctx.exports.StopStrip({ map });
+  assert.equal(scroll.at(-1), 2 * strip.props.snapToInterval);
+  assert.equal(strip.props.children[2].props.accessibilityState.selected, true);
+});

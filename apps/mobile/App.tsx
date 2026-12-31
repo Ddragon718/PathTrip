@@ -1879,6 +1879,14 @@ function RouteResult({
 }) {
   const [guiding, setGuiding] = useState<number | null>(null);
   const [openLeg, setOpenLeg] = useState<number | null>(null);
+  const [marker, setMarker] = useState<number>();
+  const scroll = useRef<ScrollView>(null);
+  const rail = useRef(0);
+  const rows = useRef(new Map<number, number>());
+  useEffect(() => {
+    setMarker(undefined);
+    setOpenLeg(null);
+  }, [recommendation]);
   const routeCoordinates = useMemo(() => {
     if (!recommendation) return [];
     return recommendation.recommendedPlaces.flatMap((recommendedPlace) => {
@@ -1934,6 +1942,7 @@ function RouteResult({
         />
       )}
       <ScrollView
+        ref={scroll}
         contentContainerStyle={styles.routeResultContent}
         showsVerticalScrollIndicator={false}
       >
@@ -1941,6 +1950,16 @@ function RouteResult({
           provider={provider}
           destination={destination}
           points={routeCoordinates}
+          selectedPlaceId={marker}
+          onSelectPlace={(id) => {
+            setMarker(id);
+            const top = rows.current.get(id);
+            if (top !== undefined)
+              scroll.current?.scrollTo({
+                y: rail.current + top - 16,
+                animated: true,
+              });
+          }}
           paths={routePaths(recommendation)}
         />
         {recommendation.legs && (
@@ -2028,9 +2047,20 @@ function RouteResult({
             </Text>
           </View>
         )}
-        <View style={styles.timeline}>
+        <View
+          style={styles.timeline}
+          onLayout={(event) => {
+            rail.current = event.nativeEvent.layout.y;
+          }}
+        >
           {recommendation.recommendedPlaces.map((place, index) => (
-            <View key={place.placeId} style={styles.timelineRow}>
+            <View
+              key={place.placeId}
+              style={styles.timelineRow}
+              onLayout={(event) => {
+                rows.current.set(place.placeId, event.nativeEvent.layout.y);
+              }}
+            >
               <View style={styles.timelineRail}>
                 <View style={styles.timelineDot}>
                   <Text style={styles.timelineDotText}>{place.visitOrder}</Text>
@@ -2043,7 +2073,32 @@ function RouteResult({
                 <Text style={styles.timelineTime}>
                   {visitTime(recommendation, place)}
                 </Text>
-                <Text style={styles.timelineName}>{place.name}</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  hitSlop={0}
+                  accessibilityLabel={place.name + ' 동선 지도에서 보기'}
+                  accessibilityState={{ selected: marker === place.placeId }}
+                  style={{ minHeight: 44, justifyContent: 'center' }}
+                  onPress={() => {
+                    setMarker((current) =>
+                      current === place.placeId ? undefined : place.placeId
+                    );
+                    scroll.current?.scrollTo({ y: 0, animated: true });
+                  }}
+                >
+                  <Text style={styles.timelineName}>
+                    {place.name}{' '}
+                    <Ionicons
+                      name={
+                        marker === place.placeId
+                          ? 'location'
+                          : 'location-outline'
+                      }
+                      size={17}
+                      color={colors.ink}
+                    />
+                  </Text>
+                </Pressable>
                 {routeCoordinates[index]?.isMapPin && (
                   <Text style={styles.pinNote}>
                     {pinDirections(routeCoordinates[index])}
