@@ -71,8 +71,10 @@ export function Guidance(props: GuidanceProps) {
     >
       {setup.started ? (
         <ActiveGuide
+          key={setup.mode}
           {...props}
           mode={setup.mode}
+          walk={setup.walk}
           voice={setup.voice}
           setVoice={setup.setVoice}
           onNext={setup.next}
@@ -150,11 +152,17 @@ function ActiveGuide(props: ActiveGuidanceProps) {
           장소
         </small>
         <h2 id="guide-title">{g.target.name}</h2>
-        {g.progress && !g.progress.arrived && (
+        {g.progress && !g.progress.routeEnded && (
           <div className="route-metrics">
             <span>
               <b>{g.eta}</b>
-              <small>{g.transit ? '도보 도착' : '도착 예정'}</small>
+              <small>
+                {g.toRoadEnd
+                  ? '경로 끝 예상'
+                  : g.transit
+                    ? '도보 도착'
+                    : '도착 예정'}
+              </small>
             </span>
             <span>
               <b>{g.time}</b>
@@ -162,7 +170,7 @@ function ActiveGuide(props: ActiveGuidanceProps) {
             </span>
             <span>
               <b>{g.remaining}</b>
-              <small>남은 거리</small>
+              <small>{g.toRoadEnd ? '경로 끝까지' : '남은 거리'}</small>
             </span>
           </div>
         )}
@@ -223,6 +231,14 @@ function ActiveGuide(props: ActiveGuidanceProps) {
                 onClick={() => g.moveStage(1)}
               >
                 {g.stage.action}
+              </button>
+            )}
+            {(g.canWalk || g.checkPosition) && (
+              <button
+                className="button button-primary"
+                onClick={g.canWalk ? props.walk : g.retry}
+              >
+                {g.canWalk ? '도보로 다시 찾기' : '위치 다시 확인'}
               </button>
             )}
             {g.finalStep && g.nextPlace && (

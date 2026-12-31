@@ -6,6 +6,7 @@ import {
   type TransitPlan,
 } from '@pathtrip/api-client';
 import {
+  destinationStatus,
   preparePath,
   progress,
   spokenCue,
@@ -31,8 +32,10 @@ export type Target = {
   tripId: number;
   placeId: number;
   transportType: GuideMode;
+  destination?: GeoPoint;
 };
 export type Snapshot = {
+  lastStop?: ReturnType<typeof destinationStatus>;
   transit?: {
     plan: TransitPlan;
     stages: ReturnType<typeof transitStages>;
@@ -185,12 +188,27 @@ export function startGuidance(
   function transitUpdate(fix: Fix, position: GeoPoint) {
     const stage = transit!.stages[transit!.index];
     if (!path) {
-      const message = stage?.text ?? '목적지 부근에 도착했어요';
-      publish({ position, message });
-      announce('stage', stage ? stage.detail + '. ' + message : message);
+      if (stage) {
+        publish({ position, message: stage.text });
+        announce('stage', stage.detail + '. ' + stage.text);
+        return;
+      }
+      // Tapping '하차했어요' says nothing about proximity to the final pin.
+      const lastStop = destinationStatus(fix, target.destination);
+      const message = lastStop.near
+        ? '목적지 부근에 도착했어요. 출입구를 확인하세요.'
+        : '마지막 도보 경로가 없어요. 현재 위치와 목적지를 확인하세요.';
+      publish({ position, message, lastStop });
+      announce(lastStop.near ? 'near' : 'no-walk', message);
       return;
     }
-    const p = progress(path, fix, 'WALK', furthest);
+    const p = progress(
+      path,
+      fix,
+      'WALK',
+      furthest,
+      stage?.stop ?? target.destination
+    );
     const base = { position, leg: path.leg };
     if (p.offRoute) {
       const message =
@@ -214,7 +232,13 @@ export function startGuidance(
       void route(position);
       return;
     }
-    const p = progress(path, fix, target.transportType, furthest);
+    const p = progress(
+      path,
+      fix,
+      target.transportType,
+      furthest,
+      target.destination
+    );
     // A car park or building entrance can be some distance from the first routable point.
     if (
       furthest === 0 &&
@@ -250,11 +274,12 @@ export function startGuidance(
     publish({ position, leg: path.leg, progress: p, updated: Date.now() });
     const { key, text } = spokenCue(p, target.transportType);
     const start =
-      !announced.size && !p.arrived && p.nextMeters > 40
+      !announced.size && !p.routeEnded && p.nextMeters > 40
         ? turnText(p.current.text) + '. '
         : '';
     announce(key, start + text);
-    if (p.arrived) stopWatching();
+    if (p.arrived || (p.routeEnded && path.leg.endGapMeters > 30))
+      stopWatching();
   }
   function receive(fix: Fix) {
     if (signal.aborted || (latest && fix.timestamp <= latest.timestamp)) return;

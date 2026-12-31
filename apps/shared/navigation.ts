@@ -138,7 +138,33 @@ function locate({ leg, offsets }: Path, fix: GeoPoint, previous: number) {
   return { offset, gap };
 }
 
-export function progress(path: Path, fix: Fix, mode: RoadMode, previous = 0) {
+// The road graph may snap a destination hundreds of metres from its pin.
+// Check the live fix against the requested stop separately from path progress.
+export function destinationStatus(
+  fix: Fix,
+  target?: GeoPoint,
+  fallback?: number
+) {
+  const gap = target
+    ? meters([fix.longitude, fix.latitude], [target.longitude, target.latitude])
+    : fallback;
+  return {
+    meters: gap !== undefined && Number.isFinite(gap) ? Math.round(gap) : null,
+    near:
+      gap !== undefined &&
+      gap <= 30 &&
+      fix.accuracy !== null &&
+      fix.accuracy <= 30,
+  };
+}
+
+export function progress(
+  path: Path,
+  fix: Fix,
+  mode: RoadMode,
+  previous = 0,
+  target?: GeoPoint
+) {
   const { leg, offsets, times } = path;
   const { offset, gap } = locate(path, fix, previous);
   const length = offsets[offsets.length - 1]!;
@@ -150,11 +176,13 @@ export function progress(path: Path, fix: Fix, mode: RoadMode, previous = 0) {
   );
   const offRoute = gap > tolerance || previous - offset > tolerance;
   // Both tests matter when the road goes past the destination before a U-turn.
-  const arrived =
+  const routeEnded =
     !offRoute &&
     roadLeft <= radius &&
     meters([fix.longitude, fix.latitude], leg.points[leg.points.length - 1]!) <=
       radius;
+  const destination = destinationStatus(fix, target, leg.endGapMeters);
+  const arrived = routeEnded && destination.near;
   let next = 1;
   while (
     next < leg.steps.length - 1 &&
@@ -171,7 +199,7 @@ export function progress(path: Path, fix: Fix, mode: RoadMode, previous = 0) {
     span > 0 ? Math.min(1, Math.max(0, (turnAt - offset) / span)) : 0;
   const total = times[leg.steps.length]!;
   const timeLeft = total - times[next]! + current.durationSeconds * fraction;
-  const remainingSeconds = arrived
+  const remainingSeconds = routeEnded
     ? 0
     : Math.round(
         leg.durationSeconds *
@@ -182,13 +210,15 @@ export function progress(path: Path, fix: Fix, mode: RoadMode, previous = 0) {
     gap,
     offRoute,
     arrived,
+    routeEnded,
+    destination,
     turn,
     current,
     next,
     nextMeters,
     remainingSeconds,
     remainingMeters:
-      arrived || !length
+      routeEnded || !length
         ? 0
         : Math.round((leg.distanceMeters * roadLeft) / length),
   };
@@ -241,11 +271,21 @@ export function spokenCue(p: Progress, mode: RoadMode) {
       key: 'end',
       text: '목적지 부근에 도착했습니다. 실제 출입구를 확인해 주세요.',
     };
+  if (p.routeEnded)
+    return {
+      key: 'road-end',
+      text:
+        '안내 경로가 끝났습니다. ' +
+        (p.destination.meters !== null
+          ? '목적지까지 직선거리 약 ' + p.destination.meters + '미터입니다. '
+          : '') +
+        '실제 위치와 통행 가능한 길을 확인해 주세요.',
+    };
   const soon = p.nextMeters <= (mode === 'CAR' ? 48 : 15);
   const approaching = p.nextMeters <= (mode === 'CAR' ? 250 : 65);
   const stage = soon ? 'now' : approaching ? 'near' : 'far';
   const text =
     (soon ? '잠시 후 ' : p.nextMeters + '미터 앞에서 ') +
-    (p.turn.sign === 4 ? '목적지 부근에 도착합니다.' : turnText(p.turn.text));
+    (p.turn.sign === 4 ? '안내 경로가 끝납니다.' : turnText(p.turn.text));
   return { key: p.next + '-' + stage, text };
 }

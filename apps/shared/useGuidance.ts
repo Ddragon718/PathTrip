@@ -40,6 +40,7 @@ export function useGuideSetup(props: GuidanceProps) {
     started,
     target: props.places[props.index]!,
     start: () => setStarted(true),
+    walk: () => select('WALK'),
     choose: () => setStarted(false),
     next: () => {
       setStarted(false);
@@ -49,7 +50,10 @@ export function useGuideSetup(props: GuidanceProps) {
 }
 
 export type ActiveGuidanceProps = GuidanceProps &
-  Pick<ReturnType<typeof useGuideSetup>, 'choose' | 'voice' | 'setVoice'>;
+  Pick<
+    ReturnType<typeof useGuideSetup>,
+    'choose' | 'voice' | 'setVoice' | 'walk'
+  >;
 export function useGuidance(
   { api, tripId, mode, places, index, voice, setVoice }: ActiveGuidanceProps,
   device: Device
@@ -70,7 +74,12 @@ export function useGuidance(
     const current = startGuidance(
       api,
       device,
-      { tripId, placeId: target.id, transportType: mode },
+      {
+        tripId,
+        placeId: target.id,
+        transportType: mode,
+        destination: { latitude: target.latitude, longitude: target.longitude },
+      },
       setState,
       voiceRef.current
     );
@@ -79,11 +88,22 @@ export function useGuidance(
       current.close();
       session.current = null;
     };
-  }, [api, device, tripId, target.id, mode, retry]);
+  }, [
+    api,
+    device,
+    tripId,
+    target.id,
+    target.latitude,
+    target.longitude,
+    mode,
+    retry,
+  ]);
   const p = state.progress;
   const updated = state.updated ?? 0;
   const gap = state.leg?.endGapMeters ?? 0;
   const turn = p?.turn;
+  const destination = p?.routeEnded ? p.destination : state.lastStop;
+  const short = destination && !destination.near;
   return {
     ...state,
     points,
@@ -91,10 +111,10 @@ export function useGuidance(
     target,
     nextPlace: places[index + 1],
     stage,
-    finalStep:
-      !stage &&
-      (p?.arrived ||
-        (!!transit && !state.failed && transit.plan.walks.at(-1) === null)),
+    finalStep: !stage && !state.failed && !!destination?.near,
+    canWalk: !stage && !!short && mode !== 'WALK',
+    checkPosition: !stage && !!short && mode === 'WALK',
+    toRoadEnd: gap > 30,
     moveStage: (delta: number) => session.current?.moveStage(delta),
     external:
       state.position && isTransit(mode)
@@ -119,9 +139,13 @@ export function useGuidance(
       session.current?.setVoice(voiceRef.current);
     },
     retry: () => setRetry((n) => n + 1),
-    arrow: p?.arrived ? '⚑' : turn ? turnArrow(turn.sign) : '',
+    arrow: p?.arrived
+      ? '⚑'
+      : turn && turn.sign !== 4
+        ? turnArrow(turn.sign)
+        : '',
     ahead:
-      p && !p.arrived
+      p && !p.routeEnded
         ? p.nextMeters <= 8
           ? '잠시 후'
           : distance(p.nextMeters) + ' 앞'
@@ -130,18 +154,25 @@ export function useGuidance(
       state.message ??
       (p?.arrived
         ? (stage?.text ?? '목적지 부근에 도착했어요')
-        : turn?.sign === 4
-          ? (stage?.stop.name ?? '목적지 부근')
-          : turn
-            ? turnText(turn.text)
-            : undefined),
-    current: p && !p.arrived ? currentStreet(p) : undefined,
+        : p?.routeEnded
+          ? '안내 경로가 끝났어요. 실제 위치를 확인하세요.'
+          : turn?.sign === 4
+            ? (stage?.stop.name ?? '안내 경로 끝')
+            : turn
+              ? turnText(turn.text)
+              : undefined),
+    current: p && !p.routeEnded ? currentStreet(p) : undefined,
     shortfall:
-      gap > 30
-        ? '경로 끝에서 장소까지 직선 ' +
-          distance(gap) +
-          ' · 출입구를 확인하세요.'
-        : undefined,
+      short && destination.meters !== null
+        ? (stage ? '정류장까지' : '목적지까지') +
+          ' 직선 약 ' +
+          distance(destination.meters) +
+          ' · 실제 통행 가능한 길을 확인하세요.'
+        : gap > 30 && !p?.arrived
+          ? '경로 끝에서 장소까지 직선 ' +
+            distance(gap) +
+            ' · 출입구를 확인하세요.'
+          : undefined,
     remaining: p ? distance(p.remainingMeters) : '',
     time: p ? duration(p.remainingSeconds) : '',
     eta: p ? arrival(updated + p.remainingSeconds * 1000, updated) : '',

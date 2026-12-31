@@ -137,8 +137,10 @@ export function Guidance(props: GuidanceProps) {
       <SafeAreaProvider>
         {setup.started ? (
           <ActiveGuide
+            key={setup.mode}
             {...props}
             mode={setup.mode}
+            walk={setup.walk}
             voice={setup.voice}
             setVoice={setup.setVoice}
             onNext={setup.next}
@@ -273,13 +275,24 @@ function ActiveGuide(props: ActiveGuidanceProps) {
   const tapExternal = (url: string) =>
     void Linking.openURL(url).catch(() => {});
   const { onClose, choose } = props;
-  const summary = g.stage ? g.stage.text + ' · ' + g.stage.detail : g.shortfall;
+  const summary =
+    g.shortfall ?? (g.stage && g.stage.text + ' · ' + g.stage.detail);
   const action = g.failed
     ? '다시 시도'
-    : (g.stage?.action ??
-      (g.finalStep && g.nextPlace ? '다음 장소 안내' : undefined));
+    : g.canWalk
+      ? '도보로 다시 찾기'
+      : g.checkPosition
+        ? '위치 다시 확인'
+        : (g.stage?.action ??
+          (g.finalStep && g.nextPlace ? '다음 장소 안내' : undefined));
   const advance = () =>
-    g.failed ? g.retry() : g.stage ? g.moveStage(1) : props.onNext();
+    g.failed || g.checkPosition
+      ? g.retry()
+      : g.canWalk
+        ? props.walk()
+        : g.stage
+          ? g.moveStage(1)
+          : props.onNext();
   const turn = (
     <View
       style={[s.banner, wide && s.sideBanner]}
@@ -332,12 +345,15 @@ function ActiveGuide(props: ActiveGuidanceProps) {
       </View>
     </View>
   );
-  const metrics = g.progress && !g.progress.arrived && (
+  const metrics = g.progress && !g.progress.routeEnded && (
     <View style={s.metrics}>
       {[
-        [g.eta, g.transit ? '도보 도착' : '도착 예정'],
+        [
+          g.eta,
+          g.toRoadEnd ? '경로 끝 예상' : g.transit ? '도보 도착' : '도착 예정',
+        ],
         [g.time, g.transit ? '도보 시간' : '예상 이동'],
-        [g.remaining, '남은 거리'],
+        [g.remaining, g.toRoadEnd ? '경로 끝까지' : '남은 거리'],
       ].map(([value, label]) => (
         <View key={label} style={s.metric}>
           <Text numberOfLines={1} adjustsFontSizeToFit style={s.figure}>
@@ -448,6 +464,9 @@ function ActiveGuide(props: ActiveGuidanceProps) {
             <Text style={s.summary} numberOfLines={2}>
               {summary}
             </Text>
+          )}
+          {(g.canWalk || g.checkPosition) && g.target.isMapPin && (
+            <Text style={s.note}>핀 안내 · {pinDirections(g.target)}</Text>
           )}
           {g.failed && g.external && (
             <Text

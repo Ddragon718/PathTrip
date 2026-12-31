@@ -118,7 +118,11 @@ test('정확도가 낮거나 오래된 위치는 길안내에 쓰지 않는다',
 });
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
-function session(navigate = async () => leg, transportType = 'WALK') {
+function session(
+  navigate = async () => leg,
+  transportType = 'WALK',
+  destination
+) {
   const calls = [],
     spoken = [],
     states = [];
@@ -147,7 +151,7 @@ function session(navigate = async () => leg, transportType = 'WALK') {
       },
       quiet() {},
     },
-    { tripId: 3, placeId: 5, transportType },
+    { tripId: 3, placeId: 5, transportType, destination },
     (s) => states.push(s),
     true
   );
@@ -387,6 +391,10 @@ test('출발 전 수단 선택과 다음 장소 확인 중에는 GPS가 시작�
   render().start();
   assert.equal(render().started, true);
   render().setVoice(false);
+  render().walk();
+  assert.equal(render().started, true);
+  assert.equal(render().mode, 'WALK');
+  assert.equal(render().target.id, 1);
   render().choose();
   assert.equal(render().started, false);
   render().select('WALK');
@@ -396,6 +404,56 @@ test('출발 전 수단 선택과 다음 장소 확인 중에는 GPS가 시작�
   assert.equal(render().started, false);
   assert.equal(render().mode, 'WALK');
   assert.equal(render().voice, false);
+});
+
+test('차량 경로가 핀보다 538m 앞에서 끝나면 도착 안내를 하지 않고 직선거리를 구분한다', async (t) => {
+  const target = { latitude: 37.00684, longitude: 126.002 };
+  const s = session(async () => ({ ...leg, endGapMeters: 538 }), 'CAR', target);
+  t.after(() => s.controller.close());
+  s.emit(fix());
+  await flush();
+  s.emit(fix(126.002, 37.001));
+  assert.doesNotMatch(s.spoken.at(-1), /도착/);
+  s.emit(fix(126.002, 37.002));
+  const p = s.states.at(-1).progress;
+  assert.equal(p.arrived, false);
+  assert.equal(p.routeEnded, true);
+  assert.equal(p.destination.meters, 538);
+  assert.match(s.spoken.at(-1), /직선거리 약 538미터/);
+  assert.doesNotMatch(s.spoken.at(-1), /도착/);
+  assert.equal(s.removed(), 1);
+  assert.deepEqual(Object.keys(s.calls[0][1]).sort(), [
+    'origin',
+    'placeId',
+    'transportType',
+  ]);
+});
+
+test('경로 끝과 목적지 좌표가 일치해도 오차가 크면 도착을 단정하지 않는다', () => {
+  const path = preparePath(leg);
+  const end = fix(126.002, 37.002);
+  const uncertain = progress(path, { ...end, accuracy: 35 }, 'CAR', 0, end);
+  assert.equal(uncertain.routeEnded, true);
+  assert.equal(uncertain.arrived, false);
+  assert.equal(progress(path, end, 'CAR', 0, end).arrived, true);
+});
+
+test('하차 후 마지막 도보 경로가 없어도 목적지 근처에서만 도착으로 안내한다', async (t) => {
+  const s = session(
+    async () => ({ rides: [bus], walks: [null, null] }),
+    'BUS',
+    end
+  );
+  t.after(() => s.controller.close());
+  s.emit(fix());
+  await flush();
+  s.controller.moveStage(1);
+  s.controller.moveStage(1);
+  assert.equal(s.states.at(-1).lastStop.near, false);
+  assert.doesNotMatch(s.spoken.at(-1), /도착/);
+  s.emit(fix(end.longitude, end.latitude));
+  assert.equal(s.states.at(-1).lastStop.near, true);
+  assert.match(s.spoken.at(-1), /도착/);
 });
 
 test('위치 약화와 앱 종료 시 궤적을 저장하거나 경로 선택을 임의로 바꾸지 않는다', async () => {
